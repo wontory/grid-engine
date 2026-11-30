@@ -1,0 +1,51 @@
+{
+  "name": "@grid-engine/react",
+  "version": "0.1.0",
+  "description": "React bindings for Grid Engine.",
+  "keywords": [
+    "data-grid",
+    "hooks",
+    "react"
+  ],
+  "homepage": "https://github.com/wontory/grid-engine/tree/main/packages/react#readme",
+  "bugs": {
+    "url": "https://github.com/wontory/grid-engine/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wontory/grid-engine.git",
+    "directory": "packages/react"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown"
+  },
+  "dependencies": {
+    "@grid-engine/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "peerDependencies": {
+    "react": "^18.0.0 || ^19.0.0"
+  }
+}
