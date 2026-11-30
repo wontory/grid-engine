@@ -8,6 +8,7 @@ import { Select } from "../ui/select";
 import { infoOf } from "./columns";
 import { shared } from "./styles";
 import type { Table, TableState } from "./types";
+import { memoIgnoringTable } from "./memo";
 
 const s = {
   filterControl: css({ flex: "1", minWidth: "0" }),
@@ -41,7 +42,7 @@ function parseBound(text: string): number | null {
   return text.trim() === "" || Number.isNaN(Number(text)) ? null : Number(text);
 }
 
-export function FilterCell(props: {
+function FilterCellView(props: {
   table: Table;
   state: TableState;
   column: ColumnView<Trade>;
@@ -112,3 +113,5 @@ export function FilterCell(props: {
     </div>
   );
 }
+
+export const FilterCell = memoIgnoringTable(FilterCellView);

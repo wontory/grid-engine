@@ -5,7 +5,7 @@ import { createGridEngine } from "@grid-engine/core";
 import { useGridEngine } from "@grid-engine/react";
 import type { ExpandedState } from "@tanstack/react-table";
 import type { ReactNode } from "react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { css, cx } from "../../styled-system/css/index.js";
 import type { Config } from "../App";
@@ -192,6 +192,12 @@ export function DataTable({ config }: { config: Config }) {
     [],
   );
   const stopEditing = useCallback(() => setEditing(null), []);
+  const openMenu = useCallback(
+    (columnId: string, rect: DOMRect) => setMenu({ columnId, rect }),
+    [],
+  );
+  const closeMenu = useCallback(() => setMenu(null), []);
+  const clearSelection = useCallback(() => setSelection(NO_SELECTION), []);
 
   const leftWidth = engine.access.columns.getRegion("left").totalSize;
   const rightWidth = engine.access.columns.getRegion("right").totalSize;
@@ -301,7 +307,7 @@ export function DataTable({ config }: { config: Config }) {
         live={live}
         onLive={setLive}
         selected={selectedCount}
-        onClearSelection={() => setSelection(NO_SELECTION)}
+        onClearSelection={clearSelection}
       />
       <div ref={scrollRef} className={s.viewport} onScroll={onScroll}>
         {/* `clip` keeps resize handles at the last edge from widening the scroll range (which would
@@ -344,15 +350,7 @@ export function DataTable({ config }: { config: Config }) {
             </div>
             <div className={cx(s.line, s.headerLine)} style={{ height: HEADER_HEIGHT }}>
               {line(
-                <Checkbox
-                  aria-label="Select all rows"
-                  checked={headerChecked}
-                  onCheckedChange={() =>
-                    setSelection(
-                      headerChecked === true ? NO_SELECTION : { all: true, ids: new Set() },
-                    )
-                  }
-                />,
+                <SelectAll checked={headerChecked} onChange={setSelection} />,
                 (entries) =>
                   entries.map(({ column, x }) => (
                     <HeaderCell
@@ -364,7 +362,7 @@ export function DataTable({ config }: { config: Config }) {
                       // The live view of the dragged column: its index follows each move.
                       dragging={dragging?.ids.includes(column.id) === true}
                       onDragging={setDragging}
-                      onMenu={(rect) => setMenu({ columnId: column.id, rect })}
+                      onMenu={openMenu}
                     />
                   )),
                 HEADER_HEIGHT,
@@ -412,7 +410,7 @@ export function DataTable({ config }: { config: Config }) {
           ))}
         </div>
       </div>
-      <ColumnMenu table={table} state={state} menu={menu} onClose={() => setMenu(null)} />
+      <ColumnMenu table={table} state={state} menu={menu} onClose={closeMenu} />
       <StatusBar
         engine={engine}
         rendered={rowVirtualizer.getVirtualItems().length}
@@ -421,3 +419,19 @@ export function DataTable({ config }: { config: Config }) {
     </div>
   );
 }
+
+/** The header checkbox; memoized because the table re-renders on every scroll frame. */
+const SelectAll = memo(function SelectAll(props: {
+  checked: boolean | "indeterminate";
+  onChange: (selection: Selection) => void;
+}) {
+  return (
+    <Checkbox
+      aria-label="Select all rows"
+      checked={props.checked}
+      onCheckedChange={() =>
+        props.onChange(props.checked === true ? NO_SELECTION : { all: true, ids: new Set() })
+      }
+    />
+  );
+});

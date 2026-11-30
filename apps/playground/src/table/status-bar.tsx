@@ -1,4 +1,5 @@
 import type { GridEngine } from "@grid-engine/core";
+import { memo } from "react";
 import { useEngineQueryState, useEngineVersion } from "@grid-engine/react";
 
 import { css } from "../../styled-system/css/index.js";
@@ -32,7 +33,7 @@ function usedHeapMb(): number | undefined {
     : undefined;
 }
 
-export function StatusBar(props: { engine: GridEngine<Trade>; rendered: number; columns: number }) {
+function StatusBarView(props: { engine: GridEngine<Trade>; rendered: number; columns: number }) {
   const { engine } = props;
   useEngineVersion(engine);
   const query = useEngineQueryState(engine);
@@ -58,3 +59,5 @@ export function StatusBar(props: { engine: GridEngine<Trade>; rendered: number; 
     </footer>
   );
 }
+
+export const StatusBar = memo(StatusBarView);

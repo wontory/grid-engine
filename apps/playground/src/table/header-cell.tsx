@@ -8,6 +8,7 @@ import { Button } from "../ui/button";
 import { Icon, icons } from "../ui/icon";
 import { shared } from "./styles";
 import type { Table, TableState } from "./types";
+import { memoIgnoringTable } from "./memo";
 
 const s = {
   head: css({
@@ -161,14 +162,14 @@ export function reorderTo(table: Table, state: TableState, drag: Drag, event: Re
   if (next) table.setColumnPinning({ ...state.columnPinning, [side]: next });
 }
 
-export function HeaderCell(props: {
+function HeaderCellView(props: {
   table: Table;
   state: TableState;
   column: ColumnView<Trade>;
   x: number;
   dragging: boolean;
   onDragging: (drag: Drag | null) => void;
-  onMenu: (rect: DOMRect) => void;
+  onMenu: (columnId: string, rect: DOMRect) => void;
 }) {
   const { table, state, column, dragging } = props;
   const tableColumn = table.getColumn(column.id);
@@ -219,7 +220,7 @@ export function HeaderCell(props: {
         size="xs"
         iconOnly
         aria-label={`${label} column menu`}
-        onClick={(event) => props.onMenu(event.currentTarget.getBoundingClientRect())}
+        onClick={(event) => props.onMenu(column.id, event.currentTarget.getBoundingClientRect())}
       >
         <Icon icon={icons.more} />
       </Button>
@@ -257,3 +258,5 @@ function Resizer({ table, id, size }: { table: Table; id: string; size: number }
     />
   );
 }
+
+export const HeaderCell = memoIgnoringTable(HeaderCellView);

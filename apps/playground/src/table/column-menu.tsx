@@ -2,9 +2,10 @@ import type { MenuGroup } from "../ui/menu";
 import { Menu } from "../ui/menu";
 import { infoOf } from "./columns";
 import type { Table, TableState } from "./types";
+import { memoIgnoringTable } from "./memo";
 
 /** One menu for every column, placed at the clicked header button. */
-export function ColumnMenu(props: {
+function ColumnMenuView(props: {
   table: Table;
   state: TableState;
   menu: { columnId: string; rect: DOMRect } | null;
@@ -80,3 +81,5 @@ export function ColumnMenu(props: {
     />
   );
 }
+
+export const ColumnMenu = memoIgnoringTable(ColumnMenuView);

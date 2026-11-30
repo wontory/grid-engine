@@ -8,6 +8,7 @@ import { Popover } from "../ui/popover";
 import { Switch } from "../ui/switch";
 import { infoOf, initialPinning } from "./columns";
 import type { Table, TableState } from "./types";
+import { memoIgnoringTable } from "./memo";
 
 const s = {
   toolbar: css({
@@ -29,7 +30,7 @@ const s = {
   }),
 };
 
-export function Toolbar(props: {
+function ToolbarView(props: {
   table: Table;
   state: TableState;
   live: boolean;
@@ -152,3 +153,5 @@ export function Toolbar(props: {
     </div>
   );
 }
+
+export const Toolbar = memoIgnoringTable(ToolbarView);
