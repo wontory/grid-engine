@@ -147,7 +147,7 @@ export function DataTable({ config }: { config: Config }) {
   const viewportWidth = useWidth(scrollRef);
   const { rowVirtualizer, window } = useEngineGrid<Trade, HTMLDivElement>(engine, {
     getScrollElement: () => scrollRef.current,
-    rows: { estimateSize: ROW_HEIGHT, overscan: 10 },
+    rows: { estimateSize: ROW_HEIGHT, overscan: 40 },
     columns: { overscan: 3 },
   });
 
