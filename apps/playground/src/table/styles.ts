@@ -1,0 +1,20 @@
+import { css } from "../../styled-system/css/index.js";
+
+/** Cell styles shared by the header, filter and body cells. */
+export const shared = {
+  cell: css({
+    position: "absolute",
+    top: "0",
+    display: "flex",
+    alignItems: "center",
+    height: "full",
+    paddingInline: "padding.control",
+    overflow: "hidden",
+    whiteSpace: "nowrap",
+    textOverflow: "ellipsis",
+    borderInlineEndWidth: "divider",
+    borderInlineEndStyle: "solid",
+    borderInlineEndColor: "border.neutral.muted",
+  }),
+  filter: css({ gap: "gap.inline", paddingInline: "padding.compact" }),
+};
