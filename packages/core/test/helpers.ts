@@ -1,0 +1,64 @@
+import type { GridEngine, RowId } from "../src";
+
+export interface Person {
+  id: number;
+  name: string;
+  age: number;
+  team: string;
+  score: number | null;
+}
+
+/** Returns `value`, failing the test when it is `undefined`. */
+export function defined<T>(value: T | undefined, label = "value"): T {
+  if (value === undefined) throw new Error(`Expected ${label} to be defined.`);
+  return value;
+}
+
+const teams = ["red", "green", "blue", "gold"];
+const names = ["ada", "bob", "cy", "dee", "eve", "fay", "gus", "hal", "ivy", "jon"];
+
+/** Deterministic pseudo random generator (mulberry32). */
+export function random(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function makePeople(count: number, seed = 1): Person[] {
+  const next = random(seed);
+  return Array.from({ length: count }, (_, i) => makePerson(i, next));
+}
+
+export function makePerson(id: number, next: () => number): Person {
+  return {
+    id,
+    name: `${names[Math.floor(next() * names.length)]}${Math.floor(next() * 100)}`,
+    age: 18 + Math.floor(next() * 50),
+    team: defined(teams[Math.floor(next() * teams.length)], "team"),
+    score: next() < 0.1 ? null : Math.round(next() * 1000) / 10,
+  };
+}
+
+export function visibleIds<TData>(engine: GridEngine<TData>): RowId[] {
+  const out: RowId[] = [];
+  for (let i = 0; i < engine.access.rows.getCount(); i += 1)
+    out.push(defined(engine.access.rows.getIdAt(i), `id at ${i}`));
+  return out;
+}
+
+export function flush(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+export async function waitFor(check: () => boolean, timeout = 2000): Promise<void> {
+  const started = Date.now();
+  while (!check()) {
+    if (Date.now() - started > timeout) throw new Error("waitFor timed out");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+}

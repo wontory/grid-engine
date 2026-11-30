@@ -1,0 +1,98 @@
+import type { SortingFn } from "../types";
+
+export type Comparator = (a: unknown, b: unknown) => number;
+
+export function isNil(value: unknown): value is null | undefined {
+  return value === null || value === undefined;
+}
+
+/** Normalizes values used as hash keys and for equality checks. */
+export function normalizeKey(value: unknown): {} | null | undefined {
+  if (value instanceof Date) return value.getTime();
+  return value;
+}
+
+export function toComparableNumber(value: unknown): number | undefined {
+  if (typeof value === "number") return Number.isNaN(value) ? undefined : value;
+  if (value instanceof Date) return value.getTime();
+  if (typeof value === "bigint") return Number(value);
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value);
+    return Number.isNaN(parsed) ? undefined : parsed;
+  }
+  if (typeof value === "boolean") return value ? 1 : 0;
+  return undefined;
+}
+
+export const compareBasic: Comparator = (a, b) => {
+  const x = normalizeKey(a);
+  const y = normalizeKey(b);
+  if (x === y) return 0;
+  // A nil operand compares through its numeric value, as the relational operator does.
+  if (isNil(x) || isNil(y)) return Number(x) > Number(y) ? 1 : -1;
+  return x > y ? 1 : -1;
+};
+
+export const compareText: Comparator = (a, b) => {
+  const x = String(a).toLowerCase();
+  const y = String(b).toLowerCase();
+  if (x === y) return 0;
+  return x > y ? 1 : -1;
+};
+
+export const compareDatetime: Comparator = (a, b) => {
+  const x =
+    a instanceof Date ? a.getTime() : new Date(typeof a === "string" ? a : Number(a)).getTime();
+  const y =
+    b instanceof Date ? b.getTime() : new Date(typeof b === "string" ? b : Number(b)).getTime();
+  if (x === y) return 0;
+  return x > y ? 1 : -1;
+};
+
+const chunkPattern = /(\d+)/;
+
+/** Natural ordering: "item2" < "item10". */
+export const compareAlphanumeric: Comparator = (a, b) => {
+  const x = String(a).toLowerCase().split(chunkPattern);
+  const y = String(b).toLowerCase().split(chunkPattern);
+  const length = Math.min(x.length, y.length);
+  for (let i = 0; i < length; i += 1) {
+    const p = x[i];
+    const q = y[i];
+    if (p === q || p === undefined || q === undefined) continue;
+    const pn = Number.parseInt(p, 10);
+    const qn = Number.parseInt(q, 10);
+    if (!Number.isNaN(pn) && !Number.isNaN(qn)) return pn > qn ? 1 : -1;
+    return p > q ? 1 : -1;
+  }
+  return x.length - y.length;
+};
+
+/** Picks a comparator from a sample value (TanStack's `"auto"` behaves the same way). */
+export function inferComparator(sample: unknown): Comparator {
+  if (typeof sample === "string") {
+    return /\d/.test(sample) && Number.isNaN(Number(sample)) ? compareAlphanumeric : compareText;
+  }
+  if (sample instanceof Date) return compareDatetime;
+  return compareBasic;
+}
+
+export function resolveComparator(
+  sortingFn: SortingFn | undefined,
+  sample: () => unknown,
+): Comparator {
+  if (typeof sortingFn === "function") return sortingFn;
+  switch (sortingFn) {
+    case "basic":
+      return compareBasic;
+    case "text":
+      return compareText;
+    case "alphanumeric":
+      return compareAlphanumeric;
+    case "datetime":
+      return compareDatetime;
+    case "auto":
+    case undefined:
+      return inferComparator(sample());
+  }
+}

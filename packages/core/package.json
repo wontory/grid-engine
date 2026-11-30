@@ -1,0 +1,44 @@
+{
+  "name": "@grid-engine/core",
+  "version": "0.1.0",
+  "description": "Framework-agnostic data engine for large data grids: storage, query processing, indexing, caching and execution.",
+  "keywords": [
+    "data-grid",
+    "incremental",
+    "query-engine",
+    "table",
+    "virtualization"
+  ],
+  "homepage": "https://github.com/wontory/grid-engine/tree/main/packages/core#readme",
+  "bugs": {
+    "url": "https://github.com/wontory/grid-engine/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wontory/grid-engine.git",
+    "directory": "packages/core"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./worker": {
+      "types": "./dist/worker/index.d.ts",
+      "import": "./dist/worker/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown"
+  }
+}
