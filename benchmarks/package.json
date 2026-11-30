@@ -1,0 +1,16 @@
+{
+  "name": "@grid-engine/benchmarks",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bench": "tsx --tsconfig ../tsconfig.json src/run.ts",
+    "bench:quick": "tsx --tsconfig ../tsconfig.json src/run.ts --quick"
+  },
+  "devDependencies": {
+    "@tanstack/table-core": "^9.3.1",
+    "@tanstack/virtual-core": "^3.19.14",
+    "table-core-v8": "npm:@tanstack/table-core@^8.21.3",
+    "tsx": "^4.23.15"
+  }
+}
