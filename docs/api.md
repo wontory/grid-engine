@@ -1,0 +1,127 @@
+# API overview
+
+## Creating an engine
+
+```ts
+import { createGridEngine } from "@grid-engine/core";
+
+const engine = createGridEngine<Order, OrderDetail>({
+  data, // initial data (optional)
+  getRowId: (row) => row.id, // default: row.id
+  columns: [
+    { id: "status", accessorKey: "status", index: "hash" },
+    { id: "amount", accessorKey: "amount", index: ["sorted", "block"], aggregationFn: "sum" },
+    { id: "total", accessorFn: (o) => o.price * o.qty, dependsOn: ["price", "qty"] },
+  ],
+  tree: { getSubRows: (row) => row.children }, // or getParentId / childDataSource
+  detail: { detailDataSource: { getDetail: (id, ctx) => api.detail(id, ctx.signal) } },
+  remote: { dataSource, mode: "all" }, // or "range"
+  execution: {
+    worker: () => new Worker(new URL("./engine.worker.ts", import.meta.url), { type: "module" }),
+  },
+  cache: { maxEntries: 32, maxCachedIds: 5_000_000 },
+  memory: { maxRows: 2_000_000 },
+  onError: (error) => report(error),
+});
+```
+
+Worker file:
+
+```ts
+// engine.worker.ts
+import { startWorkerRuntime } from "@grid-engine/core/worker";
+startWorkerRuntime(self as never);
+```
+
+## Data (`engine.data`)
+
+| Method                                                                                            | Description                                                                  |
+| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `insert(rowOrRows, { parentId? })`                                                                | Insert. Throws `DUPLICATE_ID` if the id already exists                       |
+| `update(id, patch \| (row) => row, { expectedVersion? })`                                         | Tracks only changed fields. Throws `MUTATION_CONFLICT` on a version mismatch |
+| `updateMany`, `upsert`, `delete(idOrIds)`                                                         | Bulk operations. Deleting a parent also deletes its children                 |
+| `replace(rows, { diff = true })`                                                                  | Keyed-diff replace. Unchanged rows keep their identity and cache             |
+| `batch(fn)`                                                                                       | One commit, one notification. Rolls everything back on an exception          |
+| `get`, `has`, `getVersion`, `resolveId`, `getRootData`, `getChildren`, `getColumnVersion`, `size` | Lookups                                                                      |
+
+## Query (`engine.query`)
+
+```ts
+engine.query.set({
+  filters: [{ columnId: "status", operator: "equals", value: "open" }],
+  globalFilter: "acme",
+  sorting: [{ columnId: "amount", desc: true }],
+  grouping: ["region"],
+  expanded: { "region:EU": true },
+  includeDetailRows: true,
+  pagination: { pageIndex: 0, pageSize: 100 },
+  execution: { location: "auto", remote: { sorting: false } },
+});
+
+await engine.query.execute(query); // resolves when the result is visible (worker / time slicing / remote)
+engine.query.explain(query); // access path, cache hit, execution location
+engine.query.getState(); // idle | running | error, location
+```
+
+Operators: `equals notEquals contains notContains startsWith endsWith gt gte lt lte between in notIn isEmpty isNotEmpty arrIncludes`.
+When the operator is omitted, the column `filterFn` is used. If there is none, the operator is inferred from the value (string: contains, `[min, max]`: between, array: in).
+
+## Access (`engine.access`)
+
+```ts
+const { rows, columns, cells } = engine.access;
+rows.getCount();
+rows.getByIndex(i);
+rows.getById(id);
+rows.getIndexById(id);
+rows.ensureRange(start, end);
+columns.setLayout({ order, visibility, pinning: { left, right }, sizing });
+columns.getRegion("center");
+columns.findIndexAtOffset(scrollLeft);
+cells.getValue(rowId, columnId);
+cells.getValueAt(rowIndex, columnIndex);
+rows.subscribe(id, listener);
+cells.subscribe(id, columnId, listener);
+```
+
+`RowView`: `id, index, kind ("data" | "group" | "detail" | "placeholder"), depth, parentId, data, version, groupingColumnId, groupingValue, leafCount, leafIds, aggregates, canExpand, isExpanded, getValue(columnId)`.
+
+## Expansion (`engine.expansion`)
+
+`canExpand, hasDetail, getChildrenState, getDetailState, loadChildren, loadDetail, retryChildren, retryDetail, sync(expanded)`.
+`LoadState`: `{ status: "idle" | "loading" | "success" | "error", data, error, attempts, updatedAt }`.
+
+## Remote data
+
+```ts
+const dataSource: DataSource<Order> = {
+  capabilities: { filtering: true, sorting: true, pagination: true },
+  fetch: async (query, { signal, range, requestId }) => {
+    const response = await fetch(`/orders?${toParams(query)}`, { signal });
+    return response.json(); // { rows, totalCount?, aggregates? }
+  },
+};
+```
+
+## Execution, lifecycle, and observability
+
+- `engine.execution.schedule(task, { priority, key, signal })`, `whenIdle()`
+- `engine.subscribe(listener)`, `engine.on("error", listener)`
+- `engine.getSnapshot()`: returns a new object only when the result changes. Keeps the result exactly as it was at computation time
+- `engine.getVersion()`: `{ data, structure, result, columns }`. Returns a new object only when a version changes
+- `engine.getMetrics()`: queries (full / incremental / cache / worker / remote, last strategy, per-stage timings), cache, commits, notifications, worker, remote, memory
+- `engine.destroy()`: cleans up subscriptions, workers, loading, and cache. Later calls throw `DESTROYED`
+
+## Errors
+
+`GridEngineError.code`: `DESTROYED CANCELLED STALE BACKPRESSURE DATA_SOURCE QUERY WORKER LOAD MUTATION_CONFLICT NOT_FOUND DUPLICATE_ID MEMORY_LIMIT INVALID_ARGUMENT UNSUPPORTED`.
+Use `isAbortLike(error)` to filter out cancelled and superseded work.
+
+## Adapters
+
+- TanStack Table v9: `useEngineTable(engine, { features, columns, mode })`, or without a framework `engineCoreRowModel`, `createEngineTableOptions`, `connectTableToEngine`
+- TanStack Table v8: `useEngineTable(engine, { columns, mode, processing })`, or `createEngineTableOptions`, `createTableSync`
+- Per-column engine options go in `meta: { engine: { index, dependsOn, aggregationFn, filterOperator } }`
+- Identifying group and detail rows: `getEngineRowKind(row.original)`, `getEngineRowView(row.original)`
+- TanStack Virtual: `useEngineRowVirtualizer`, `useEngineColumnVirtualizer`, `useEngineGrid`, or `rowVirtualizerOptions`, `columnVirtualizerOptions`, `bindVirtualizer`, `getGridWindow`
+- React: `useGridEngine`, `createGridEngineContext`, `useEngineVersion`, `useEngineSnapshot`, `useEngineRowCount`, `useEngineRow`, `useEngineRowAt`, `useEngineCell`, `useEngineQuery`, `useEngineQueryState`, `useEngineChildrenState`, `useEngineDetailState`
