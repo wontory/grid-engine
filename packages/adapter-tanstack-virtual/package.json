@@ -1,0 +1,67 @@
+{
+  "name": "@grid-engine/adapter-tanstack-virtual",
+  "version": "0.1.0",
+  "description": "TanStack Virtual integration for Grid Engine: row, column and two-dimensional virtualization.",
+  "keywords": [
+    "data-grid",
+    "tanstack-virtual",
+    "virtualization"
+  ],
+  "homepage": "https://github.com/wontory/grid-engine/tree/main/packages/adapter-tanstack-virtual#readme",
+  "bugs": {
+    "url": "https://github.com/wontory/grid-engine/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wontory/grid-engine.git",
+    "directory": "packages/adapter-tanstack-virtual"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./react": {
+      "types": "./dist/react/index.d.ts",
+      "import": "./dist/react/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown"
+  },
+  "dependencies": {
+    "@grid-engine/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@tanstack/react-virtual": "^3.14.29",
+    "@tanstack/virtual-core": "^3.19.14",
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "peerDependencies": {
+    "@tanstack/react-virtual": "^3.0.0",
+    "@tanstack/virtual-core": "^3.0.0",
+    "react": "^18.0.0 || ^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@tanstack/react-virtual": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  }
+}
