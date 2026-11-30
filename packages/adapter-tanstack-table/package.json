@@ -1,0 +1,67 @@
+{
+  "name": "@grid-engine/adapter-tanstack-table",
+  "version": "0.1.0",
+  "description": "TanStack Table v9 integration for Grid Engine.",
+  "keywords": [
+    "data-grid",
+    "react-table",
+    "tanstack-table"
+  ],
+  "homepage": "https://github.com/wontory/grid-engine/tree/main/packages/adapter-tanstack-table#readme",
+  "bugs": {
+    "url": "https://github.com/wontory/grid-engine/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wontory/grid-engine.git",
+    "directory": "packages/adapter-tanstack-table"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./react": {
+      "types": "./dist/react/index.d.ts",
+      "import": "./dist/react/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown"
+  },
+  "dependencies": {
+    "@grid-engine/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@tanstack/react-table": "^9.3.1",
+    "@tanstack/table-core": "^9.3.1",
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "peerDependencies": {
+    "@tanstack/react-table": "^9.0.0",
+    "@tanstack/table-core": "^9.0.0",
+    "react": "^18.0.0 || ^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@tanstack/react-table": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  }
+}
