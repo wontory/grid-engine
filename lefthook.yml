@@ -1,0 +1,19 @@
+pre-commit:
+  parallel: true
+  jobs:
+    - name: format
+      glob: "*.{js,mjs,cjs,ts,tsx,json,jsonc,md,yml,yaml,css,html}"
+      stage_fixed: true
+      run: pnpm exec oxfmt {staged_files}
+    - name: lint
+      glob: "*.{js,mjs,cjs,ts,tsx}"
+      stage_fixed: true
+      run: pnpm exec oxlint --fix {staged_files}
+    - name: typecheck
+      glob: "*.{ts,tsx}"
+      run: pnpm typecheck
+
+commit-msg:
+  jobs:
+    - name: commitlint
+      run: pnpm exec commitlint --edit {1}

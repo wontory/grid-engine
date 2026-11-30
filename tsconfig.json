@@ -1,0 +1,34 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node"],
+    "paths": {
+      "@grid-engine/core": ["./packages/core/src/index.ts"],
+      "@grid-engine/core/worker": ["./packages/core/src/worker/index.ts"],
+      "@grid-engine/adapter-tanstack-table": ["./packages/adapter-tanstack-table/src/index.ts"],
+      "@grid-engine/adapter-tanstack-table/react": [
+        "./packages/adapter-tanstack-table/src/react/index.ts"
+      ],
+      "@grid-engine/adapter-tanstack-table-v8": [
+        "./packages/adapter-tanstack-table-v8/src/index.ts"
+      ],
+      "@grid-engine/adapter-tanstack-table-v8/react": [
+        "./packages/adapter-tanstack-table-v8/src/react/index.ts"
+      ],
+      "@grid-engine/adapter-tanstack-virtual": ["./packages/adapter-tanstack-virtual/src/index.ts"],
+      "@grid-engine/adapter-tanstack-virtual/react": [
+        "./packages/adapter-tanstack-virtual/src/react/index.ts"
+      ],
+      "@grid-engine/react": ["./packages/react/src/index.ts"]
+    }
+  },
+  "include": [
+    "packages/*/src",
+    "packages/*/test",
+    "apps/*/src",
+    "apps/*/vite.config.ts",
+    "benchmarks/src",
+    "vitest.config.ts"
+  ]
+}
