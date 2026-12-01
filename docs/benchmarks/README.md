@@ -11,6 +11,7 @@ Times are medians of repeated runs on the main thread. Scenarios live in [`bench
 
 - Raw results: [2026-11-30 full](2026-11-30-full.md), [quick run before optimization](2026-11-30-quick-before-optimization.md)
 - Environment: Node 26.13.1, Intel i7-10700 (16 threads), 64 GB
+- A rerun on 2026-12-01 (Node 26.14.0, no engine changes) reproduced these figures within run-to-run noise.
 
 ## Summary (100K rows)
 
@@ -40,6 +41,25 @@ Times are medians of repeated runs on the main thread. Scenarios live in [`bench
 | Memory (heap growth)                   | v9 core row model 549 MB |      152 MB |
 
 The v8 scenario that builds all rows was not measured at 1M because it exceeded a 12GB heap (the default v8 alone takes about 6.4 s).
+
+## Playground scrolling (browser, 1M rows)
+
+Production build in headless Edge at 1600×1000 and a 75 Hz frame clock (13.3 ms budget). The playground
+before is the 2026-11-30 version; after renders rows in a viewport-sized layer (see `DataTable.tsx`).
+
+| Scenario                                                     |           Before |       After |
+| ------------------------------------------------------------ | ---------------: | ----------: |
+| Vertical scroll, 400 px per frame: frames over 20 ms         |      21–29 / 119 | 14–16 / 119 |
+| Horizontal scroll, 60 px per frame: frames over 20 ms        |           0 / 59 |      0 / 59 |
+| Fast wheel at 4× CPU slowdown: screenshots with missing rows |         5–8 / 14 |      0 / 14 |
+| Data painted below row 460,000                               | No (pinned only) |         Yes |
+| Last reachable row                                           |    about 932,000 |     999,999 |
+
+Chrome stops painting ordinary content beyond 2^24 px and caps an element at about 33.5M px, while a
+million 36 px rows are 36M px tall. Rows are therefore placed in a sticky layer with small coordinates,
+and above 30M px the scrollbar maps proportionally onto the real offset. Because the browser can no
+longer scroll that layer ahead of rendering, rows are never missing during a fast scroll; under load
+the scroll stays complete and lowers its frame rate instead.
 
 ## Interpretation
 
