@@ -121,6 +121,7 @@ Use `isAbortLike(error)` to filter out cancelled and superseded work.
 
 - TanStack Table v9: `useEngineTable(engine, { features, columns, mode })`, or without a framework `engineCoreRowModel`, `createEngineTableOptions`, `connectTableToEngine`
 - TanStack Table v8: `useEngineTable(engine, { columns, mode, processing })`, or `createEngineTableOptions`, `createTableSync`
+- Filter stage (v8 and v9): `engineFilteredRowModel(engine, { createRowFilter, createRowComparator, filterDeps })` in the filtered row model slot, with `createDefaultRowFilter` and `createDefaultRowComparator`. The table keeps its own core row model; the engine (created with `execution: { mode: "sync" }`) filters and sorts with the table's own functions
 - Per-column engine options go in `meta: { engine: { index, dependsOn, aggregationFn, filterOperator } }`
 - Identifying group and detail rows: `getEngineRowKind(row.original)`, `getEngineRowView(row.original)`
 - TanStack Virtual: `useEngineRowVirtualizer`, `useEngineColumnVirtualizer`, `useEngineGrid`, or `rowVirtualizerOptions`, `columnVirtualizerOptions`, `bindVirtualizer`, `getGridWindow`
