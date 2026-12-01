@@ -18,7 +18,7 @@ import { IndexManager } from "../index/indexes";
 import { compileFilter } from "../query/filter-stage";
 import type { NormalizedQuery } from "../query/normalize";
 import { isExpanded, normalizeQuery } from "../query/normalize";
-import type { PipelineState, QueryPlan } from "../query/pipeline";
+import type { PipelineState, PrecomputedStages, QueryPlan } from "../query/pipeline";
 import { QueryPipeline, drain } from "../query/pipeline";
 import type { OutputEntry, ResultView } from "../query/result";
 import { ArrayResultView, EMPTY_VIEW } from "../query/result";
@@ -109,6 +109,11 @@ export interface DataController<TData> {
   /** Maps a string key (table state, DOM attributes) back to the row id, numeric ids included. */
   resolveId(key: string | number): RowId | undefined;
   getVersion(rowId: RowId): number;
+  /**
+   * Base-order position (storage slot) of a row, `-1` when absent. For flat data it is the index in
+   * `getRootData()` until rows are deleted (deletes leave gaps until storage is compacted).
+   */
+  getPosition(rowId: RowId): number;
   /** Root rows in base order. Stable reference until data changes. */
   getRootData(): readonly TData[];
   /** Loaded children of a row. Stable reference until data changes. */
@@ -218,6 +223,12 @@ export interface GridEngine<TData, TDetail = unknown> {
   getSnapshot(): EngineSnapshot<TData>;
   getMetrics(): EngineMetrics;
   getRowId(row: TData, index?: number): RowId;
+  /**
+   * Runs `fn`; the change events and row / cell notifications it causes are delivered in a
+   * microtask instead of synchronously. For work done while a UI framework renders (listeners
+   * must not update components during a render).
+   */
+  deferEvents<R>(fn: () => R): R;
   readonly isDestroyed: boolean;
   destroy(): void;
 }
@@ -313,6 +324,9 @@ export function createGridEngine<TData, TDetail = unknown>(
   let undo: Array<() => void> = [];
   let pendingReasons = new Set<ChangeReason>();
   let notifyDepth = 0;
+  let deferDepth = 0;
+  let deferredChanges: ChangeSet<TData>[] = [];
+  let deferredFlush = false;
 
   const viewCache = new RowViewCache<TData>({
     columns,
@@ -353,7 +367,7 @@ export function createGridEngine<TData, TDetail = unknown>(
   };
 
   const flushEmit = () => {
-    if (pendingReasons.size === 0) return;
+    if (pendingReasons.size === 0 || deferDepth > 0) return;
     const event: ChangeEvent = { reasons: pendingReasons, version: versionSnapshot() };
     pendingReasons = new Set();
     for (const listener of Array.from(changeListeners)) {
@@ -568,7 +582,8 @@ export function createGridEngine<TData, TDetail = unknown>(
         if (state) setView(state.view);
       }
       // After the result is updated, so listeners read the new rows.
-      subscriptions.notify(changes);
+      if (deferDepth > 0) deferredChanges.push(changes);
+      else subscriptions.notify(changes);
       // Compaction moves slot numbers; the worker replica resyncs on its next use.
       store.maybeCompact();
       metrics.data.mutations.commits += 1;
@@ -783,6 +798,7 @@ export function createGridEngine<TData, TDetail = unknown>(
     resolveId: (key) =>
       typeof key === "number" ? (store.has(key) ? key : undefined) : resolveId(store, key),
     getVersion: (rowId) => store.get(rowId)?.version ?? 0,
+    getPosition: (rowId) => store.position(rowId),
     getRootData: () => {
       if (batchDepth === 0 && rootDataCache?.version === versions.data) return rootDataCache.data;
       const data = dataOf(store.rootIds());
@@ -899,7 +915,7 @@ export function createGridEngine<TData, TDetail = unknown>(
     ) {
       const filter = compileFilter(q, columns);
       const sort = compileSort(ctx, q.sorting, []);
-      if (worker.canRun(q, filter, sort) && !(filter.empty && sort.empty)) return "worker";
+      if (worker.plan(q, filter, sort)) return "worker";
     }
     if (size >= (options.execution?.asyncThreshold ?? 200_000) && q.location !== "worker")
       return "async";
@@ -988,7 +1004,21 @@ export function createGridEngine<TData, TDetail = unknown>(
       const sort = compileSort(ctx, target.sorting, store.rootIds().slice(0, 64));
       metrics.data.queries.worker += 1;
       let followUp: { cancel(): void } | undefined;
-      const promise = worker.run(target, filter, sort, controller.signal).then((pre) => {
+      const plan = worker.plan(target, filter, sort);
+      const run = plan
+        ? worker.run(target, plan, controller.signal)
+        : Promise.reject(new GridEngineError("STALE", "The query no longer fits the worker."));
+      const residual = plan && plan.residual.length > 0 ? plan.residual : undefined;
+      const promise = run.then((result) => {
+        const pre: PrecomputedStages<TData> = {
+          filtered: result.filtered,
+          dataVersion: result.dataVersion,
+        };
+        if (result.sorted) {
+          pre.sorted = result.sorted;
+          if (result.sortedWith) pre.sortedWith = result.sortedWith;
+        }
+        if (residual) pre.residual = (record) => residual.every((part) => part.test(record));
         // Grouping and flattening run on the main thread, time-sliced like any large run.
         const scheduled = scheduler.schedule(
           (taskCtx) => Scheduler.drive(pipeline.compute(target, pre), taskCtx),
@@ -1271,6 +1301,29 @@ export function createGridEngine<TData, TDetail = unknown>(
       return metrics.snapshot();
     },
     getRowId: (row, index = 0) => getRowId(row, index),
+    deferEvents: (fn) => {
+      deferDepth += 1;
+      try {
+        return fn();
+      } finally {
+        deferDepth -= 1;
+        if (
+          deferDepth === 0 &&
+          !deferredFlush &&
+          (pendingReasons.size > 0 || deferredChanges.length > 0)
+        ) {
+          deferredFlush = true;
+          queueMicrotask(() => {
+            deferredFlush = false;
+            if (destroyed) return;
+            const changes = deferredChanges;
+            deferredChanges = [];
+            for (const change of changes) subscriptions.notify(change);
+            flushEmit();
+          });
+        }
+      }
+    },
     get isDestroyed() {
       return destroyed;
     },

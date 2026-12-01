@@ -7,6 +7,7 @@ import { mergeSorted, without } from "../utils/search";
 import { now } from "../utils/yield";
 import type { CompiledFilter, FilterResult } from "./filter-stage";
 import {
+  CHUNK_SIZE,
   compileFilter,
   describePath,
   filterTouched,
@@ -44,9 +45,16 @@ export interface PipelineState<TData> {
 }
 
 /** Results produced elsewhere (worker) for the filter and sort stages. */
-export interface PrecomputedStages {
+export interface PrecomputedStages<TData = unknown> {
   filtered?: RowId[];
   sorted?: RowId[];
+  /**
+   * Built-in comparator per sorting rule used for `sorted`. The worker resolves `"auto"` from a
+   * sample of all rows; when the filtered rows resolve differently, `sorted` is discarded.
+   */
+  sortedWith?: readonly (string | undefined)[];
+  /** Filter parts the worker did not run; applied to `filtered` and `sorted` on the main thread. */
+  residual?: (record: RowRecord<TData>) => boolean;
   /** Data version the precomputed stages reflect. */
   dataVersion?: number;
 }
@@ -149,7 +157,7 @@ export class QueryPipeline<TData> {
    */
   *compute(
     query: NormalizedQuery<TData>,
-    pre?: PrecomputedStages,
+    pre?: PrecomputedStages<TData>,
   ): Generator<void, PipelineState<TData>> {
     const { ctx } = this;
     const previous = this.state;
@@ -191,8 +199,11 @@ export class QueryPipeline<TData> {
       strategy.push("filter:cache");
       ctx.metrics.data.queries.cacheHits += 1;
     } else if (pre?.filtered) {
-      filtered = { ids: pre.filtered, visible: null };
-      strategy.push("filter:worker");
+      const ids = pre.residual
+        ? yield* keepMatching(ctx, pre.filtered, pre.residual)
+        : pre.filtered;
+      filtered = { ids, visible: null };
+      strategy.push(pre.residual ? "filter:worker+main" : "filter:worker");
     } else if (
       previous &&
       previous.dataVersion === ctx.versions.data &&
@@ -223,8 +234,17 @@ export class QueryPipeline<TData> {
       sorted = sortEntry.ids;
       strategy.push("sort:cache");
       ctx.metrics.data.queries.cacheHits += 1;
-    } else if (pre?.sorted) {
-      sorted = pre.sorted;
+    } else if (
+      pre?.sorted &&
+      (pre.sortedWith === undefined ||
+        sort.rules.every((rule, i) => rule.builtIn === pre.sortedWith?.[i]))
+    ) {
+      if (pre.residual) {
+        const kept = new Set(filtered.ids);
+        sorted = pre.sorted.filter((id) => kept.has(id));
+      } else {
+        sorted = pre.sorted;
+      }
       strategy.push("sort:worker");
     } else {
       const result = yield* runSort(ctx, sort, filtered.ids);
@@ -569,6 +589,25 @@ function unionDeps(
 }
 
 /** Runs a time-sliceable generator to completion synchronously. */
+/** Ids (in their given order) whose record passes `test`, time-sliced. */
+function* keepMatching<TData>(
+  ctx: EngineContext<TData>,
+  ids: readonly RowId[],
+  test: (record: RowRecord<TData>) => boolean,
+): Generator<void, RowId[]> {
+  const out: RowId[] = [];
+  for (let start = 0; start < ids.length; start += CHUNK_SIZE) {
+    const stop = Math.min(start + CHUNK_SIZE, ids.length);
+    for (let i = start; i < stop; i += 1) {
+      const id = ids[i];
+      const record = id === undefined ? undefined : ctx.store.get(id);
+      if (record !== undefined && test(record)) out.push(record.id);
+    }
+    if (stop < ids.length) yield;
+  }
+  return out;
+}
+
 export function drain<T>(generator: Generator<void, T>): T {
   for (;;) {
     const step = generator.next();

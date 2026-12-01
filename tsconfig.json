@@ -10,11 +10,23 @@
       "@grid-engine/adapter-tanstack-table/react": [
         "./packages/adapter-tanstack-table/src/react/index.ts"
       ],
+      "@grid-engine/adapter-tanstack-table/worker": [
+        "./packages/adapter-tanstack-table/src/worker.ts"
+      ],
+      "@grid-engine/adapter-tanstack-table/functions": [
+        "./packages/adapter-tanstack-table/src/functions.ts"
+      ],
       "@grid-engine/adapter-tanstack-table-v8": [
         "./packages/adapter-tanstack-table-v8/src/index.ts"
       ],
       "@grid-engine/adapter-tanstack-table-v8/react": [
         "./packages/adapter-tanstack-table-v8/src/react/index.ts"
+      ],
+      "@grid-engine/adapter-tanstack-table-v8/worker": [
+        "./packages/adapter-tanstack-table-v8/src/worker.ts"
+      ],
+      "@grid-engine/adapter-tanstack-table-v8/functions": [
+        "./packages/adapter-tanstack-table-v8/src/functions.ts"
       ],
       "@grid-engine/adapter-tanstack-virtual": ["./packages/adapter-tanstack-virtual/src/index.ts"],
       "@grid-engine/adapter-tanstack-virtual/react": [

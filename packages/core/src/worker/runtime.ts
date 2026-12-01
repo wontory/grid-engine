@@ -6,10 +6,49 @@ import type {
   WorkerMessageEvent,
   WorkerScopeLike,
 } from "../execution/protocol";
-import { isToWorkerMessage } from "../execution/protocol";
+import { FIELD_PREFIX, isToWorkerMessage } from "../execution/protocol";
 import type { Comparator } from "../query/compare";
 import { compareAlphanumeric, compareBasic, compareDatetime, isNil } from "../query/compare";
+import type { NamedComparator, SortContext } from "../types";
 import { matchGlobal, matchPrepared, prepareFilter } from "../query/operators";
+
+/** Row data in the worker, rebuilt from the replicated fields. */
+export interface WorkerRows {
+  /**
+   * The replicated top-level fields of the row in `slot` (its base-order position). The same
+   * object is returned until the row changes, so it can key caches.
+   */
+  record(slot: number): Record<string, unknown>;
+}
+
+/** A sort key per row and how two keys compare. `undefined` / `null` keys are placed as nil. */
+export interface WorkerComparator {
+  key(slot: number): unknown;
+  compare(a: unknown, b: unknown): number;
+  /** `compare` orders for the rule's direction itself (see `NamedComparator.handlesDirection`). */
+  handlesDirection?: boolean;
+}
+
+/**
+ * Turns the specs of custom stages (`CustomFilter.worker`, `EngineColumn.workerSort`) into
+ * functions inside the worker. Table adapters provide one for their registered functions.
+ */
+export interface WorkerExtension {
+  /** Receives `EngineQuery.context` whenever its key changes. */
+  setContext?(context: unknown): void;
+  filter(spec: unknown, rows: WorkerRows): (slot: number) => boolean;
+  /** `context.desc` is the rule direction (for comparators that handle it). */
+  sort(spec: unknown, rows: WorkerRows, context: SortContext): WorkerComparator;
+}
+
+export interface WorkerRuntimeOptions {
+  /** Message scope. Defaults to the worker's global scope. */
+  scope?: WorkerScopeLike;
+  /** Runs custom stages. Without it, queries with custom stages fail and run on the main thread. */
+  extension?: WorkerExtension;
+  /** Named comparators columns sort with (`EngineColumn.sortingFn`), by name. */
+  comparators?: readonly NamedComparator[];
+}
 
 /**
  * Columnar replica of the engine data. Holds only the columns queries need, addressed by slot
@@ -21,6 +60,38 @@ class Replica {
   alive: Uint8Array<ArrayBufferLike> = new Uint8Array(0);
   root: Uint8Array<ArrayBufferLike> = new Uint8Array(0);
   readonly columns = new Map<string, ColumnPayload>();
+  private records: (Record<string, unknown> | undefined)[] = [];
+  private fields: string[] = [];
+
+  readonly comparators: ReadonlyMap<string, NamedComparator>;
+
+  constructor(
+    private readonly extension: WorkerExtension | undefined,
+    comparators: readonly NamedComparator[] = [],
+  ) {
+    this.comparators = new Map(comparators.map((comparator) => [comparator.name, comparator]));
+  }
+
+  readonly rows: WorkerRows = {
+    record: (slot) => {
+      let record = this.records[slot];
+      if (record === undefined) {
+        record = {};
+        for (const field of this.fields) {
+          record[field] = this.columns.get(FIELD_PREFIX + field)?.values[slot];
+        }
+        this.records[slot] = record;
+      }
+      return record;
+    },
+  };
+
+  private fieldsChanged(): void {
+    this.fields = [];
+    for (const id of this.columns.keys())
+      if (id.startsWith(FIELD_PREFIX)) this.fields.push(id.slice(FIELD_PREFIX.length));
+    this.records = [];
+  }
 
   reset(message: Extract<ToWorkerMessage, { type: "reset" }>): void {
     this.epoch = message.epoch;
@@ -29,17 +100,20 @@ class Replica {
     this.root = message.root;
     this.columns.clear();
     for (const column of message.columns) this.columns.set(column.id, column);
+    this.fieldsChanged();
   }
 
   addColumns(message: Extract<ToWorkerMessage, { type: "columns" }>): void {
     if (message.epoch !== this.epoch) return;
     for (const column of message.columns) this.columns.set(column.id, column);
+    if (message.columns.some((column) => column.id.startsWith(FIELD_PREFIX))) this.fieldsChanged();
   }
 
   patch(message: Extract<ToWorkerMessage, { type: "patch" }>): void {
     if (message.epoch !== this.epoch) return;
     if (message.slotCount > this.slotCount) this.grow(message.slotCount);
     for (const patch of message.patches) {
+      this.records[patch.slot] = undefined;
       this.alive[patch.slot] = patch.alive ? 1 : 0;
       this.root[patch.slot] = patch.root ? 1 : 0;
       for (const [id, value] of Object.entries(patch.values)) {
@@ -72,6 +146,9 @@ class Replica {
       columnId: filter.columnId,
       prepared: prepareFilter(filter.operator, filter.value, filter.caseSensitive),
     }));
+    const custom = (message.custom ?? []).map((spec) =>
+      this.requireExtension().filter(spec, this.rows),
+    );
     const passing: number[] = [];
     const cells: unknown[] = [];
     for (let slot = 0; slot < this.slotCount; slot += 1) {
@@ -82,6 +159,10 @@ class Replica {
           ok = false;
           break;
         }
+      }
+      for (let c = 0; ok && c < custom.length; c += 1) {
+        const test = custom[c];
+        if (test !== undefined && !test(slot)) ok = false;
       }
       if (ok && message.global) {
         cells.length = 0;
@@ -99,14 +180,43 @@ class Replica {
     const n = slots.length;
     const keyed: SortKeys[] = rules.map((rule) => {
       const keys = new Array<unknown>(n);
+      if (rule.custom !== undefined) {
+        const comparator = this.requireExtension().sort(rule.custom, this.rows, {
+          desc: rule.desc,
+        });
+        for (let i = 0; i < n; i += 1) {
+          const slot = slots[i];
+          if (slot !== undefined) keys[i] = comparator.key(slot);
+        }
+        return {
+          rule,
+          keys,
+          compare: comparator.compare,
+          nil: isNil,
+          final: comparator.handlesDirection === true,
+        };
+      }
+      const nil = rule.nil === "none" ? () => false : isNil;
+      const named = rule.named ? this.comparators.get(rule.fn) : undefined;
+      if (rule.named && !named)
+        throw new Error(`Comparator '${rule.fn}' is not registered in the worker.`);
+      const toKey = named ? named.key : undefined;
       for (let i = 0; i < n; i += 1) {
         const slot = slots[i];
         if (slot === undefined) continue;
         let value = this.value(rule.columnId, slot);
-        if (rule.fn === "text" && !isNil(value)) value = String(value).toLowerCase();
+        if (rule.fn === "text" && !rule.named) {
+          if (!isNil(value)) value = String(value).toLowerCase();
+        } else if (toKey !== undefined && !nil(value)) {
+          value = toKey(value);
+        }
         keys[i] = value;
       }
-      return { rule, keys, compare: comparatorFor(rule.fn) };
+      const context = { desc: rule.desc };
+      const compare: Comparator = named
+        ? (a, b) => named.compare(a, b, context)
+        : comparatorFor(rule.fn);
+      return { rule, keys, compare, nil, final: named?.handlesDirection === true };
     });
     const order = new Int32Array(n);
     for (let i = 0; i < n; i += 1) order[i] = i;
@@ -117,14 +227,14 @@ class Replica {
         if (sortKeys === undefined) continue;
         const a = sortKeys.keys[i];
         const b = sortKeys.keys[j];
-        const aNil = isNil(a);
-        const bNil = isNil(b);
+        const aNil = sortKeys.nil(a);
+        const bNil = sortKeys.nil(b);
         if (aNil || bNil) {
           if (aNil && bNil) continue;
           return aNil === sortKeys.rule.nilFirst ? -1 : 1;
         }
         const result = sortKeys.compare(a, b);
-        if (result !== 0) return sortKeys.rule.desc ? -result : result;
+        if (result !== 0) return sortKeys.rule.desc && !sortKeys.final ? -result : result;
       }
       return i - j;
     });
@@ -135,6 +245,15 @@ class Replica {
       if (slot !== undefined) out[i] = slot;
     }
     return out;
+  }
+
+  setContext(context: unknown): void {
+    this.requireExtension().setContext?.(context);
+  }
+
+  private requireExtension(): WorkerExtension {
+    if (!this.extension) throw new Error("Custom stages need a worker runtime extension.");
+    return this.extension;
   }
 
   private grow(size: number): void {
@@ -161,17 +280,19 @@ interface SortKeys {
   rule: SerializedSort;
   keys: unknown[];
   compare: Comparator;
+  nil: (value: unknown) => boolean;
+  /** The comparator handled the direction itself. */
+  final: boolean;
 }
 
-function comparatorFor(fn: SerializedSort["fn"]): Comparator {
+function comparatorFor(fn: string): Comparator {
   switch (fn) {
-    case "basic":
-    case "text":
-      return compareBasic;
     case "alphanumeric":
       return compareAlphanumeric;
     case "datetime":
       return compareDatetime;
+    default:
+      return compareBasic;
   }
 }
 
@@ -195,12 +316,15 @@ function isWorkerScope(scope: unknown): scope is WorkerScopeLike {
 }
 
 /**
- * Starts answering engine requests. Inside a Web Worker call it with no argument; the worker's
- * global scope is used. Pass a scope to run the runtime elsewhere (tests, a MessagePort).
+ * Starts answering engine requests. Inside a Web Worker call it with no argument (or with options
+ * only); the worker's global scope is used. Pass a scope to run the runtime elsewhere (tests, a
+ * MessagePort), and an extension to run custom stages.
  */
-export function startWorkerRuntime(given?: WorkerScopeLike): void {
-  const scope = given ?? globalWorkerScope();
-  const replica = new Replica();
+export function startWorkerRuntime(given?: WorkerScopeLike | WorkerRuntimeOptions): void {
+  const options: WorkerRuntimeOptions =
+    given === undefined ? {} : isWorkerScope(given) ? { scope: given } : given;
+  const scope = options.scope ?? globalWorkerScope();
+  const replica = new Replica(options.extension, options.comparators);
   const cancelled = new Set<string>();
   const queue: Extract<ToWorkerMessage, { type: "query" }>[] = [];
   let scheduled = false;
@@ -267,6 +391,13 @@ export function startWorkerRuntime(given?: WorkerScopeLike): void {
         break;
       case "cancel":
         cancelled.add(message.id);
+        break;
+      case "context":
+        try {
+          replica.setContext(message.value);
+        } catch {
+          // A missing or failing extension surfaces with the next query that needs it.
+        }
         break;
     }
   });

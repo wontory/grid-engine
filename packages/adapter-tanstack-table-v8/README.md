@@ -29,39 +29,150 @@ useEngineTable(engine, { columns, processing: { pagination: true } });
 Without React, call the function returned by `createTableSync(engine, table)` after each state
 change (for example from `onStateChange`).
 
-## Filter-stage mode
+## Custom functions in engine mode
 
-`engineFilteredRowModel` plugs the engine into the filtered row model slot only. The table keeps
-its default core row model over your own `data`, so `getCoreRowModel()`, row selection and other
-features see every row, while the engine filters and sorts with the table's own functions
-(function `filterFn` / `sortingFn`, `globalFilterFn` with any global filter value,
-`resolveFilterValue`, `sortUndefined`, `invertSorting`) and keeps the results cached: updating one
-row object re-filters and re-positions only that row.
+The main entry maps built-in names onto the engine's own operators and comparators. To run the
+table's own functions in engine mode, add one extension from the `/functions` entry:
 
-```ts
-import { engineFilteredRowModel } from "@grid-engine/adapter-tanstack-table-v8";
+```tsx
+import { engineFunctions } from "@grid-engine/adapter-tanstack-table-v8/functions";
 
-const engine = createGridEngine<Order>({ getRowId, execution: { mode: "sync" } });
-
-const table = useReactTable({
-  data,
-  columns,
-  getRowId,
-  getCoreRowModel: getCoreRowModel(),
-  getFilteredRowModel: engineFilteredRowModel(engine),
-  // No getSortedRowModel: the filtered rows arrive sorted.
-});
+const extensions = [engineFunctions()]; // stable: module scope or useMemo
+useEngineTable(engine, { columns, extensions, sortingFns, globalFilterFn: "search" });
 ```
 
-- Create the engine with `execution: { mode: "sync" }` and the same `getRowId` as the table (ids
-  must not depend on the row index). The engine is dedicated to the table.
-- Rows are flat: `subRows` are ignored for filtering and sorting.
-- Keep columns and filter functions stable; identity changes refilter and resort every row.
-- `createRowFilter`, `createRowComparator` and `filterDeps` replace or extend the default
-  filtering and sorting (`createDefaultRowFilter` and `createDefaultRowComparator` are exported to
-  wrap).
+`engineFunctions()` runs function and registered (in the table's `filterFns` / `sortingFns` options, TanStack's built-ins included)
+column `filterFn` / `sortingFn` and the table's `globalFilterFn`, with `resolveFilterValue`.
+Only an explicit `false` from a column `filterFn` removes a row; the global filter keeps a row when
+any searchable column matches. Built-in names keep their engine operators, indexes and worker paths.
+Options: `context` (below) and `getColumnCanGlobalFilter` (limits the searched columns).
 
-Choose it over `mode: "engine"` when the table must keep its own core row model (selection over
-all rows, custom row models) or when filters and sorts are functions the engine cannot express;
-choose it over `mode: "compatibility"` when filtering and sorting large data on every change is
-the cost to avoid.
+Functions receive an **engine row** (`EngineRow<TData>`), not a TanStack `Row`: `id`, `index`
+(base position in the engine data), `original`, `depth` (`0`), `parentId`, `getValue(columnId)`
+(cached per row and column) and `getUniqueValues(columnId)`. There are no feature methods. One
+engine row exists per data object and is reused across queries. `EngineRow` is a structural subset
+of `Row`, so functions typed for it are valid `filterFn` / `sortingFn` values, and TanStack's own
+built-ins (they only call `getValue`) work on it:
+
+```ts
+import { sortingFns as tanstackSortingFns } from "@tanstack/react-table";
+import type { EngineRow } from "@grid-engine/adapter-tanstack-table-v8/functions";
+
+function inRange(row: EngineRow<Order>, columnId: string, [min, max]: [number, number]) {
+  const value = Number(row.getValue(columnId));
+  return value >= min && value <= max;
+}
+
+// Exact TanStack order: register TanStack's function under a name of your own.
+export const sortingFns = { tanstackAlphanumeric: tanstackSortingFns.alphanumeric };
+```
+
+### In the worker
+
+Inline functions run on the main thread (time-sliced above `asyncThreshold`; a development warning
+says which column fell back and why). To run them in the worker, register them by name and start
+the worker with the same columns and registries, imported from a module both sides share:
+
+```ts
+// table-functions.ts (imported by the app and the worker)
+export const filterFns = { inRange };
+export const sortingFns = { byPriority };
+
+// app
+useEngineTable(engine, { columns, extensions, filterFns, sortingFns });
+const columns = [
+  { accessorKey: "amount", filterFn: "inRange" },
+  { accessorKey: "status", sortingFn: "byPriority" },
+];
+
+// engine.worker.ts
+import { startTableWorkerRuntime } from "@grid-engine/adapter-tanstack-table-v8/worker";
+startTableWorkerRuntime({ columns, filterFns, sortingFns, globalFilterFn: "search" });
+```
+
+- A stage runs in the worker when its function is registered and the column's fields are known:
+  `accessorKey`, or `accessorFn` with `meta.engine.dependsOn`. The worker replicates those
+  top-level fields only (add more with `meta.engine.dependsOn`); registered functions may read
+  only those fields, the filter value and the context.
+- `engineFunctions({ context })` is external state the functions read through
+  `getEngineContext(row)`. It must be structured-clone data; it is sent to the worker when it
+  changes (by identity), and a new context recomputes custom stages.
+- In the worker, `row.index` is the storage slot and `row.id` comes from the `getRowId` option of
+  `startTableWorkerRuntime` (default: the slot).
+- Serializable stages of a query keep running in the worker; the rest is applied on the main
+  thread to the worker's output.
+
+## Escape hatches
+
+| Need                                    | One line                                                                              |
+| --------------------------------------- | ------------------------------------------------------------------------------------- |
+| Any filter or sort logic, in the worker | `filterFns: { inRange }` + `{ accessorKey: "amount", filterFn: "inRange" }`           |
+| Ordering that depends on the direction  | `byTier.handlesDirection = true` (receives `{ desc }`, result is final)               |
+| Nil values handled by the comparator    | `{ accessorKey: "rank", sortingFn: "byRank", sortUndefined: false }`                  |
+| Rules table state cannot express        | `engineCustomFilters((state) => [{ key: "or", predicate: (r) => r.a > 1 \|\| r.b }])` |
+| External state in functions             | `engineFunctions({ context: { holidays } })` + `getEngineContext(row)`                |
+| Same-render results (sync engine)       | `useEngineTable(engine, { ..., syncInRender: true })`                                 |
+| TanStack's own row models               | `useEngineTable(engine, { ..., mode: "compatibility" })`                              |
+| A single stage back to the table        | `processing: { sorting: false }` + `getSortedRowModel()`                              |
+| Anything else                           | `engine.query.set({ ... })`, `engine.data`, `engine.access.rows`                      |
+
+A direction-aware sort function, registered once (it runs in the worker too):
+
+```ts
+// Odd lots (under 100) last in both directions; the rest follows the direction.
+export function oddLotsLast(rowA: EngineRow<Trade>, rowB: EngineRow<Trade>, id: string, { desc }) {
+  const a = Number(rowA.getValue(id));
+  const b = Number(rowB.getValue(id));
+  if (a < 100 !== b < 100) return a < 100 ? 1 : -1;
+  return desc ? b - a : a - b;
+}
+oddLotsLast.handlesDirection = true;
+```
+
+## Requirements and how to opt out
+
+| The engine expects                                                                            | Opt out / alternative                                                                                         |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Engine mode: the core row model holds result rows only                                        | `processing: { stage: false }` per stage, `mode: "compatibility"`, or read `engine.data` directly             |
+| Stable row ids: the engine's `getRowId`, else the row's `id` field, else its position         | Pass `getRowId` when rows have no `id`; position ids change when rows move, and so do selection and row reuse |
+| Immutable updates: `replace(data, { diff: true })` (and the `data` option) diffs by reference | Mutate through `engine.data.update` / `insert` / `remove`, or `replace(data)` without `diff`                  |
+| Table state reaches the engine after render (layout effect)                                   | `syncInRender: true` with a synchronous engine, or call the state sync yourself                               |
+| Worker functions registered by name with known fields                                         | Inline functions keep working on the main thread (time-sliced, dev warning)                                   |
+| Built-in names use the engine's comparators                                                   | Register any comparator (TanStack's own included) by another name                                             |
+
+## Selection
+
+Selection belongs to the table. In engine mode the selected row model covers result rows
+(selected rows hidden by a filter or another page are not in it). The full selection is the
+table state plus the engine data:
+
+```ts
+// Selection keys are strings; map them back first when the engine's ids are numbers.
+const selected = Object.keys(table.getState().rowSelection).flatMap(
+  (id) => engine.data.get(id) ?? [],
+);
+```
+
+Use `engine.data.size` (all rows) next to `table.getRowCount()` (result rows) to tell "no data"
+from "no results".
+
+## Rendering and data
+
+`syncInRender: true` applies table state (and the `data` option) when the table reads its rows,
+so `getRowModel()` reflects new state in the same render when the engine runs synchronously
+(`execution: { mode: "sync" }`, or below the async threshold without a worker). Engine events it
+causes are delivered after the render (`engine.deferEvents`). Asynchronous engines (worker or
+time-sliced runs) still deliver results in a later render.
+
+## Differences from TanStack
+
+- Built-in names (`alphanumeric`, `text`, `basic`, `datetime`, `auto`, and the case-sensitive
+  variants) use the engine's comparators: mixed digit / letter strings and case can order
+  differently, `auto` infers from the first non-nil value, and `null` is placed like `undefined`.
+  Register TanStack's function by another name for its exact order.
+- `sortUndefined` maps onto engine placement: `1` (default) / `-1` like the highest / lowest
+  values, `"first"` / `"last"` in both directions, `false` hands nil values to the comparator.
+- Filter meta (`addMeta`) is not stored, and TanStack's default `getColumnCanGlobalFilter`
+  (first-row type check) is not applied; pass your own to `engineFunctions`.
+- Each custom stage reads every row through an engine row: about 2–3× the cost of a built-in
+  operator (see `docs/benchmarks/README.md`).

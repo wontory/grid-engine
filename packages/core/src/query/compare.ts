@@ -1,4 +1,4 @@
-import type { SortingFn } from "../types";
+import type { NamedComparator, SortingFn } from "../types";
 
 export type Comparator = (a: unknown, b: unknown) => number;
 
@@ -77,11 +77,28 @@ export function inferComparator(sample: unknown): Comparator {
   return compareBasic;
 }
 
+const ascending = new WeakMap<NamedComparator, Comparator>();
+const ASCENDING = Object.freeze({ desc: false });
+
+/** A named comparator as an ascending value comparator (keys applied); stable per comparator. */
+export function namedComparator(named: NamedComparator): Comparator {
+  let compare = ascending.get(named);
+  if (compare === undefined) {
+    const { key } = named;
+    compare = key
+      ? (a, b) => named.compare(key(a), key(b), ASCENDING)
+      : (a, b) => named.compare(a, b, ASCENDING);
+    ascending.set(named, compare);
+  }
+  return compare;
+}
+
 export function resolveComparator(
   sortingFn: SortingFn | undefined,
   sample: () => unknown,
 ): Comparator {
   if (typeof sortingFn === "function") return sortingFn;
+  if (typeof sortingFn === "object") return namedComparator(sortingFn);
   switch (sortingFn) {
     case "basic":
       return compareBasic;

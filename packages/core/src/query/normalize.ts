@@ -37,6 +37,7 @@ export interface NormalizedQuery<TData> {
   readonly pagination: PaginationQuery | undefined;
   readonly projection: readonly ColumnId[] | undefined;
   readonly treeFilterMode: "includeAncestors" | "matchedOnly";
+  readonly context: { key: string; value: unknown } | undefined;
   readonly location: ExecutionLocation;
   readonly remoteOverrides: Readonly<Partial<Record<RemoteStage, boolean>>>;
   readonly hasFilter: boolean;
@@ -89,8 +90,10 @@ export function normalizeQuery<TData>(query: EngineQuery<TData> = {}): Normalize
     c: customFilters.map((filter) => [filter.key, filter.predicate]),
     g: globalFilter,
     t: query.treeFilterMode ?? "includeAncestors",
+    x: query.context?.key,
   });
   const sortKey = `${filterKey}|${stableSignature(sorting)}`;
+  // Custom comparators may read the context as well; it is already part of `filterKey`.
   const groupKey = `${sortKey}|${stableSignature({ grouping, aggregations })}`;
   const expanded = query.expanded ?? EMPTY_EXPANDED;
   const key = `${groupKey}|${stableSignature({
@@ -112,6 +115,7 @@ export function normalizeQuery<TData>(query: EngineQuery<TData> = {}): Normalize
     pagination: query.pagination,
     projection: query.projection,
     treeFilterMode: query.treeFilterMode ?? "includeAncestors",
+    context: query.context,
     location: query.execution?.location ?? "auto",
     remoteOverrides: query.execution?.remote ?? {},
     hasFilter: filters.length > 0 || customFilters.length > 0 || globalFilter !== undefined,

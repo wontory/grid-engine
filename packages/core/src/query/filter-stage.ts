@@ -3,7 +3,7 @@ import type { ColumnRegistry, CompiledColumn } from "../data/columns";
 import { dependsOnAny } from "../data/columns";
 import type { RowRecord } from "../data/record";
 import type { EngineContext } from "../engine/context";
-import type { ColumnId, FilterOperator, RowId } from "../types";
+import type { ColumnId, FilterOperator, RowId, WorkerFunctionSpec } from "../types";
 import { lowerBound, without } from "../utils/search";
 import type { NormalizedFilter, NormalizedQuery } from "./normalize";
 import type { PreparedFilter } from "./operators";
@@ -23,6 +23,8 @@ export interface FilterPart<TData> {
   readonly prepared?: PreparedFilter;
   /** The filter this part was compiled from (column parts). */
   readonly source?: NormalizedFilter;
+  /** Worker form of a custom part. */
+  readonly worker?: WorkerFunctionSpec;
   test(record: RowRecord<TData>): boolean;
 }
 
@@ -117,13 +119,14 @@ export function compileFilter<TData>(
   }
 
   for (const custom of query.customFilters) {
-    parts.push({
+    const part: FilterPart<TData> = {
       kind: "custom",
       label: `custom:${custom.key}`,
       deps: custom.dependsOn ? [...custom.dependsOn] : null,
-      serializable: false,
+      serializable: custom.worker !== undefined,
       test: (record) => custom.predicate(record.data),
-    });
+    };
+    parts.push(custom.worker ? { ...part, worker: custom.worker } : part);
   }
 
   let deps: Set<ColumnId> | null = new Set();

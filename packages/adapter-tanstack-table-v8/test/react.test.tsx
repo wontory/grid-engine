@@ -2,7 +2,7 @@
 import { createGridEngine } from "@grid-engine/core";
 import type { ColumnDef, Table } from "@tanstack/react-table";
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { useEffect } from "react";
+import { StrictMode, useEffect, useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { useEngineTable } from "../src/react";
@@ -63,5 +63,44 @@ describe("useEngineTable (v8)", () => {
     render(<Grid engine={engine} />);
     act(() => engine.data.delete(1));
     expect(rows()).toEqual(["two:10", "three:20"]);
+  });
+
+  it("reflects new table state and data in the same render with syncInRender", () => {
+    const engine = createGridEngine<Item>({ execution: { mode: "sync" } });
+    const renders: string[][] = [];
+    const published: string[][] = [];
+    let table: Table<Item> | undefined;
+    let replaceData: ((data: Item[]) => void) | undefined;
+
+    function SyncGrid() {
+      const [data, set] = useState(items);
+      const instance = useEngineTable<Item>(engine, { columns, data, syncInRender: true });
+      const ids = instance.getRowModel().rows.map((row) => row.id);
+      renders.push(ids);
+      useEffect(() => {
+        table = instance;
+        replaceData = set;
+        published.push(ids);
+      }, [instance, set, ids]);
+      return <span>{ids.join(",")}</span>;
+    }
+
+    render(
+      <StrictMode>
+        <SyncGrid />
+      </StrictMode>,
+    );
+    expect(renders.at(-1)).toEqual(["1", "2", "3"]);
+    const before = renders.length;
+    const publishedBefore = published.length;
+    act(() => table?.setColumnFilters([{ id: "name", value: "t" }]));
+    const after = renders.slice(before);
+    expect(after.length).toBeGreaterThan(0);
+    for (const ids of after) expect(ids).toEqual(["2", "3"]);
+    expect(published.slice(publishedBefore)).toEqual([["2", "3"]]);
+
+    const dataBefore = renders.length;
+    act(() => replaceData?.([...items, { id: 4, name: "ten", score: 1 }]));
+    for (const ids of renders.slice(dataBefore)) expect(ids).toEqual(["2", "3", "4"]);
   });
 });

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { Scheduler, createGridEngine, isGridEngineError } from "../src";
 import { createInlineWorker } from "../src/worker";
+import type { WorkerExtension } from "../src/worker";
+import type { EngineColumn, NamedComparator } from "../src";
 import type { Person } from "./helpers";
 import { makePeople, visibleIds } from "./helpers";
 
@@ -47,6 +49,21 @@ describe("scheduler", () => {
   });
 });
 
+const contextQuery = (limit: number) => ({
+  customFilters: [
+    {
+      key: "min-age",
+      predicate: (p: Person) => p.age >= Math.max(30, limit),
+      dependsOn: ["age"],
+      worker: { spec: { min: 30 }, fields: ["age"] },
+    },
+  ],
+  sorting: [{ columnId: "score", desc: true }],
+  context: { key: `limit:${limit}`, value: limit },
+});
+
+const byLength = (a: unknown, b: unknown) => String(a).length - String(b).length;
+
 describe("worker and async execution", () => {
   it("runs filter and sort in the worker and matches the main thread", async () => {
     const data = makePeople(3000, 21);
@@ -77,6 +94,95 @@ describe("worker and async execution", () => {
       expect(visibleIds(worker)).toEqual(visibleIds(main));
     }
     expect(worker.getMetrics().worker.requests).toBe(3);
+  });
+
+  it("splits a query: serializable parts in the worker, custom predicates and sorts on main", async () => {
+    const data = makePeople(3000, 5);
+    const columns = [
+      { id: "team" },
+      { id: "age" },
+      { id: "score" },
+      { id: "name", sortingFn: byLength },
+    ];
+    const main = createGridEngine<Person>({ data, columns, execution: { mode: "sync" } });
+    const worker = createGridEngine<Person>({
+      data,
+      columns,
+      execution: { worker: createInlineWorker, workerThreshold: 1000 },
+    });
+    const even = { key: "even", predicate: (p: Person) => p.id % 2 === 0, dependsOn: [] };
+    const cases = [
+      // Custom predicate on main, filter and sort in the worker.
+      {
+        query: {
+          filters: [{ columnId: "team", operator: "equals" as const, value: "red" }],
+          customFilters: [even],
+          sorting: [{ columnId: "age", desc: true }],
+        },
+        location: "worker",
+        requests: 1,
+      },
+      // Function comparator: the worker filters, the main thread sorts.
+      {
+        query: {
+          filters: [{ columnId: "age", operator: "gte" as const, value: 40 }],
+          sorting: [{ columnId: "name" }],
+        },
+        location: "worker",
+        requests: 1,
+      },
+      // Nothing serializable: main thread only.
+      {
+        query: { customFilters: [even], sorting: [{ columnId: "name" }] },
+        location: "main",
+        requests: 0,
+      },
+    ];
+    for (const { query, location, requests } of cases) {
+      const before = worker.getMetrics().worker.requests;
+      main.query.set(query);
+      const result = await worker.query.execute(query);
+      expect(result.location).toBe(location);
+      expect(worker.getMetrics().worker.requests - before).toBe(requests);
+      expect(visibleIds(worker)).toEqual(visibleIds(main));
+    }
+  });
+
+  it("places nil values low / high / first / last in the worker, the index and a plain sort", async () => {
+    const data = makePeople(3000, 9);
+    const variants = ["high", "low", "first", "last"] as const;
+    for (const sortUndefined of variants) {
+      const plain = createGridEngine<Person>({
+        data,
+        columns: [{ id: "score", sortUndefined }],
+        execution: { mode: "sync" },
+      });
+      const indexed = createGridEngine<Person>({
+        data,
+        columns: [{ id: "score", sortUndefined, index: "sorted" }],
+        execution: { mode: "sync" },
+      });
+      const worker = createGridEngine<Person>({
+        data,
+        columns: [{ id: "score", sortUndefined }],
+        execution: { worker: createInlineWorker, workerThreshold: 1000 },
+      });
+      for (const desc of [false, true]) {
+        const query = { sorting: [{ columnId: "score", desc }] };
+        plain.query.set(query);
+        indexed.query.set(query);
+        await worker.query.execute(query);
+        const ids = visibleIds(plain);
+        const firstIsNil = plain.data.get(ids[0] ?? -1)?.score === null;
+        const nilFirst =
+          sortUndefined === "first" ||
+          (sortUndefined === "high" && desc) ||
+          (sortUndefined === "low" && !desc);
+        expect(firstIsNil).toBe(nilFirst);
+        expect(visibleIds(indexed)).toEqual(ids);
+        expect(visibleIds(worker)).toEqual(ids);
+      }
+    }
   });
 
   it("applies changes committed while the worker was running", async () => {
@@ -136,5 +242,138 @@ describe("worker and async execution", () => {
     await expect(first).rejects.toBeDefined();
     await second;
     expect(engine.query.get().sorting?.[0]?.columnId).toBe("score");
+  });
+
+  it("runs custom stages with a runtime extension, re-sending the context on key changes", async () => {
+    const data = makePeople(2000, 13);
+    const contexts: unknown[] = [];
+    const extension: WorkerExtension = {
+      setContext: (context) => contexts.push(context),
+      filter: (spec, rows) => {
+        const min = Number(Reflect.get(Object(spec), "min"));
+        const limit = Number(contexts.at(-1) ?? 0);
+        return (slot) => Number(rows.record(slot).age) >= Math.max(min, limit);
+      },
+      sort: () => ({ key: (slot) => slot % 7, compare: (a, b) => Number(a) - Number(b) }),
+    };
+    const worker = createGridEngine<Person>({
+      data,
+      execution: { worker: () => createInlineWorker({ extension }), workerThreshold: 100 },
+    });
+    const main = createGridEngine<Person>({ data, execution: { mode: "sync" } });
+    for (const limit of [0, 50, 50]) {
+      const result = await worker.query.execute(contextQuery(limit));
+      main.query.set(contextQuery(limit));
+      expect(result.location).toBe("worker");
+      expect(visibleIds(worker)).toEqual(visibleIds(main));
+    }
+    // Sent once per new key.
+    expect(contexts).toEqual([0, 50]);
+  });
+
+  it("falls back to the main thread when the worker cannot run a custom stage", async () => {
+    const data = makePeople(500, 2);
+    const engine = createGridEngine<Person>({
+      data,
+      execution: { worker: createInlineWorker, workerThreshold: 10 },
+    });
+    const errors: unknown[] = [];
+    engine.on("error", (error) => errors.push(error));
+    const result = await engine.query.execute({
+      customFilters: [
+        {
+          key: "young",
+          predicate: (p) => p.age < 30,
+          worker: { spec: { name: "young" }, fields: ["age"] },
+        },
+      ],
+    });
+    expect(result.location).toBe("main");
+    expect(errors).toHaveLength(1);
+    expect(visibleIds(engine).every((id) => (engine.data.get(id)?.age ?? 99) < 30)).toBe(true);
+  });
+
+  it("delivers events caused inside deferEvents after a microtask", async () => {
+    const engine = createGridEngine<Person>({ data: makePeople(50), execution: { mode: "sync" } });
+    const seen: string[] = [];
+    engine.subscribe(() => seen.push("change"));
+    engine.deferEvents(() => {
+      engine.query.set({ sorting: [{ columnId: "age" }] });
+      engine.data.update(1, { name: "x" });
+    });
+    expect(seen).toEqual([]);
+    await Promise.resolve();
+    expect(seen).toEqual(["change"]);
+  });
+
+  it("sorts with named comparators in the worker, the index and on the main thread", async () => {
+    const data = makePeople(3000, 17);
+    // Teams in a fixed business order.
+    const ORDER = ["gold", "blue", "red", "green"];
+    const teamOrder: NamedComparator = {
+      name: "teamOrder",
+      key: (value) => ORDER.indexOf(String(value)),
+      compare: (a, b) => Number(a) - Number(b),
+    };
+    // Gold always last, whatever the direction; the others by name in the rule's direction.
+    const goldLast: NamedComparator = {
+      name: "goldLast",
+      handlesDirection: true,
+      compare: (a, b, { desc }) => {
+        if (a === "gold" || b === "gold") return a === b ? 0 : a === "gold" ? 1 : -1;
+        const result = String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0;
+        return desc ? -result : result;
+      },
+    };
+    const comparators = [teamOrder, goldLast];
+    for (const named of comparators) {
+      const columns: EngineColumn<Person>[] = [{ id: "team", sortingFn: named }];
+      const main = createGridEngine<Person>({ data, columns, execution: { mode: "sync" } });
+      const indexed = createGridEngine<Person>({
+        data,
+        columns: [{ id: "team", sortingFn: named, index: "sorted" }],
+        execution: { mode: "sync" },
+      });
+      const worker = createGridEngine<Person>({
+        data,
+        columns,
+        execution: { worker: () => createInlineWorker({ comparators }), workerThreshold: 100 },
+      });
+      for (const desc of [false, true]) {
+        const query = { sorting: [{ columnId: "team", desc }] };
+        main.query.set(query);
+        indexed.query.set(query);
+        const result = await worker.query.execute(query);
+        expect(result.location).toBe("worker");
+        const teams = visibleIds(main).map((id) => main.data.get(id)?.team);
+        const edges = [teams[0], teams.at(-1)];
+        const expected =
+          named === goldLast
+            ? [desc ? "red" : "blue", "gold"]
+            : [desc ? "green" : "gold", desc ? "gold" : "green"];
+        expect(edges).toEqual(expected);
+        expect(visibleIds(indexed)).toEqual(visibleIds(main));
+        expect(visibleIds(worker)).toEqual(visibleIds(main));
+      }
+    }
+  });
+
+  it("gives nil values to the comparator with sortUndefined: false", () => {
+    const data = makePeople(200, 3);
+    const nullFirst: NamedComparator = {
+      name: "nullFirst",
+      compare: (a, b) => (a === b ? 0 : a === null ? -1 : b === null ? 1 : Number(a) - Number(b)),
+    };
+    const engine = createGridEngine<Person>({
+      data,
+      columns: [{ id: "score", sortingFn: nullFirst, sortUndefined: false }],
+      execution: { mode: "sync" },
+    });
+    engine.query.set({ sorting: [{ columnId: "score" }] });
+    const first = engine.data.get(visibleIds(engine)[0] ?? -1);
+    expect(first?.score).toBeNull();
+    engine.query.set({ sorting: [{ columnId: "score", desc: true }] });
+    const last = engine.data.get(visibleIds(engine).at(-1) ?? -1);
+    expect(last?.score).toBeNull();
   });
 });

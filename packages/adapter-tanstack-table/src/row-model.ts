@@ -43,6 +43,7 @@ interface CachedRow<TRow> {
 export function createEngineRowModelBuilder<TData, TRow extends RowLike>(
   engine: GridEngine<TData>,
   createRow: CreateRowFn<TData, TRow>,
+  beforeRead?: () => void,
 ): () => RowModelLike<TRow> {
   let cache = new WeakMap<object, CachedRow<TRow>>();
   let groupCache = new Map<string, CachedRow<TRow> & { view: RowView<TData> }>();
@@ -51,6 +52,7 @@ export function createEngineRowModelBuilder<TData, TRow extends RowLike>(
   let columnsVersion = -1;
 
   return () => {
+    beforeRead?.();
     const version = engine.getVersion();
     const key = `${version.result}:${version.columns}`;
     if (key === lastVersion) return model;

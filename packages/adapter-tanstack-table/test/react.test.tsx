@@ -1,9 +1,14 @@
 // @vitest-environment jsdom
 import { createGridEngine } from "@grid-engine/core";
 import type { ColumnDef, ReactTable } from "@tanstack/react-table";
-import { rowExpandingFeature, rowSortingFeature, tableFeatures } from "@tanstack/react-table";
+import {
+  columnFilteringFeature,
+  rowExpandingFeature,
+  rowSortingFeature,
+  tableFeatures,
+} from "@tanstack/react-table";
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { useEffect } from "react";
+import { StrictMode, useEffect, useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { useEngineTable } from "../src/react";
@@ -76,5 +81,57 @@ describe("useEngineTable (v9)", () => {
     const { unmount } = render(<Grid engine={engine} />);
     unmount();
     expect(engine.isDestroyed).toBe(false);
+  });
+
+  it("reflects new table state and data in the same render with syncInRender", () => {
+    const filterFeatures = tableFeatures({ rowSortingFeature, columnFilteringFeature });
+    type FilterFeatures = typeof filterFeatures;
+    const filterColumns: ColumnDef<FilterFeatures, Item>[] = [
+      { accessorKey: "name", header: "Name" },
+      { accessorKey: "score", header: "Score" },
+    ];
+    const engine = createGridEngine<Item>({ execution: { mode: "sync" } });
+    const renders: Array<{ filter: unknown; ids: string[] }> = [];
+    const published: string[][] = [];
+    let table: ReactTable<FilterFeatures, Item> | undefined;
+    let replaceData: ((data: Item[]) => void) | undefined;
+
+    function SyncGrid() {
+      const [data, set] = useState(items);
+      const instance = useEngineTable<FilterFeatures, Item>(engine, {
+        features: filterFeatures,
+        columns: filterColumns,
+        data,
+        syncInRender: true,
+      });
+      const ids = instance.getRowModel().rows.map((row) => row.id);
+      renders.push({ filter: instance.store.state.columnFilters[0]?.value, ids });
+      useEffect(() => {
+        table = instance;
+        replaceData = set;
+        published.push(ids);
+      }, [instance, set, ids]);
+      return <span>{ids.join(",")}</span>;
+    }
+
+    render(
+      <StrictMode>
+        <SyncGrid />
+      </StrictMode>,
+    );
+    expect(renders.at(-1)?.ids).toEqual(["1", "2", "3"]);
+    const before = renders.length;
+    const publishedBefore = published.length;
+    act(() => table?.setColumnFilters([{ id: "name", value: "t" }]));
+    // Every render after the change already shows the filtered rows: no stale render.
+    const after = renders.slice(before);
+    expect(after.length).toBeGreaterThan(0);
+    for (const entry of after) expect(entry.ids).toEqual(["2", "3"]);
+    // One commit (StrictMode renders twice, effects publish once per commit here).
+    expect(published.slice(publishedBefore)).toEqual([["2", "3"]]);
+
+    const dataBefore = renders.length;
+    act(() => replaceData?.([...items, { id: 4, name: "ten", score: 1 }]));
+    for (const entry of renders.slice(dataBefore)) expect(entry.ids).toEqual(["2", "3", "4"]);
   });
 });

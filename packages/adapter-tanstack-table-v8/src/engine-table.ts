@@ -1,7 +1,10 @@
-import type { GridEngine, RowId } from "@grid-engine/core";
+import type { ColumnLayout, GridEngine, RowId } from "@grid-engine/core";
 import type { Row, RowData, RowModel, Table } from "@tanstack/table-core";
 import { createRow } from "@tanstack/table-core";
 
+import type { ColumnDefLike } from "./columns";
+import type { EngineExtension } from "./extension";
+import { setupExtensions } from "./extension";
 import type { EngineRowData } from "./markers";
 import { getEngineRowView } from "./markers";
 import { createEngineRowModelBuilder } from "./row-model";
@@ -30,12 +33,14 @@ const EMPTY: never[] = [];
  */
 export function engineCoreRowModel<TData extends RowData>(
   engine: GridEngine<TData>,
+  options: { beforeRead?: () => void } = {},
 ): (table: Table<EngineRowData<TData>>) => () => RowModel<EngineRowData<TData>> {
   return (table) =>
     createEngineRowModelBuilder<TData, Row<EngineRowData<TData>>>(
       engine,
       (id, original, index, depth, parentId) =>
         createRow(table, id, original, index, depth, undefined, parentId),
+      options.beforeRead,
     );
 }
 
@@ -56,6 +61,11 @@ function engineIdOf<TData>(engine: GridEngine<TData>, id: string): RowId | undef
 
 export interface EngineTableOptionsInput {
   mode?: EngineTableMode;
+  /**
+   * Engine mode: stages the engine owns. A stage set to `false` stays with the table: pass its row
+   * model (e.g. `getSortedRowModel`) and the table processes the engine's result for it.
+   */
+  processing?: EngineProcessing;
 }
 
 /** Table options that connect a v8 table to the engine. Spread them after the consumer's options. */
@@ -100,16 +110,16 @@ export function createEngineTableOptions<TData extends RowData>(
       const id = engineIdOf(engine, row.id);
       return id !== undefined && engine.expansion.canExpand(id);
     },
-    manualFiltering: true,
-    manualSorting: true,
-    manualGrouping: true,
-    manualExpanding: true,
-    manualPagination: true,
+    manualFiltering: input.processing?.filtering !== false,
+    manualSorting: input.processing?.sorting !== false,
+    manualGrouping: input.processing?.grouping !== false,
+    manualExpanding: input.processing?.expanding !== false,
+    manualPagination: input.processing?.pagination !== false,
     rowCount: engine.access.rows.getTotalCount(),
   };
 }
 
-export interface TableStateSyncOptions extends ToEngineQueryOptions {
+export interface TableStateSyncOptions<TData = unknown> extends ToEngineQueryOptions<TData> {
   mode?: EngineTableMode;
 }
 
@@ -127,7 +137,7 @@ export interface ColumnStateLike {
  */
 export function createTableStateSync<TData>(
   engine: GridEngine<TData>,
-): (state: TableStateLike & ColumnStateLike, options?: TableStateSyncOptions) => void {
+): (state: TableStateLike & ColumnStateLike, options?: TableStateSyncOptions<TData>) => void {
   const syncQuery = createQuerySync(engine);
   let lastExpanded: unknown;
   return (state, options = {}) => {
@@ -138,12 +148,14 @@ export function createTableStateSync<TData>(
       lastExpanded = state.expanded;
       engine.expansion.sync(state.expanded);
     }
-    engine.access.columns.setLayout({
+    let layout: ColumnLayout = {
       ...(state.columnOrder ? { order: state.columnOrder } : {}),
       ...(state.columnVisibility ? { visibility: state.columnVisibility } : {}),
       ...(state.columnPinning ? { pinning: state.columnPinning } : {}),
       ...(state.columnSizing ? { sizing: state.columnSizing } : {}),
-    });
+    };
+    for (const hook of options.hooks ?? []) if (hook.layout) layout = hook.layout(layout);
+    engine.access.columns.setLayout(layout);
   };
 }
 
@@ -154,10 +166,23 @@ export function createTableStateSync<TData>(
 export function createTableSync<TData extends RowData>(
   engine: GridEngine<TData>,
   table: Table<TData>,
-  options: TableStateSyncOptions = {},
+  options: TableStateSyncOptions<TData> & { extensions?: readonly EngineExtension<TData>[] } = {},
 ): () => void {
   const sync = createTableStateSync(engine);
-  return () => sync(table.getState(), options);
+  const { extensions, ...syncOptions } = options;
+  if (extensions && extensions.length > 0) {
+    const columns: readonly ColumnDefLike<TData>[] = options.columns ?? table.options.columns;
+    const hooks = setupExtensions(extensions, { engine, columns, table: () => table });
+    syncOptions.columns ??= columns;
+    syncOptions.hooks = hooks;
+    const added = hooks.flatMap((hook) => hook.columns?.() ?? []);
+    if (added.length > 0) {
+      const ids = new Set(added.map((column) => column.id));
+      const own = engine.access.columns.getColumns().filter((column) => !ids.has(column.id));
+      engine.access.columns.setColumns([...own, ...added]);
+    }
+  }
+  return () => sync(table.getState(), syncOptions);
 }
 
 export type { EngineProcessing };

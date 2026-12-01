@@ -9,7 +9,34 @@ export type IndexKind = "hash" | "sorted" | "block";
 
 export type BuiltInSortingFn = "auto" | "basic" | "text" | "alphanumeric" | "datetime";
 
-export type SortingFn = BuiltInSortingFn | ((a: unknown, b: unknown) => number);
+/** What a named comparator learns about the sort it runs in. */
+export interface SortContext {
+  /** The rule direction. */
+  readonly desc: boolean;
+}
+
+/**
+ * A comparator with a name: it can run in the worker (registered there under the same name, see
+ * `startWorkerRuntime`) and back a sorted index.
+ */
+export interface NamedComparator {
+  /** Identifies the comparator in the worker and in cache keys. */
+  readonly name: string;
+  /**
+   * Compares two sort keys in ascending order; the engine reverses the result of descending rules.
+   * With `handlesDirection`, the result is final for the rule's direction instead.
+   */
+  compare(a: unknown, b: unknown, context: SortContext): number;
+  /** Turns a value into its sort key, once per row and sort run. */
+  key?(value: unknown): unknown;
+  /**
+   * The comparator orders for the given direction itself (no automatic reversal), so rules such as
+   * "these rows last in both directions" can be expressed. Sorted indexes are not used for it.
+   */
+  readonly handlesDirection?: boolean;
+}
+
+export type SortingFn = BuiltInSortingFn | ((a: unknown, b: unknown) => number) | NamedComparator;
 
 export type BuiltInAggregationFn =
   | "sum"
@@ -51,6 +78,17 @@ export type FilterOperator =
   | "arrIncludes";
 
 /**
+ * Worker form of a custom predicate or comparator. The worker runtime's extension (see
+ * `startWorkerRuntime`) turns `spec` back into a function; the replica holds the listed fields.
+ */
+export interface WorkerFunctionSpec {
+  /** Structured-clone data the worker extension understands (e.g. a registered function name). */
+  readonly spec: unknown;
+  /** Top-level fields of the row data the function reads. */
+  readonly fields: readonly string[];
+}
+
+/**
  * Engine-side column definition.
  *
  * Column definitions for rendering stay in the table library. The engine only needs to know how to
@@ -69,8 +107,15 @@ export interface EngineColumn<TData = unknown> {
   dependsOn?: readonly string[];
   index?: IndexKind | readonly IndexKind[];
   sortingFn?: SortingFn;
-  /** Where `null`/`undefined` go when sorting. Defaults to `"last"`. */
-  sortUndefined?: "first" | "last";
+  /** Lets a function or named `sortingFn` run in the worker through the runtime extension. */
+  workerSort?: WorkerFunctionSpec;
+  /**
+   * Where `null` / `undefined` go when sorting. Defaults to `"last"`. `"first"` / `"last"` hold in
+   * both directions; `"low"` / `"high"` place them like the lowest / highest values (first / last
+   * when ascending, flipped with the direction); `false` gives them to the comparator like any
+   * other value.
+   */
+  sortUndefined?: "first" | "last" | "low" | "high" | false;
   /** Custom predicate used when a filter for this column has no operator. */
   filterFn?: (value: unknown, filterValue: unknown, row: TData) => boolean;
   aggregationFn?: AggregationFn;
@@ -95,6 +140,8 @@ export interface CustomFilter<TData = unknown> {
   predicate: (row: TData) => boolean;
   /** Columns read by the predicate. Without it, any update invalidates the filter result. */
   dependsOn?: readonly ColumnId[];
+  /** Lets the predicate run in the worker (with a runtime extension). */
+  worker?: WorkerFunctionSpec;
 }
 
 export interface GlobalFilter {
@@ -134,6 +181,12 @@ export interface EngineQuery<TData = unknown> {
   pagination?: PaginationQuery;
   /** Columns the consumer needs. Used for remote requests and worker replicas. */
   projection?: readonly ColumnId[];
+  /**
+   * External state custom functions read. `key` identifies it in cache keys (a new key recomputes
+   * custom stages); `value` is sent to the worker extension when the key changes, so it must be
+   * structured-clone data.
+   */
+  context?: { key: string; value: unknown };
   /** How filters behave on tree data. Defaults to `"includeAncestors"`. */
   treeFilterMode?: "includeAncestors" | "matchedOnly";
   execution?: {

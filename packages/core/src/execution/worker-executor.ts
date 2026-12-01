@@ -2,7 +2,7 @@ import type { ChangeSet } from "../data/changes";
 import type { EngineContext } from "../engine/context";
 import { GridEngineError, cancelledError } from "../errors";
 import { normalizeKey } from "../query/compare";
-import type { CompiledFilter } from "../query/filter-stage";
+import type { CompiledFilter, FilterPart } from "../query/filter-stage";
 import type { NormalizedQuery } from "../query/normalize";
 import type { CompiledSort } from "../query/sort-stage";
 import type { RowId } from "../types";
@@ -16,17 +16,34 @@ import type {
   WorkerLike,
   WorkerMessageEvent,
 } from "./protocol";
-import { isFromWorkerMessage } from "./protocol";
+import { FIELD_PREFIX, isFromWorkerMessage } from "./protocol";
+
+/**
+ * How a query splits between the worker and the main thread: the worker runs the serializable
+ * filter parts (and the sort, when every rule is serializable); the main thread applies the
+ * remaining parts (custom predicates, derived or unsupported columns) to the worker's output and
+ * sorts when the worker could not.
+ */
+export interface WorkerPlan<TData> {
+  readonly parts: readonly FilterPart<TData>[];
+  readonly residual: readonly FilterPart<TData>[];
+  readonly sort: CompiledSort<TData> | undefined;
+}
 
 export interface WorkerQueryResult {
   filtered: RowId[];
-  sorted: RowId[];
+  /** `undefined` when the plan left sorting to the main thread. */
+  sorted: RowId[] | undefined;
+  /** Built-in comparator per rule the worker sorted with (`"auto"` was resolved from a sample). */
+  sortedWith: readonly (string | undefined)[] | undefined;
   /** Data version the worker computed against; newer changes must still be applied on top. */
   dataVersion: number;
 }
 
 interface Pending {
   resolve: (result: WorkerQueryResult) => void;
+  /** Comparators the worker sorted with; `undefined` when it did not sort. */
+  sortedWith: readonly (string | undefined)[] | undefined;
   reject: (error: unknown) => void;
   epoch: number;
   dataVersion: number;
@@ -45,6 +62,7 @@ export class WorkerExecutor<TData> {
   /** Columns holding values the replica cannot represent like the main thread (e.g. Dates). */
   private readonly unsupportedColumns = new Set<string>();
   private epoch = -1;
+  private contextKey: string | undefined;
   private seq = 0;
   private destroyed = false;
 
@@ -56,37 +74,54 @@ export class WorkerExecutor<TData> {
     this.worker.addEventListener("message", this.onMessage);
   }
 
-  /** Whether a query can run in the worker. */
-  canRun(
+  /** The worker's share of a query, or `undefined` when nothing of it can run there. */
+  plan(
     query: NormalizedQuery<TData>,
     filter: CompiledFilter<TData>,
     sort: CompiledSort<TData>,
-  ): boolean {
+  ): WorkerPlan<TData> | undefined {
+    if (this.destroyed || this.ctx.store.hasTree) return undefined;
+    const parts: FilterPart<TData>[] = [];
+    const residual: FilterPart<TData>[] = [];
     for (const part of filter.parts) {
-      for (const id of part.deps ?? []) if (this.unsupportedColumns.has(id)) return false;
+      const supported =
+        part.serializable &&
+        (part.kind === "global"
+          ? query.globalFilter !== undefined
+          : part.kind === "custom"
+            ? part.worker !== undefined
+            : part.operator !== undefined) &&
+        (part.kind === "custom" ||
+          (part.deps ?? []).every((id) => !this.unsupportedColumns.has(id)));
+      (supported ? parts : residual).push(part);
     }
-    for (const rule of sort.rules) if (this.unsupportedColumns.has(rule.column.id)) return false;
-    return (
-      !this.destroyed &&
-      !this.ctx.store.hasTree &&
-      query.customFilters.length === 0 &&
-      filter.serializable &&
-      sort.serializable
-    );
+    const sortInWorker =
+      !sort.empty &&
+      sort.serializable &&
+      sort.rules.every(
+        (rule) => rule.custom !== undefined || !this.unsupportedColumns.has(rule.column.id),
+      );
+    if (parts.length === 0 && !sortInWorker) return undefined;
+    return { parts, residual, sort: sortInWorker ? sort : undefined };
   }
 
   run(
     query: NormalizedQuery<TData>,
-    filter: CompiledFilter<TData>,
-    sort: CompiledSort<TData>,
+    plan: WorkerPlan<TData>,
     signal?: AbortSignal,
   ): Promise<WorkerQueryResult> {
     if (this.destroyed)
       return Promise.reject(new GridEngineError("DESTROYED", "The worker was terminated."));
     const { store } = this.ctx;
     const needed = new Set<string>();
-    for (const part of filter.parts) for (const id of part.deps ?? []) needed.add(id);
-    for (const rule of sort.rules) needed.add(rule.column.id);
+    for (const part of plan.parts) {
+      if (part.worker) for (const field of part.worker.fields) needed.add(FIELD_PREFIX + field);
+      else for (const id of part.deps ?? []) needed.add(id);
+    }
+    for (const rule of plan.sort?.rules ?? []) {
+      if (rule.custom) for (const field of rule.custom.fields) needed.add(FIELD_PREFIX + field);
+      else needed.add(rule.column.id);
+    }
 
     if (this.epoch !== store.slotEpoch) this.reset(needed);
     else {
@@ -104,9 +139,15 @@ export class WorkerExecutor<TData> {
       );
     }
 
+    if (query.context && query.context.key !== this.contextKey) {
+      this.contextKey = query.context.key;
+      this.post({ type: "context", value: query.context.value });
+    }
+
     const filters: SerializedFilter[] = [];
+    const custom: unknown[] = [];
     let global: Extract<ToWorkerMessage, { type: "query" }>["global"];
-    for (const part of filter.parts) {
+    for (const part of plan.parts) {
       if (part.kind === "column" && part.columnId && part.operator) {
         filters.push({
           columnId: part.columnId,
@@ -114,6 +155,8 @@ export class WorkerExecutor<TData> {
           value: part.source?.value,
           caseSensitive: part.source?.caseSensitive ?? false,
         });
+      } else if (part.kind === "custom" && part.worker) {
+        custom.push(part.worker.spec);
       } else if (part.kind === "global" && query.globalFilter && part.deps) {
         const caseSensitive = query.globalFilter.caseSensitive ?? false;
         global = {
@@ -123,12 +166,16 @@ export class WorkerExecutor<TData> {
         };
       }
     }
-    const sorting: SerializedSort[] = sort.rules.map((rule) => ({
+    const sorting: SerializedSort[] = (plan.sort?.rules ?? []).map((rule) => ({
       columnId: rule.column.id,
       desc: rule.desc,
       nilFirst: rule.nilFirst,
-      fn: rule.builtIn ?? "basic",
+      nil: rule.nilMode,
+      fn: rule.named ? rule.named.name : (rule.builtIn ?? "basic"),
+      ...(rule.named && !rule.custom ? { named: true } : {}),
+      ...(rule.custom ? { custom: rule.custom.spec } : {}),
     }));
+    const sortedWith = plan.sort?.rules.map((rule) => rule.builtIn);
 
     this.seq += 1;
     const id = `q${this.seq}`;
@@ -136,6 +183,7 @@ export class WorkerExecutor<TData> {
     return new Promise<WorkerQueryResult>((resolve, reject) => {
       this.pending.set(id, {
         resolve,
+        sortedWith,
         reject,
         epoch: this.epoch,
         dataVersion: this.ctx.versions.data,
@@ -151,7 +199,15 @@ export class WorkerExecutor<TData> {
         },
         { once: true },
       );
-      this.post({ type: "query", id, epoch: this.epoch, filters, global, sorting });
+      this.post({
+        type: "query",
+        id,
+        epoch: this.epoch,
+        filters,
+        global,
+        sorting,
+        ...(custom.length > 0 ? { custom } : {}),
+      });
     });
   }
 
@@ -175,6 +231,10 @@ export class WorkerExecutor<TData> {
       if (!record) continue;
       const values: Record<string, unknown> = {};
       for (const columnId of this.replicaColumns) {
+        if (columnId.startsWith(FIELD_PREFIX)) {
+          values[columnId] = readField(record.data, columnId.slice(FIELD_PREFIX.length));
+          continue;
+        }
         const original = this.ctx.columns.readValue(this.ctx.columns.get(columnId), record.data);
         if (original instanceof Date) {
           // Later queries on this column run on the main thread; the replica drops it.
@@ -187,7 +247,7 @@ export class WorkerExecutor<TData> {
         if (
           this.numericColumns.has(columnId) &&
           value !== undefined &&
-          value !== null &&
+          (value !== null || keepsNull(this.ctx.columns.get(columnId).def)) &&
           typeof value !== "number"
         ) {
           // The column is stored as Float64Array in the worker; a non-number needs a full resync.
@@ -285,9 +345,21 @@ export class WorkerExecutor<TData> {
   /** Column values by slot, or `undefined` when the replica cannot represent them. */
   private payload(columnId: string): ColumnPayload | undefined {
     const { store, columns } = this.ctx;
+    if (columnId.startsWith(FIELD_PREFIX)) {
+      // Raw field values, null and undefined kept apart: custom functions see them as stored.
+      const field = columnId.slice(FIELD_PREFIX.length);
+      const values = new Array<unknown>(store.slotCount);
+      for (let slot = 0; slot < store.slotCount; slot += 1) {
+        const record = store.recordAtSlot(slot);
+        if (record !== undefined) values[slot] = readField(record.data, field);
+      }
+      return { id: columnId, numeric: false, values };
+    }
     const column = columns.get(columnId);
     const raw = new Array<unknown>(store.slotCount);
     let numeric = true;
+    // A numeric replica stores null and undefined alike (NaN); keep them apart when sorts tell them apart.
+    const keepNull = keepsNull(column.def);
     for (let slot = 0; slot < store.slotCount; slot += 1) {
       const record = store.recordAtSlot(slot);
       if (record === undefined) continue;
@@ -299,7 +371,8 @@ export class WorkerExecutor<TData> {
       }
       const value = normalizeKey(original);
       raw[slot] = value;
-      if (value !== undefined && value !== null && typeof value !== "number") numeric = false;
+      if (value !== undefined && typeof value !== "number" && (value !== null || keepNull))
+        numeric = false;
     }
     if (!numeric) {
       this.numericColumns.delete(columnId);
@@ -353,8 +426,17 @@ export class WorkerExecutor<TData> {
     this.ctx.metrics.data.worker.lastLatencyMs = now() - pending.started;
     pending.resolve({
       filtered: toIds(message.filtered),
-      sorted: toIds(message.sorted),
+      sorted: pending.sortedWith ? toIds(message.sorted) : undefined,
+      sortedWith: pending.sortedWith,
       dataVersion: pending.dataVersion,
     });
   };
+}
+
+function readField(data: unknown, field: string): unknown {
+  return typeof data === "object" && data !== null ? Reflect.get(data, field) : undefined;
+}
+
+function keepsNull(def: { sortUndefined?: unknown }): boolean {
+  return def.sortUndefined === false;
 }

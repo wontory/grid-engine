@@ -17,8 +17,17 @@ export interface SerializedSort {
   columnId: string;
   desc: boolean;
   nilFirst: boolean;
-  fn: SerializableSortingFn;
+  /** `"none"` with `sortUndefined: false`: nil values go to the comparator. */
+  nil: "nullish" | "none";
+  /** Built-in comparator, or the name of a registered `NamedComparator` (with `named`). */
+  fn: SerializableSortingFn | string;
+  named?: boolean;
+  /** Spec of a custom comparator, compiled by the runtime extension (`fn` is then ignored). */
+  custom?: unknown;
 }
+
+/** Replica column id of a raw top-level row field (read by custom functions). */
+export const FIELD_PREFIX = "@field:";
 
 export interface SlotPatch {
   slot: number;
@@ -45,7 +54,10 @@ export type ToWorkerMessage =
       filters: SerializedFilter[];
       global: { columns: string[]; needle: string; caseSensitive: boolean } | undefined;
       sorting: SerializedSort[];
+      /** Specs of custom predicates, compiled by the runtime extension. */
+      custom?: unknown[];
     }
+  | { type: "context"; value: unknown }
   | { type: "cancel"; id: string };
 
 export type FromWorkerMessage =
@@ -124,8 +136,11 @@ export function isToWorkerMessage(value: unknown): value is ToWorkerMessage {
         typeof value.epoch === "number" &&
         Array.isArray(value.filters) &&
         Array.isArray(value.sorting) &&
+        (value.custom === undefined || Array.isArray(value.custom)) &&
         (value.global === undefined || isRecord(value.global))
       );
+    case "context":
+      return true;
     case "cancel":
       return typeof value.id === "string";
     default:

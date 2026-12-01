@@ -43,6 +43,7 @@ startWorkerRuntime(self as never);
 | `replace(rows, { diff = true })`                                                                  | Keyed-diff replace. Unchanged rows keep their identity and cache             |
 | `batch(fn)`                                                                                       | One commit, one notification. Rolls everything back on an exception          |
 | `get`, `has`, `getVersion`, `resolveId`, `getRootData`, `getChildren`, `getColumnVersion`, `size` | Lookups                                                                      |
+| `getPosition(id)`                                                                                 | Base-order position (storage slot) of a row                                  |
 
 ## Query (`engine.query`)
 
@@ -63,6 +64,12 @@ engine.query.explain(query); // access path, cache hit, execution location
 engine.query.getState(); // idle | running | error, location
 ```
 
+Custom stages: `customFilters: [{ key, predicate, dependsOn, worker? }]`, and columns with a function or named `sortingFn` (plus `workerSort?`). `worker: { spec, fields }` lets the stage run in the worker through a runtime extension (`startWorkerRuntime({ extension })`); the replica holds the listed top-level fields. `context: { key, value }` is external state for custom functions: the key is part of the cache keys and the value is sent to the worker extension when the key changes. Stages without a worker form run on the main thread, applied to the worker's output for the rest of the query.
+
+Columns: `sortUndefined` is `"first" | "last"` (both directions), `"low" | "high"` (placed like the lowest / highest values, flipped with the direction) or `false` (nil values go to the comparator).
+
+Named comparators: `sortingFn: { name, compare(a, b, { desc }), key?, handlesDirection? }`. `key(value)` runs once per row and sort; `handlesDirection: true` makes the result final for the rule's direction (no automatic reversal, no sorted index). A named comparator backs a sorted index and runs in the worker when registered there by name: `startWorkerRuntime({ comparators: [byTier] })` (or `createInlineWorker({ comparators })`).
+
 Operators: `equals notEquals contains notContains startsWith endsWith gt gte lt lte between in notIn isEmpty isNotEmpty arrIncludes`.
 When the operator is omitted, the column `filterFn` is used. If there is none, the operator is inferred from the value (string: contains, `[min, max]`: between, array: in).
 
@@ -75,6 +82,8 @@ rows.getByIndex(i);
 rows.getById(id);
 rows.getIndexById(id);
 rows.ensureRange(start, end);
+rows.getFilteredIds(); // ids passing the filter stage, base order
+rows.isFiltered(id);
 columns.setLayout({ order, visibility, pinning: { left, right }, sizing });
 columns.getRegion("center");
 columns.findIndexAtOffset(scrollLeft);
@@ -107,6 +116,7 @@ const dataSource: DataSource<Order> = {
 
 - `engine.execution.schedule(task, { priority, key, signal })`, `whenIdle()`
 - `engine.subscribe(listener)`, `engine.on("error", listener)`
+- `engine.deferEvents(fn)`: change events and row / cell notifications caused inside `fn` are delivered in a microtask (work done during a UI render)
 - `engine.getSnapshot()`: returns a new object only when the result changes. Keeps the result exactly as it was at computation time
 - `engine.getVersion()`: `{ data, structure, result, columns }`. Returns a new object only when a version changes
 - `engine.getMetrics()`: queries (full / incremental / cache / worker / remote, last strategy, per-stage timings), cache, commits, notifications, worker, remote, memory
@@ -119,9 +129,11 @@ Use `isAbortLike(error)` to filter out cancelled and superseded work.
 
 ## Adapters
 
-- TanStack Table v9: `useEngineTable(engine, { features, columns, mode })`, or without a framework `engineCoreRowModel`, `createEngineTableOptions`, `connectTableToEngine`
-- TanStack Table v8: `useEngineTable(engine, { columns, mode, processing })`, or `createEngineTableOptions`, `createTableSync`
-- Filter stage (v8 and v9): `engineFilteredRowModel(engine, { createRowFilter, createRowComparator, filterDeps })` in the filtered row model slot, with `createDefaultRowFilter` and `createDefaultRowComparator`. The table keeps its own core row model; the engine (created with `execution: { mode: "sync" }`) filters and sorts with the table's own functions
+- TanStack Table v9: `useEngineTable(engine, { features, columns, mode, processing, extensions, data, syncInRender })`, or without a framework `engineCoreRowModel`, `createEngineTableOptions`, `connectTableToEngine(engine, table, { extensions })`
+- TanStack Table v8: `useEngineTable(engine, { columns, mode, processing, extensions, data, syncInRender })`, or `createEngineTableOptions`, `createTableSync(engine, table, { extensions })`
+- `processing: { filtering?, sorting?, grouping?, expanding?, pagination? }` hands single stages back to the table (register its row model for them)
+- Opt-in `/functions` entry: `engineFunctions({ context, getColumnCanGlobalFilter })` runs function or registered `filterFn` / `sortFn` (v8 `sortingFn`) / `globalFilterFn` on engine rows (`EngineRow`: `id, index, original, depth, parentId, getValue, getUniqueValues`); `engineCustomFilters((state) => CustomFilter[])`; `getEngineContext(row)`. A sort function with `handlesDirection = true` receives `{ desc }` and its result is final
+- `/worker` entry: `startTableWorkerRuntime({ columns, filterFns, sortFns })` (v8 `sortingFns`) runs registered functions in the worker
 - Per-column engine options go in `meta: { engine: { index, dependsOn, aggregationFn, filterOperator } }`
 - Identifying group and detail rows: `getEngineRowKind(row.original)`, `getEngineRowView(row.original)`
 - TanStack Virtual: `useEngineRowVirtualizer`, `useEngineColumnVirtualizer`, `useEngineGrid`, or `rowVirtualizerOptions`, `columnVirtualizerOptions`, `bindVirtualizer`, `getGridWindow`

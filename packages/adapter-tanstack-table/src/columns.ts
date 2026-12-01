@@ -13,8 +13,8 @@ import type { EngineRowData } from "./markers";
 import { engineViewOf, isEngineOriginal } from "./markers";
 
 /**
- * The column definition fields the adapter reads, for rows of type `TData`. TanStack column
- * definitions of v8 and v9 satisfy it.
+ * The column definition fields the adapter reads, for rows of type `TData`. TanStack v9 column
+ * definitions satisfy it.
  */
 export interface ColumnDefLike<TData> {
   id?: string;
@@ -23,10 +23,12 @@ export interface ColumnDefLike<TData> {
   // Method syntax keeps the parameter bivariant, so definitions typed for a concrete row type
   // still match when `TData` cannot be inferred (e.g. `withEngineAccessors(columns)`).
   accessorFn?(originalRow: TData, index: number): unknown;
+  getUniqueValues?(originalRow: TData, index: number): readonly unknown[];
   header?: unknown;
   columns?: readonly ColumnDefLike<TData>[];
-  sortingFn?: unknown;
+  sortFn?: unknown;
   sortUndefined?: unknown;
+  invertSorting?: boolean;
   filterFn?: unknown;
   aggregationFn?: unknown;
   enableGlobalFilter?: boolean;
@@ -39,6 +41,10 @@ export interface ColumnDefLike<TData> {
 /** Engine options that can be set on a column through `meta.engine`. */
 export interface EngineColumnMeta {
   index?: IndexKind | readonly IndexKind[];
+  /**
+   * Top-level fields read by `accessorFn`. Also the fields the worker replicates for this column
+   * when a registered filter or sort function runs there (added to an accessorKey's own field).
+   */
   dependsOn?: readonly string[];
   /** Engine aggregation, when the table's own aggregation feature is not registered. */
   aggregationFn?: AggregationFn;
@@ -77,7 +83,7 @@ export function leafColumns<TData>(defs: readonly ColumnDefLike<TData>[]): Colum
   return out;
 }
 
-const SORTING_FNS: Record<string, BuiltInSortingFn> = {
+export const SORTING_FNS: Record<string, BuiltInSortingFn> = {
   auto: "auto",
   basic: "basic",
   text: "text",
@@ -112,6 +118,21 @@ export function engineMeta(meta: unknown): EngineColumnMeta | undefined {
   return isEngineColumnMeta(meta.engine) ? meta.engine : undefined;
 }
 
+/**
+ * Engine nil placement for a TanStack `sortUndefined`. TanStack's default (`1`) places undefined
+ * values like the highest values: last when ascending, first when descending.
+ */
+function engineSortUndefined(value: unknown): EngineColumn["sortUndefined"] {
+  if (value === undefined || value === 1) return "high";
+  if (value === -1) return "low";
+  if (value === "first" || value === "last" || value === false) return value;
+  return undefined;
+}
+
+export function rootField(key: string): string {
+  return key.split(".")[0] ?? key;
+}
+
 /** Engine column definitions derived from TanStack column definitions. */
 export function toEngineColumns<TData>(
   defs: readonly ColumnDefLike<TData>[],
@@ -131,9 +152,11 @@ export function toEngineColumns<TData>(
       column.accessorKey = String(def.accessorKey);
     }
     if (meta?.index) column.index = meta.index;
-    const sortingFn = typeof def.sortingFn === "string" ? SORTING_FNS[def.sortingFn] : undefined;
+    const sortingFn = typeof def.sortFn === "string" ? SORTING_FNS[def.sortFn] : undefined;
     if (sortingFn) column.sortingFn = sortingFn;
-    if (def.sortUndefined === "first" || def.sortUndefined === -1) column.sortUndefined = "first";
+    const sortUndefined = engineSortUndefined(def.sortUndefined);
+    if (sortUndefined !== undefined && sortUndefined !== "last")
+      column.sortUndefined = sortUndefined;
     const aggregationFn =
       meta?.aggregationFn ??
       (typeof def.aggregationFn === "string" ? AGGREGATION_FNS[def.aggregationFn] : undefined);
@@ -168,6 +191,7 @@ export function withEngineAccessors<TData, TDef extends ColumnDefLike<TData>>(
     const read: (row: TData, index: number) => unknown =
       def.accessorFn ?? readPath(String(def.accessorKey));
     const wrapped = { ...def };
+    sourceDefs.set(wrapped, def);
     delete wrapped.accessorKey;
     wrapped.id = id;
     wrapped.accessorFn = (original: EngineRowData<TData>, index: number) =>
@@ -185,7 +209,15 @@ export function withEngineAccessors<TData, TDef extends ColumnDefLike<TData>>(
   });
 }
 
-function acceptAll(): boolean {
+const sourceDefs = new WeakMap<object, ColumnDefLike<never>>();
+
+/** The definition `withEngineAccessors` wrapped, or the definition itself. */
+export function sourceDefOf<TData>(def: ColumnDefLike<TData>): ColumnDefLike<TData> {
+  return sourceDefs.get(def) ?? def;
+}
+
+/** Filter function `withEngineAccessors` gives columns without one; not a consumer filter. */
+export function acceptAll(): boolean {
   return true;
 }
 

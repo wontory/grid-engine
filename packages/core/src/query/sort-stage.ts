@@ -3,7 +3,7 @@ import { dependsOnAny } from "../data/columns";
 import type { RowRecord } from "../data/record";
 import type { EngineContext } from "../engine/context";
 import { GridEngineError } from "../errors";
-import type { ColumnId, RowId, SortRule } from "../types";
+import type { ColumnId, NamedComparator, RowId, SortRule, WorkerFunctionSpec } from "../types";
 import type { Comparator } from "./compare";
 import {
   compareAlphanumeric,
@@ -17,13 +17,26 @@ import { CHUNK_SIZE } from "./filter-stage";
 
 export type SerializableSortingFn = "basic" | "text" | "alphanumeric" | "datetime";
 
+/** Which values a rule places as nil: `null` and `undefined`, or none (`sortUndefined: false`). */
+export type NilMode = "nullish" | "none";
+
+const never = (): boolean => false;
+
 export interface CompiledRule<TData> {
   readonly column: CompiledColumn<TData>;
   readonly desc: boolean;
   readonly nilFirst: boolean;
+  readonly nilMode: NilMode;
+  /** Whether a value is placed as nil (by `nilFirst`) instead of compared. */
+  readonly isNil: (value: unknown) => boolean;
+  /** Ascending comparison of two values (final for a comparator that handles direction). */
   readonly compare: Comparator;
   /** Built-in comparator name, when the comparator is serializable. */
   readonly builtIn: SerializableSortingFn | undefined;
+  /** The column's named comparator, if any (serializable by name). */
+  readonly named: NamedComparator | undefined;
+  /** Worker form of the column's function comparator. */
+  readonly custom: WorkerFunctionSpec | undefined;
 }
 
 export interface CompiledSort<TData> {
@@ -51,21 +64,35 @@ export function compileSort<TData>(
   const { store, columns } = ctx;
   const compiled: CompiledRule<TData>[] = rules.map((rule) => {
     const column = columns.get(rule.columnId);
-    const compare = resolveComparator(column.def.sortingFn, () => {
-      for (const id of sampleIds) {
-        const record = store.get(id);
-        if (!record) continue;
-        const value = columns.readValue(column, record.data);
-        if (!isNil(value)) return value;
-      }
-      return undefined;
-    });
+    const { sortingFn, sortUndefined } = column.def;
+    const desc = rule.desc ?? false;
+    const named = typeof sortingFn === "object" ? sortingFn : undefined;
+    const compare =
+      named?.handlesDirection === true
+        ? directionalComparator(named, desc)
+        : resolveComparator(sortingFn, () => {
+            for (const id of sampleIds) {
+              const record = store.get(id);
+              if (!record) continue;
+              const value = columns.readValue(column, record.data);
+              if (!isNil(value)) return value;
+            }
+            return undefined;
+          });
+    const nilMode: NilMode = sortUndefined === false ? "none" : "nullish";
     return {
       column,
-      desc: rule.desc ?? false,
-      nilFirst: column.def.sortUndefined === "first",
+      desc,
+      nilFirst:
+        sortUndefined === "first" ||
+        (sortUndefined === "high" && desc) ||
+        (sortUndefined === "low" && !desc),
+      nilMode,
+      isNil: nilMode === "nullish" ? isNil : never,
       compare,
-      builtIn: builtInName(compare),
+      builtIn: named ? undefined : builtInName(compare),
+      named,
+      custom: typeof sortingFn === "string" ? undefined : column.def.workerSort,
     };
   });
 
@@ -83,21 +110,37 @@ export function compileSort<TData>(
     rules: compiled,
     empty: compiled.length === 0,
     deps: new Set(compiled.map((rule) => rule.column.id)),
-    serializable: compiled.every((rule) => rule.column.keyed && rule.builtIn !== undefined),
+    serializable: compiled.every(
+      (rule) =>
+        (rule.column.keyed && (rule.builtIn !== undefined || rule.named !== undefined)) ||
+        rule.custom !== undefined,
+    ),
     compareIds: (a, b) => compareRecords(store.require(a), store.require(b)),
   };
 }
 
+const ASCENDING = Object.freeze({ desc: false });
+const DESCENDING = Object.freeze({ desc: true });
+
+/** A direction-handling comparator for one direction; its result is final (see `compareWithNil`). */
+function directionalComparator(named: NamedComparator, desc: boolean): Comparator {
+  const { key } = named;
+  const context = desc ? DESCENDING : ASCENDING;
+  return key
+    ? (a, b) => named.compare(key(a), key(b), context)
+    : (a, b) => named.compare(a, b, context);
+}
+
 export function compareWithNil<TData>(rule: CompiledRule<TData>, a: unknown, b: unknown): number {
-  const aNil = isNil(a);
-  const bNil = isNil(b);
+  const aNil = rule.isNil(a);
+  const bNil = rule.isNil(b);
   if (aNil || bNil) {
     if (aNil && bNil) return 0;
     // nil placement does not flip with the direction.
     return aNil === rule.nilFirst ? -1 : 1;
   }
   const result = rule.compare(a, b);
-  return rule.desc ? -result : result;
+  return rule.desc && rule.named?.handlesDirection !== true ? -result : result;
 }
 
 export function sortTouched<TData>(
@@ -128,26 +171,39 @@ export function* runSort<TData>(
   // Walking the index costs O(n) over all rows; worth it only when most rows are in the result.
   if (index && ids.length * 2 > store.size) {
     const ordered = index.ordered();
-    if (index.comparator() === first.compare && !first.nilFirst) {
+    // A directional comparator never equals the index's; nil-free rules sort fully.
+    if (index.comparator() === first.compare && first.nilMode === "nullish") {
       const wanted = new Set(ids);
-      const out: RowId[] = [];
+      let out: RowId[] = [];
       for (const id of ordered) if (wanted.has(id)) out.push(id);
-      if (first.desc) {
-        reverseKeepingTies(ctx, first, out);
-        // nil values were last in the index; reversing moved them first. Keep them last.
+      // nil values are last in the index; reversing for desc moves them first.
+      if (first.desc) reverseKeepingTies(ctx, first, out);
+      // nil values now sit at the start (desc) or the end (asc); move them where the rule wants.
+      if (first.desc !== first.nilFirst) {
+        const isNilAt = (i: number) => {
+          const id = out[i];
+          return id !== undefined && isNil(columns.readValue(first.column, store.require(id).data));
+        };
         let nils = 0;
-        for (const id of out) {
-          if (!isNil(columns.readValue(first.column, store.require(id).data))) break;
-          nils += 1;
+        if (first.desc) {
+          while (nils < out.length && isNilAt(nils)) nils += 1;
+          if (nils > 0) out = out.slice(nils).concat(out.slice(0, nils));
+        } else {
+          while (nils < out.length && isNilAt(out.length - 1 - nils)) nils += 1;
+          if (nils > 0) out = out.slice(out.length - nils).concat(out.slice(0, out.length - nils));
         }
-        if (nils > 0) out.push(...out.splice(0, nils));
       }
       return { ids: out, strategy: `index(${first.column.id})` };
     }
   }
 
   const n = ids.length;
-  const extracts = sort.rules.map((rule) => ({ rule, keys: new Array<unknown>(n) }));
+  const extracts = sort.rules.map((rule) => ({
+    rule,
+    keys: new Array<unknown>(n),
+    lower: rule.compare === compareText,
+    toKey: rule.named?.key,
+  }));
   for (let start = 0; start < n; start += CHUNK_SIZE) {
     const stop = Math.min(start + CHUNK_SIZE, n);
     for (let i = start; i < stop; i += 1) {
@@ -157,10 +213,13 @@ export function* runSort<TData>(
       for (let r = 0; r < extracts.length; r += 1) {
         const extract = extracts[r];
         if (extract === undefined) continue;
-        const { rule } = extract;
-        let value = record ? columns.readValue(rule.column, record.data) : undefined;
-        // Pre-lowercase once instead of on every comparison.
-        if (rule.compare === compareText && !isNil(value)) value = String(value).toLowerCase();
+        let value = record ? columns.readValue(extract.rule.column, record.data) : undefined;
+        // Pre-lowercase (text) or key (named comparators) once instead of on every comparison.
+        if (extract.lower) {
+          if (!isNil(value)) value = String(value).toLowerCase();
+        } else if (extract.toKey !== undefined && !extract.rule.isNil(value)) {
+          value = extract.toKey(value);
+        }
         extract.keys[i] = value;
       }
     }
@@ -207,7 +266,18 @@ function keyComparator<TData>(
 ): (i: number, j: number) => number {
   const sign = rule.desc ? -1 : 1;
   const nilSign = rule.nilFirst ? -1 : 1;
-  const basic = rule.compare === compareBasic || rule.compare === compareText;
+  const { named } = rule;
+  if (named !== undefined) {
+    // Keys are already applied.
+    const context = rule.desc ? DESCENDING : ASCENDING;
+    const keyed: CompiledRule<TData> = {
+      ...rule,
+      compare: (a, b) => named.compare(a, b, context),
+    };
+    return (i, j) => compareWithNil(keyed, keys[i], keys[j]);
+  }
+  const basic =
+    rule.nilMode === "nullish" && (rule.compare === compareBasic || rule.compare === compareText);
   if (basic) {
     let numbers = true;
     let strings = true;

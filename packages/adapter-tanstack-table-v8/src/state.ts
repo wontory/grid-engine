@@ -7,7 +7,8 @@ import type {
 } from "@grid-engine/core";
 
 import type { ColumnDefLike } from "./columns";
-import { columnIdOf, engineMeta, leafColumns } from "./columns";
+import { columnIdOf, engineMeta, leafColumns, sourceDefOf } from "./columns";
+import type { EngineExtensionHooks } from "./extension";
 
 /** Structural subset of TanStack table state (identical in v8 and v9). */
 export interface TableStateLike {
@@ -40,7 +41,10 @@ export const ENGINE_OWNS_ALL: Required<EngineProcessing> = {
   pagination: false,
 };
 
-const FILTER_OPERATORS: Record<string, { operator: FilterOperator; caseSensitive?: boolean }> = {
+export const FILTER_OPERATORS: Record<
+  string,
+  { operator: FilterOperator; caseSensitive?: boolean }
+> = {
   includesString: { operator: "contains" },
   includesStringSensitive: { operator: "contains", caseSensitive: true },
   equalsString: { operator: "equals" },
@@ -61,7 +65,7 @@ const FILTER_OPERATORS: Record<string, { operator: FilterOperator; caseSensitive
   notEmpty: { operator: "isNotEmpty" },
 };
 
-function filterFor(
+export function filterFor(
   def: ColumnDefLike<unknown> | undefined,
   id: string,
   value: unknown,
@@ -78,22 +82,24 @@ function filterFor(
   };
 }
 
-export interface ToEngineQueryOptions {
+export interface ToEngineQueryOptions<TData = unknown> {
   columns?: readonly ColumnDefLike<unknown>[];
   processing?: EngineProcessing;
   includeDetailRows?: boolean;
+  /** Hooks of the wiring's extensions (see `EngineExtension.setup`); they rewrite the query in order. */
+  hooks?: readonly EngineExtensionHooks<TData>[];
 }
 
 /** Maps TanStack table state to an engine query, for the stages the engine owns. */
 export function toEngineQuery<TData>(
   state: TableStateLike,
-  options: ToEngineQueryOptions = {},
+  options: ToEngineQueryOptions<TData> = {},
 ): EngineQuery<TData> {
   const processing = { ...ENGINE_OWNS_ALL, ...options.processing };
   const defs = new Map<string, ColumnDefLike<unknown>>();
   for (const def of leafColumns(options.columns ?? [])) {
     const id = columnIdOf(def);
-    if (id !== undefined) defs.set(id, def);
+    if (id !== undefined) defs.set(id, sourceDefOf(def));
   }
   const query: EngineQuery<TData> = {};
   if (processing.filtering) {
@@ -108,13 +114,20 @@ export function toEngineQuery<TData>(
         columns.length > 0 ? { value: state.globalFilter, columns } : state.globalFilter;
     }
   }
-  if (processing.sorting)
-    query.sorting = (state.sorting ?? []).map((rule) => ({ columnId: rule.id, desc: rule.desc }));
+  if (processing.sorting) {
+    // `invertSorting` flips the whole comparison, nil placement included.
+    query.sorting = (state.sorting ?? []).map((rule) => ({
+      columnId: rule.id,
+      desc: defs.get(rule.id)?.invertSorting === true ? !rule.desc : rule.desc,
+    }));
+  }
   if (processing.grouping && state.grouping) query.grouping = [...state.grouping];
   if (processing.expanding && state.expanded !== undefined) query.expanded = state.expanded;
   if (processing.pagination && state.pagination) query.pagination = { ...state.pagination };
   if (options.includeDetailRows) query.includeDetailRows = true;
-  return query;
+  let out = query;
+  for (const hook of options.hooks ?? []) if (hook.query) out = hook.query(out, state);
+  return out;
 }
 
 /**
@@ -123,11 +136,12 @@ export function toEngineQuery<TData>(
  */
 export function createQuerySync<TData>(
   engine: GridEngine<TData>,
-): (state: TableStateLike, options?: ToEngineQueryOptions) => void {
+): (state: TableStateLike, options?: ToEngineQueryOptions<TData>) => void {
   let last: string | undefined;
   return (state, options) => {
     const query = toEngineQuery<TData>(state, options);
-    const key = JSON.stringify(query);
+    // A context is identified by its key; its value can be large.
+    const key = JSON.stringify(query.context ? { ...query, context: query.context.key } : query);
     if (key === last) return;
     last = key;
     engine.query.set(query);

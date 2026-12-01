@@ -1,4 +1,4 @@
-import type { GridEngine } from "@grid-engine/core";
+import type { EngineColumn, GridEngine } from "@grid-engine/core";
 import type {
   DebugOptions,
   ExtractFeatureMapTypes,
@@ -9,7 +9,14 @@ import type {
   TableOptions_FeatureMap,
 } from "@tanstack/react-table";
 import { useTable } from "@tanstack/react-table";
-import { useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import { toEngineColumns, withEngineAccessors } from "../columns";
 import type { EngineTableMode } from "../engine-table";
@@ -18,17 +25,36 @@ import {
   createTableStateSync,
   engineCoreRowModel,
 } from "../engine-table";
+import type { EngineExtension } from "../extension";
+import { setupExtensions, withExtensionColumns } from "../extension";
 import type { EngineProcessing } from "../state";
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
-interface EngineOnlyOptions {
+interface EngineOnlyOptions<TData = unknown> {
   /** Defaults to `"engine"`. */
   mode?: EngineTableMode;
-  /** Engine mode: stages the engine owns. Defaults to all of them. */
+  /**
+   * Engine mode: stages the engine owns (default: all). A stage set to `false` stays with the
+   * table, which then needs its row model for it.
+   */
   processing?: EngineProcessing;
   /** Engine mode: emit a detail row after every expanded data row. */
   includeDetailRows?: boolean;
+  /** Engine mode: opt-in capabilities, e.g. `engineFunctions()` from the `/functions` entry. Keep the array stable. */
+  extensions?: readonly EngineExtension<TData>[];
+  /**
+   * Engine mode: the data, when the consumer owns it (e.g. React state). A new array is applied
+   * with `engine.data.replace(data, { diff: true })`.
+   */
+  data?: readonly TData[];
+  /**
+   * Engine mode: same-render consistency for synchronous engines. Table state (and `data`) is
+   * applied when the table reads its rows, so with `execution: { mode: "sync" }` (or a run below
+   * the async threshold without a worker) `getRowModel()` reflects new state in the same render.
+   * Engine events it causes are delivered after the render. Defaults to `false`.
+   */
+  syncInRender?: boolean;
 }
 
 /**
@@ -41,15 +67,54 @@ export type UseEngineTableOptions<TFeatures extends TableFeatures, TData extends
 > &
   ExtractFeatureMapTypes<TFeatures, TableOptions_FeatureMap<TFeatures, TData>> &
   DebugOptions<TFeatures> &
-  EngineOnlyOptions;
+  EngineOnlyOptions<TData>;
 
 /** A copy of the options without the engine-only keys, so they do not reach the table. */
-function tableOptionsOf<TOptions extends EngineOnlyOptions>(options: TOptions): TOptions {
+function tableOptionsOf<TData, TOptions extends EngineOnlyOptions<TData>>(
+  options: TOptions,
+): TOptions {
   const copy = { ...options };
   delete copy.mode;
   delete copy.processing;
   delete copy.includeDetailRows;
+  delete copy.extensions;
+  delete copy.data;
+  delete copy.syncInRender;
   return copy;
+}
+
+/** Mutable state that callbacks the engine and the table invoke outside React read. */
+class Wiring {
+  table: object | undefined;
+  readSync: (() => void) | undefined;
+  /** A result applied while rendering is reported as the version the render started from. */
+  alias: { from: number; to: number } | undefined;
+  private columns: unknown;
+  private data: unknown;
+
+  set(table: object, readSync: (() => void) | undefined): void {
+    this.table = table;
+    this.readSync = readSync;
+  }
+
+  setAlias(from: number, to: number): void {
+    this.alias = { from, to };
+  }
+
+  apply<TData>(
+    engine: GridEngine<TData>,
+    columns: EngineColumn<TData>[],
+    data: readonly TData[] | undefined,
+  ): void {
+    if (this.columns !== columns) {
+      this.columns = columns;
+      engine.access.columns.setColumns(columns);
+    }
+    if (data !== undefined && this.data !== data) {
+      this.data = data;
+      engine.data.replace(data, { diff: true });
+    }
+  }
 }
 
 /**
@@ -60,14 +125,31 @@ export function useEngineTable<TFeatures extends TableFeatures, TData extends Ro
   engine: GridEngine<TData>,
   options: UseEngineTableOptions<TFeatures, TData>,
 ): ReactTable<TFeatures, TData> {
-  const { mode = "engine", processing, includeDetailRows, features, columns } = options;
+  const { mode = "engine", processing, includeDetailRows, features, columns, extensions } = options;
+  const syncInRender = options.syncInRender === true && mode === "engine";
+  const data = mode === "engine" ? options.data : undefined;
+  const [wiring] = useState(() => new Wiring());
+
+  const hooks = useMemo(
+    () =>
+      mode === "engine"
+        ? setupExtensions(extensions, { engine, columns, table: () => wiring.table })
+        : [],
+    [columns, engine, extensions, mode, wiring],
+  );
 
   const engineFeatures = useMemo(
     () =>
       mode === "engine"
-        ? { ...features, coreRowModel: engineCoreRowModel<TFeatures, TData>(engine) }
+        ? {
+            ...features,
+            coreRowModel: engineCoreRowModel<TFeatures, TData>(
+              engine,
+              syncInRender ? { beforeRead: () => wiring.readSync?.() } : {},
+            ),
+          }
         : features,
-    [engine, features, mode],
+    [engine, features, mode, syncInRender, wiring],
   );
   const tableColumns = useMemo(
     () => (mode === "engine" ? withEngineAccessors(columns, engine) : columns),
@@ -75,28 +157,57 @@ export function useEngineTable<TFeatures extends TableFeatures, TData extends Ro
   );
 
   const sync = useMemo(() => createTableStateSync(engine), [engine]);
-  const engineColumns = useMemo(() => toEngineColumns<TData>(columns), [columns]);
-  // Runs before the state sync below, so the engine knows the columns its queries refer to.
-  useIsomorphicLayoutEffect(() => {
-    engine.access.columns.setColumns(engineColumns);
-  }, [engine, engineColumns]);
-
-  useSyncExternalStore(
-    engine.subscribe,
-    () => engine.getVersion().result,
-    () => engine.getVersion().result,
+  const engineColumns = useMemo(
+    () => withExtensionColumns(toEngineColumns<TData>(columns), hooks),
+    [columns, hooks],
   );
+  const apply = () => wiring.apply(engine, engineColumns, data);
+  // Runs before the state sync below, so the engine knows the columns its queries refer to.
+  useIsomorphicLayoutEffect(apply);
+
+  const getSnapshot = useCallback(() => {
+    const version = engine.getVersion().result;
+    const alias = wiring.alias;
+    return alias !== undefined && version === alias.to ? alias.from : version;
+  }, [engine, wiring]);
+  useSyncExternalStore(engine.subscribe, getSnapshot, getSnapshot);
 
   const table = useTable({
-    ...tableOptionsOf(options),
-    ...createEngineTableOptions<TFeatures, TData>(engine, { mode }),
+    ...tableOptionsOf<TData, UseEngineTableOptions<TFeatures, TData>>(options),
+    ...createEngineTableOptions<TFeatures, TData>(engine, {
+      mode,
+      ...(processing ? { processing } : {}),
+    }),
     features: engineFeatures,
     columns: tableColumns,
   });
 
+  const syncOptions = {
+    mode,
+    processing,
+    includeDetailRows,
+    columns,
+    ...(hooks.length > 0 ? { hooks } : {}),
+  };
+  wiring.set(
+    table,
+    syncInRender
+      ? () => {
+          const before = getSnapshot();
+          const raw = engine.getVersion().result;
+          engine.deferEvents(() => {
+            apply();
+            sync(table.store.state, syncOptions);
+          });
+          const after = engine.getVersion().result;
+          if (after !== raw) wiring.setAlias(before, after);
+        }
+      : undefined,
+  );
+
   const state = table.store.state;
   useIsomorphicLayoutEffect(() => {
-    sync(state, { mode, processing, includeDetailRows, columns });
+    sync(state, syncOptions);
   });
 
   return table;

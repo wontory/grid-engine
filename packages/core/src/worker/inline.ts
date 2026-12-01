@@ -1,4 +1,6 @@
 import type { WorkerLike, WorkerMessageEvent, WorkerScopeLike } from "../execution/protocol";
+import type { NamedComparator } from "../types";
+import type { WorkerExtension } from "./runtime";
 import { startWorkerRuntime } from "./runtime";
 
 type Listener = (event: WorkerMessageEvent) => void;
@@ -7,7 +9,9 @@ type Listener = (event: WorkerMessageEvent) => void;
  * Runs the worker runtime on the current thread, with the same asynchronous, structured-clone
  * message semantics as a real `Worker`. Useful for tests, SSR and environments without workers.
  */
-export function createInlineWorker(): WorkerLike {
+export function createInlineWorker(
+  options: { extension?: WorkerExtension; comparators?: readonly NamedComparator[] } = {},
+): WorkerLike {
   const toWorker = new Set<Listener>();
   const fromWorker = new Set<Listener>();
   let terminated = false;
@@ -26,7 +30,7 @@ export function createInlineWorker(): WorkerLike {
       toWorker.add(listener);
     },
   };
-  startWorkerRuntime(scope);
+  startWorkerRuntime({ scope, ...options });
 
   return {
     postMessage: (message) => deliver(toWorker, message),
