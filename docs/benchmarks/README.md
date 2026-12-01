@@ -61,6 +61,46 @@ and above 30M px the scrollbar maps proportionally onto the real offset. Because
 longer scroll that layer ahead of rendering, rows are never missing during a fast scroll; under load
 the scroll stays complete and lowers its frame rate instead.
 
+## Custom functions in engine mode (browser)
+
+Playground production build (`vite build` + preview) in headless Edge 158, 2026-12-01, same machine.
+Wall time from the table state change to the rendered result, in ms; "first" includes the worker
+copying the fields a function reads, "repeat" is a new filter value or direction afterwards (two
+runs, both shown). Registered functions are referenced by name and run in the worker
+(`startTableWorkerRuntime`); "main" is the same table without a worker (time-sliced main thread,
+the fallback path for inline functions).
+
+| 1M rows                                         | worker first |  worker repeat | main repeat |
+| ----------------------------------------------- | -----------: | -------------: | ----------: |
+| Filter, built-in `between` (price)              |      125–209 |        130–153 |     120–153 |
+| Filter, registered `inRange` (quantity)         |    1097–1144 |        384–417 |     456–606 |
+| Sort, built-in (symbol)                         |      722–809 |        556–593 |     658–740 |
+| Sort, registered `deskPriority` (desk)          |    1857–2212 |        827–975 |   1268–1438 |
+| Global search, built-in `contains`              |    1544–1744 |        245–309 |     333–428 |
+| Global search, registered `tradeSearch`         |    2596–3028 |        501–566 |     637–667 |
+| OR rule (`customFilters` closure) + price       |          143 |        136–185 |           — |
+| Inline `filterFn` closure (trader starts with)  |            — | 435–439 (main) |           — |
+| Registered direction-aware sort (odd lots last) |    2586–2868 |      3125–3535 |   2335–2347 |
+
+| 100K rows                                       | worker first | worker repeat | main repeat |
+| ----------------------------------------------- | -----------: | ------------: | ----------: |
+| Filter, built-in `between` (price)              |        39–62 |         27–39 |       23–43 |
+| Filter, registered `inRange` (quantity)         |       95–168 |         41–55 |       28–54 |
+| Sort, built-in (symbol)                         |        72–83 |         60–78 |       62–69 |
+| Sort, registered `deskPriority` (desk)          |      187–200 |        93–114 |     128–133 |
+| Global search, built-in `contains`              |       93–114 |         41–51 |       34–41 |
+| Global search, registered `tradeSearch`         |      218–228 |         67–93 |      78–107 |
+| Inline `filterFn` closure (trader starts with)  |            — |  40–45 (main) |           — |
+| Registered direction-aware sort (odd lots last) |      227–236 |       201–204 |     199–236 |
+
+- A registered function costs about 2–3× a built-in operator per row; in the worker it stays off
+  the main thread. The first query on a column also copies its fields to the worker.
+- Inline closures run on the main thread, time-sliced above 200K rows. A registered sort function
+  compares engine rows on every comparison (the odd-lots sort compares `getValue` numbers), so it
+  is the most expensive sort; in the worker it keeps the main thread free, not faster.
+- Built-in-only tables do not use any of this: the scenarios above in "Summary" and "1M rows"
+  were re-measured against 0.1.0 in the same session (two runs each) and stayed within noise.
+
 ## Interpretation
 
 - **The first run is slower than a native array.** In exchange, the engine provides row identity, snapshots, per-stage caches, and index maintenance. The gains come from repeated queries and data changes.
