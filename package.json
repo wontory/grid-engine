@@ -13,9 +13,14 @@
     "lint:fix": "oxlint --fix",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
+    "changeset": "changeset",
+    "version-packages": "changeset version && oxfmt",
+    "release": "pnpm build && changeset publish",
     "prepare": "lefthook install"
   },
   "devDependencies": {
+    "@changesets/changelog-github": "^2.0.0",
+    "@changesets/cli": "^3.1.0",
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@types/node": "^24.10.0",

@@ -70,6 +70,14 @@ pnpm bench         # benchmarks (supports --quick: pnpm --filter @grid-engine/be
 
 Commit messages follow Conventional Commits. On commit, lefthook runs oxfmt, oxlint, tsc, and commitlint.
 
+## Releasing
+
+Packages are versioned with [Changesets](https://github.com/changesets/changesets). All `@grid-engine/*` packages share one version.
+
+1. Run `pnpm changeset` in your branch, pick the bump, and commit the generated file with your change.
+2. When it lands on `main`, the Release workflow opens a `chore: version packages` pull request that bumps versions and updates the changelogs.
+3. Merging that pull request publishes the new versions to npm through trusted publishing and creates the git tags and GitHub releases.
+
 ## License
 
 MIT
