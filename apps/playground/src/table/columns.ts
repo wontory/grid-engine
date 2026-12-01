@@ -9,34 +9,10 @@ import type {
   RowData,
   TableFeatures,
 } from "@tanstack/react-table";
-import {
-  columnFilteringFeature,
-  columnGroupingFeature,
-  columnOrderingFeature,
-  columnPinningFeature,
-  columnSizingFeature,
-  columnVisibilityFeature,
-  globalFilteringFeature,
-  rowExpandingFeature,
-  rowSortingFeature,
-  tableFeatures,
-} from "@tanstack/react-table";
 
 import type { Trade } from "../data/trades";
 import { DESKS, METRIC_COLUMNS, SIDES, SYMBOLS } from "../data/trades";
-
-export const features = tableFeatures({
-  columnFilteringFeature,
-  globalFilteringFeature,
-  rowSortingFeature,
-  columnGroupingFeature,
-  rowExpandingFeature,
-  columnOrderingFeature,
-  columnVisibilityFeature,
-  columnSizingFeature,
-  columnPinningFeature,
-});
-export type Features = typeof features;
+import type { Features } from "./features";
 
 export type FilterKind = "text" | "enum" | "number";
 
@@ -79,6 +55,7 @@ function column(
   info: ColumnInfo,
   engine: { index?: IndexKind | IndexKind[]; aggregationFn?: AggregationFn } = {},
   globalSearch = false,
+  custom: Pick<AccessorKeyColumnDef<Features, Trade>, "filterFn" | "sortFn"> = {},
 ) {
   infoById.set(key, info);
   const def: AccessorKeyColumnDef<Features, Trade> = {
@@ -87,7 +64,12 @@ function column(
     size,
     minSize: 60,
     enableGlobalFilter: globalSearch,
-    meta: { engine: { ...engine, filterOperator: operatorFor[info.filter] }, info },
+    // A registered `filterFn` replaces the engine operator; it runs in the worker by name.
+    meta: {
+      engine: custom.filterFn ? engine : { ...engine, filterOperator: operatorFor[info.filter] },
+      info,
+    },
+    ...custom,
   };
   return def;
 }
@@ -114,6 +96,7 @@ export const columns: ColumnDef<Features, Trade>[] = [
       { filter: "enum", options: DESKS, groupable: true },
       { index: "hash" },
       true,
+      { sortFn: "deskPriority" },
     ),
     column("side", "Side", 90, { filter: "enum", options: SIDES, groupable: true }, {}, true),
   ]),
@@ -125,6 +108,8 @@ export const columns: ColumnDef<Features, Trade>[] = [
       100,
       { filter: "number", editable: true, numeric: true },
       { aggregationFn: "sum" },
+      false,
+      { filterFn: "inRange" },
     ),
     column(
       "price",

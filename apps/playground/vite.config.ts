@@ -16,6 +16,14 @@ export default defineConfig({
       },
       { find: /^@grid-engine\/core$/, replacement: src("../../packages/core/src/index.ts") },
       {
+        find: /^@grid-engine\/adapter-tanstack-table\/worker$/,
+        replacement: src("../../packages/adapter-tanstack-table/src/worker.ts"),
+      },
+      {
+        find: /^@grid-engine\/adapter-tanstack-table\/functions$/,
+        replacement: src("../../packages/adapter-tanstack-table/src/functions.ts"),
+      },
+      {
         find: /^@grid-engine\/adapter-tanstack-table\/react$/,
         replacement: src("../../packages/adapter-tanstack-table/src/react/index.ts"),
       },

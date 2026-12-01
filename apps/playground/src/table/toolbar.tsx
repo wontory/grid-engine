@@ -7,6 +7,7 @@ import { Input } from "../ui/input";
 import { Popover } from "../ui/popover";
 import { Switch } from "../ui/switch";
 import { infoOf, initialPinning } from "./columns";
+import type { Rules } from "./rules";
 import type { Table, TableState } from "./types";
 import { memoIgnoringTable } from "./memo";
 
@@ -37,6 +38,8 @@ function ToolbarView(props: {
   onLive: (live: boolean) => void;
   selected: number;
   onClearSelection: () => void;
+  rules: Rules;
+  onRules: (rules: Rules) => void;
 }) {
   const { table, state } = props;
   const leafColumns = table.getAllLeafColumns();
@@ -121,6 +124,40 @@ function ToolbarView(props: {
               {String(column.columnDef.header)}
             </Checkbox>
           ))}
+        </div>
+      </Popover>
+      <Popover
+        title="Engine rules"
+        description="Closures run on the main thread; registered functions (Qty range and sort, Desk sort, search) run in the worker."
+        trigger={
+          <>
+            <Icon icon={icons.columns} />
+            Rules
+            {Object.values(props.rules).some(Boolean) && (
+              <Badge>{Object.values(props.rules).filter(Boolean).length}</Badge>
+            )}
+          </>
+        }
+      >
+        <div className={s.panel}>
+          <Checkbox
+            checked={props.rules.largeOrLoss}
+            onCheckedChange={(checked) => props.onRules({ ...props.rules, largeOrLoss: checked })}
+          >
+            Large or loss (Qty ≥ 4,500 or PnL ≤ −9,000)
+          </Checkbox>
+          <Checkbox
+            checked={props.rules.oddLotsLast}
+            onCheckedChange={(checked) => props.onRules({ ...props.rules, oddLotsLast: checked })}
+          >
+            Odd lots last when sorting Qty (registered, worker)
+          </Checkbox>
+          <Checkbox
+            checked={props.rules.inlineTrader}
+            onCheckedChange={(checked) => props.onRules({ ...props.rules, inlineTrader: checked })}
+          >
+            Inline trader filter: starts with (main thread)
+          </Checkbox>
         </div>
       </Popover>
       <Switch checked={props.live} onCheckedChange={props.onLive}>

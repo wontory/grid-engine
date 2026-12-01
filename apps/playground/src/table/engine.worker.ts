@@ -1,3 +1,6 @@
-import { startWorkerRuntime } from "@grid-engine/core/worker";
+import { startTableWorkerRuntime } from "@grid-engine/adapter-tanstack-table/worker";
 
-startWorkerRuntime();
+import { columns } from "./columns";
+import { filterFns, sortFns } from "./functions";
+
+startTableWorkerRuntime({ columns, filterFns, sortFns, globalFilterFn: "tradeSearch" });

@@ -52,7 +52,7 @@ function StatusBarView(props: { engine: GridEngine<Trade>; rendered: number; col
       <span>
         {query.status === "running"
           ? `Running on ${query.location ?? "main"}…`
-          : `${metrics.queries.lastTimings.total.toFixed(1)} ms · ${metrics.queries.lastStrategy}`}
+          : `${metrics.queries.lastTimings.total.toFixed(1)} ms on ${query.location ?? "main"} · ${metrics.queries.lastStrategy}`}
       </span>
       {heap !== undefined && <span>JS heap {heap} MB</span>}
       <span>Double-click a value to edit</span>

@@ -1,3 +1,7 @@
+import {
+  engineCustomFilters,
+  engineFunctions,
+} from "@grid-engine/adapter-tanstack-table/functions";
 import { useEngineTable } from "@grid-engine/adapter-tanstack-table/react";
 import { useEngineGrid } from "@grid-engine/adapter-tanstack-virtual/react";
 import type { RowId } from "@grid-engine/core";
@@ -6,7 +10,7 @@ import { useGridEngine } from "@grid-engine/react";
 import type { ExpandedState } from "@tanstack/react-table";
 import { elementScroll, observeElementOffset } from "@tanstack/react-virtual";
 import type { ReactNode } from "react";
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { css, cx } from "../../styled-system/css/index.js";
 import type { Config } from "../App";
@@ -14,8 +18,12 @@ import type { Trade } from "../data/trades";
 import { getTrades } from "../data/trades";
 import { Checkbox } from "../ui/checkbox";
 import { ColumnMenu } from "./column-menu";
-import type { Features } from "./columns";
-import { columns, features, initialPinning } from "./columns";
+import { columns, initialPinning } from "./columns";
+import type { Features } from "./features";
+import { features } from "./features";
+import type { TradeContext } from "./functions";
+import type { Rules } from "./rules";
+import { NO_RULES, applyColumnRules, largeOrLoss } from "./rules";
 import { FilterCell } from "./filter-cell";
 import type { Drag, Region } from "./header-cell";
 import { BodyRow } from "./body-row";
@@ -136,6 +144,9 @@ const s = {
   }),
 };
 
+// Read by the registered desk sort through `getEngineContext(row)`; sent to the worker once.
+const TRADE_CONTEXT: TradeContext = { deskOrder: ["rates", "fx", "credit", "macro", "equities"] };
+
 export function DataTable({ config }: { config: Config }) {
   const engine = useGridEngine(
     () =>
@@ -150,9 +161,21 @@ export function DataTable({ config }: { config: Config }) {
       }),
     { destroyOnUnmount: true },
   );
+  const [rules, setRules] = useState<Rules>(NO_RULES);
+  const tableColumns = useMemo(() => applyColumnRules(columns, rules), [rules]);
+  // One opt-in import per capability; the array stays stable unless a rule changes it.
+  const extensions = useMemo(
+    () => [
+      engineFunctions<Trade>({ context: TRADE_CONTEXT }),
+      ...(rules.largeOrLoss ? [engineCustomFilters(largeOrLoss)] : []),
+    ],
+    [rules.largeOrLoss],
+  );
   const table = useEngineTable<Features, Trade>(engine, {
     features,
-    columns,
+    columns: tableColumns,
+    globalFilterFn: "tradeSearch",
+    extensions,
     initialState: { columnPinning: initialPinning },
   });
   const state = table.store.state;
@@ -345,6 +368,8 @@ export function DataTable({ config }: { config: Config }) {
         onLive={setLive}
         selected={selectedCount}
         onClearSelection={clearSelection}
+        rules={rules}
+        onRules={setRules}
       />
       <div ref={scrollRef} className={s.viewport} onScroll={onScroll}>
         {/* `clip` keeps resize handles at the last edge from widening the scroll range (which would

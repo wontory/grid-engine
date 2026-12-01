@@ -2,7 +2,7 @@ import type { useEngineTable } from "@grid-engine/adapter-tanstack-table/react";
 import type { ColumnView, RowId } from "@grid-engine/core";
 
 import type { Trade } from "../data/trades";
-import type { Features } from "./columns";
+import type { Features } from "./features";
 
 export const ROW_HEIGHT = 36;
 export const GROUP_HEIGHT = 32;
