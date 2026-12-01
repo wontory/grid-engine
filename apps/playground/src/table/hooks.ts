@@ -4,19 +4,22 @@ import { useEffect, useState } from "react";
 
 import type { Trade } from "../data/trades";
 
-export function useWidth(ref: RefObject<HTMLElement | null>): number {
-  const [width, setWidth] = useState(0);
+/** Inner size of an element, kept up to date. */
+export function useSize(ref: RefObject<HTMLElement | null>): { width: number; height: number } {
+  const [size, setSize] = useState({ width: 0, height: 0 });
   useEffect(
-    function observeWidth() {
+    function observeSize() {
       const el = ref.current;
       if (!el) return;
-      const observer = new ResizeObserver(() => setWidth(el.clientWidth));
+      const observer = new ResizeObserver(() =>
+        setSize({ width: el.clientWidth, height: el.clientHeight }),
+      );
       observer.observe(el);
       return () => observer.disconnect();
     },
     [ref],
   );
-  return width;
+  return size;
 }
 
 export function useLiveUpdates(engine: GridEngine<Trade>, enabled: boolean) {

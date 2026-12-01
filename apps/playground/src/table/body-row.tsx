@@ -8,7 +8,7 @@ import { BodyCell } from "./body-cell";
 import { columnInfo } from "./columns";
 import type { LaneLayout } from "./lanes";
 import { Lanes } from "./lanes";
-import { ROW_HEIGHT, TOP } from "./types";
+import { ROW_HEIGHT } from "./types";
 
 const s = {
   line: css({ display: "flex" }),
@@ -58,7 +58,7 @@ function BodyRowView(props: BodyRowProps) {
       data-stripe={props.index % 2 === 1 ? "" : undefined}
       data-selected={props.selected ? "" : undefined}
       style={{
-        transform: `translateY(${props.start + TOP}px)`,
+        transform: `translateY(${props.start}px)`,
         width: props.width,
         height: ROW_HEIGHT,
       }}

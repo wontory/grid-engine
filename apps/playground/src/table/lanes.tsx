@@ -11,37 +11,11 @@ const s = {
     position: "sticky",
     insetInlineStart: "0",
     zIndex: "2",
-    // A stronger edge marks the pinned lane even when nothing is scrolled underneath. It is an
-    // overlay centred on the boundary (not a border), so it is the same on both sides and does not
-    // shift or overlap the cells.
-    _after: {
-      content: '""',
-      position: "absolute",
-      top: "0",
-      bottom: "0",
-      insetInlineEnd: "[-1px]",
-      width: "[2px]",
-      bg: "border.neutral.strong",
-      pointerEvents: "none",
-    },
   }),
   laneRight: css({
     position: "sticky",
     insetInlineEnd: "0",
     zIndex: "2",
-    // A stronger edge marks the pinned lane even when nothing is scrolled underneath. It is an
-    // overlay centred on the boundary (not a border), so it is the same on both sides and does not
-    // shift or overlap the cells.
-    _after: {
-      content: '""',
-      position: "absolute",
-      top: "0",
-      bottom: "0",
-      insetInlineStart: "[-1px]",
-      width: "[2px]",
-      bg: "border.neutral.strong",
-      pointerEvents: "none",
-    },
   }),
   gutter: css({
     position: "absolute",

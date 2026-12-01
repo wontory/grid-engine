@@ -4,7 +4,7 @@ import type { RowId } from "@grid-engine/core";
 import { createGridEngine } from "@grid-engine/core";
 import { useGridEngine } from "@grid-engine/react";
 import type { ExpandedState } from "@tanstack/react-table";
-import type { Range, Virtualizer } from "@tanstack/react-virtual";
+import { elementScroll, observeElementOffset } from "@tanstack/react-virtual";
 import type { ReactNode } from "react";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
@@ -22,7 +22,7 @@ import { BodyRow } from "./body-row";
 import { HeaderCell, reorderTo, startPointerTracking } from "./header-cell";
 import type { LaneLayout } from "./lanes";
 import { Lanes } from "./lanes";
-import { useWidth, useLiveUpdates } from "./hooks";
+import { useLiveUpdates, useSize } from "./hooks";
 import { StatusBar } from "./status-bar";
 import { Toolbar } from "./toolbar";
 import type { Placed, Selection, Table } from "./types";
@@ -37,20 +37,14 @@ import {
   TOP,
 } from "./types";
 
-/** Rows rendered past the viewport in the direction of scrolling, and behind it. */
-const LEAD = 32;
-const TRAIL = 4;
-
 /**
- * The compositor scrolls ahead of rendering, so a fast scroll shows rows that React has not
- * rendered yet unless they were rendered in advance. Rendering them on both sides would double the
- * rows painted every frame; only the side being scrolled towards needs them.
+ * Height the rows may take in the document. Chrome caps an element at about 33.5M px and stops
+ * painting ordinary content beyond 2^24 px, while a million 36 px rows need 36M px. Taller grids
+ * scroll proportionally: the scrollbar covers this height and maps onto the real one.
  */
-function leadingRange(range: Range, backward: boolean): number[] {
-  const start = Math.max(0, range.startIndex - (backward ? LEAD : TRAIL));
-  const end = Math.min(range.count - 1, range.endIndex + (backward ? TRAIL : LEAD));
-  return Array.from({ length: Math.max(0, end - start + 1) }, (_, i) => start + i);
-}
+const MAX_SCROLL_HEIGHT = 30_000_000;
+/** Rows are placed relative to a base that moves in steps this large, keeping positions small. */
+const BASE_STEP = 1 << 20;
 
 const s = {
   frame: css({
@@ -92,15 +86,28 @@ const s = {
     borderBlockEndColor: "border.neutral.muted",
   }),
   headerLine: css({ bg: "inherit" }),
-  // A zero-height layer stuck to the viewport's left edge: the edge shadows are drawn once for the
-  // whole height instead of once per row, and only while columns are scrolled underneath.
-  placeholder: css({
+  // Rows are drawn in a layer the size of the viewport that does not scroll with the document; React
+  // moves its content. The browser cannot scroll ahead of rendering, so rows are never missing.
+  stage: css({ position: "sticky", overflowY: "clip" }),
+  rowsLayer: css({ position: "absolute", top: "0", left: "0", willChange: "transform" }),
+  // A zero-height layer stuck to the viewport's top left corner: pinned-lane dividers and edge
+  // shadows are drawn once for the viewport instead of once per row.
+  edges: css({
     position: "sticky",
-    height: "[100dvh]",
-    backgroundSize: "[100% 72px]",
+    top: "0",
+    insetInlineStart: "0",
+    zIndex: "4",
+    height: "0",
+  }),
+  // Marks a pinned lane even when nothing is scrolled underneath. Centred on the boundary, so it
+  // is the same on both sides and does not shift the cells.
+  divider: css({
+    position: "absolute",
+    top: "0",
+    width: "[2px]",
+    bg: "border.neutral.strong",
     pointerEvents: "none",
   }),
-  edges: css({ position: "sticky", insetInlineStart: "0", zIndex: "4", height: "0" }),
   edge: css({
     position: "absolute",
     top: "0",
@@ -129,15 +136,6 @@ const s = {
   }),
 };
 
-// The browser scrolls before React renders the rows that come into view; on a fast wheel that is
-// a whole viewport. Painting the row stripes and dividers under the rows makes that gap look like
-// rows still filling in rather than blank space. The tile is two rows tall (see `placeholder`).
-const ROW_PATTERN = `linear-gradient(to bottom,
-  var(--colors-bg-raised-default) 0 ${ROW_HEIGHT - 1}px,
-  var(--colors-border-neutral-muted) ${ROW_HEIGHT - 1}px ${ROW_HEIGHT}px,
-  var(--colors-bg-neutral-subtle) ${ROW_HEIGHT}px ${2 * ROW_HEIGHT - 1}px,
-  var(--colors-border-neutral-muted) ${2 * ROW_HEIGHT - 1}px ${2 * ROW_HEIGHT}px)`;
-
 export function DataTable({ config }: { config: Config }) {
   const engine = useGridEngine(
     () =>
@@ -160,20 +158,33 @@ export function DataTable({ config }: { config: Config }) {
   const state = table.store.state;
 
   const scrollRef = useRef<HTMLDivElement>(null);
-  const viewportWidth = useWidth(scrollRef);
-  // Read by the range extractor while the virtualizer computes, so it sees the current direction.
-  const rows = useRef<Virtualizer<HTMLDivElement, Element> | null>(null);
+  const { width: viewportWidth, height: viewportHeight } = useSize(scrollRef);
+  // Real scroll offset per document pixel; above 1 only when the rows exceed MAX_SCROLL_HEIGHT.
+  const scale = useRef(1);
   const { rowVirtualizer, window } = useEngineGrid<Trade, HTMLDivElement>(engine, {
     getScrollElement: () => scrollRef.current,
     rows: {
       estimateSize: ROW_HEIGHT,
-      rangeExtractor: (range) => leadingRange(range, rows.current?.scrollDirection === "backward"),
+      overscan: 6,
+      observeElementOffset: (instance, onOffset) =>
+        observeElementOffset(instance, (offset, scrolling) =>
+          onOffset(offset * scale.current, scrolling),
+        ),
+      scrollToFn: (offset, options, instance) =>
+        elementScroll(offset / scale.current, options, instance),
     },
     columns: { overscan: 3 },
   });
+  const stageHeight = Math.max(0, viewportHeight - TOP);
+  const rowsHeight = Math.min(window.totalHeight, MAX_SCROLL_HEIGHT);
+  const realRange = window.totalHeight - stageHeight;
+  const documentRange = rowsHeight - stageHeight;
+  const ratio = documentRange > 0 && realRange > documentRange ? realRange / documentRange : 1;
   useLayoutEffect(() => {
-    rows.current = rowVirtualizer;
-  }, [rowVirtualizer]);
+    scale.current = ratio;
+  }, [ratio]);
+  const offset = rowVirtualizer.scrollOffset ?? 0;
+  const base = Math.floor(offset / BASE_STEP) * BASE_STEP;
 
   const [live, setLive] = useState(false);
   const [editing, setEditing] = useState<{ rowId: RowId; columnId: string } | null>(null);
@@ -245,6 +256,8 @@ export function DataTable({ config }: { config: Config }) {
     height: number,
   ) => <Lanes layout={layout} height={height} gutter={gutter} render={render} />;
 
+  // Overlays span the viewport, or the rows when they are fewer.
+  const overlayHeight = `min(100dvh, ${window.totalHeight + TOP}px)`;
   // Edge shadows follow the scroll position through data attributes, without a re-render. The
   // widths come from layout state React already has: reading scrollWidth here would force a
   // synchronous layout on every scroll frame.
@@ -339,7 +352,7 @@ export function DataTable({ config }: { config: Config }) {
         <div
           style={{
             width: totalWidth,
-            height: window.totalHeight + TOP,
+            height: rowsHeight + TOP,
             position: "relative",
             overflow: "clip",
           }}
@@ -347,16 +360,29 @@ export function DataTable({ config }: { config: Config }) {
           <div className={s.edges} style={{ width: Math.min(viewportWidth, totalWidth) }}>
             <div
               className={cx(s.edge, s.edgeLeft)}
-              style={{ left: GUTTER + leftWidth, height: window.totalHeight + TOP }}
+              style={{ left: GUTTER + leftWidth, height: overlayHeight }}
+            />
+            <div
+              className={s.divider}
+              style={{ left: GUTTER + leftWidth - 1, height: overlayHeight }}
             />
             {rightWidth > 0 && (
-              <div
-                className={cx(s.edge, s.edgeRight)}
-                style={{
-                  left: Math.min(viewportWidth, totalWidth) - rightWidth - 8,
-                  height: window.totalHeight + TOP,
-                }}
-              />
+              <>
+                <div
+                  className={cx(s.edge, s.edgeRight)}
+                  style={{
+                    left: Math.min(viewportWidth, totalWidth) - rightWidth - 8,
+                    height: overlayHeight,
+                  }}
+                />
+                <div
+                  className={s.divider}
+                  style={{
+                    left: Math.min(viewportWidth, totalWidth) - rightWidth - 1,
+                    height: overlayHeight,
+                  }}
+                />
+              </>
             )}
           </div>
           <div
@@ -406,32 +432,32 @@ export function DataTable({ config }: { config: Config }) {
               )}
             </div>
           </div>
-          {/* Stays under the header, one viewport tall: Chrome does not paint a background on
-              content as tall as a million rows. Rendered rows cover it. */}
-          <div
-            aria-hidden
-            className={s.placeholder}
-            style={{ top: TOP, backgroundImage: ROW_PATTERN }}
-          />
-          {window.rows.map(({ item, row }) => (
-            <BodyRow
-              key={item.key}
-              engine={engine}
-              row={row}
-              index={item.index}
-              start={item.start}
-              width={totalWidth}
-              layout={layout}
-              layoutKey={layoutKey}
-              selected={row.kind === "data" && isSelected(row.id)}
-              editing={editing !== null && editing.rowId === row.id ? editing.columnId : null}
-              dragged={dragging?.ids.join(",") ?? ""}
-              onToggleRow={toggleRow}
-              onEdit={startEditing}
-              onDone={stopEditing}
-              onToggleExpanded={toggleExpanded}
-            />
-          ))}
+          <div className={s.stage} style={{ top: TOP, height: stageHeight, width: totalWidth }}>
+            <div
+              className={s.rowsLayer}
+              style={{ width: totalWidth, transform: `translateY(${base - offset}px)` }}
+            >
+              {window.rows.map(({ item, row }) => (
+                <BodyRow
+                  key={item.key}
+                  engine={engine}
+                  row={row}
+                  index={item.index}
+                  start={item.start - base}
+                  width={totalWidth}
+                  layout={layout}
+                  layoutKey={layoutKey}
+                  selected={row.kind === "data" && isSelected(row.id)}
+                  editing={editing !== null && editing.rowId === row.id ? editing.columnId : null}
+                  dragged={dragging?.ids.join(",") ?? ""}
+                  onToggleRow={toggleRow}
+                  onEdit={startEditing}
+                  onDone={stopEditing}
+                  onToggleExpanded={toggleExpanded}
+                />
+              ))}
+            </div>
+          </div>
         </div>
       </div>
       <ColumnMenu table={table} state={state} menu={menu} onClose={closeMenu} />
