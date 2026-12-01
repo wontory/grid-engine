@@ -1,6 +1,6 @@
 {
   "name": "@grid-engine/core",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Framework-agnostic data engine for large data grids: storage, query processing, indexing, caching and execution.",
   "keywords": [
     "data-grid",
