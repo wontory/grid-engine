@@ -1,5 +1,12 @@
 # @grid-engine/react
 
+## 0.3.0
+
+### Patch Changes
+
+- Updated dependencies [[`c2ac9db`](https://github.com/wontory/grid-engine/commit/c2ac9db74330b1955e4514eebbf8e52ac0d5f410)]:
+  - @grid-engine/core@0.3.0
+
 ## 0.2.0
 
 ### Patch Changes

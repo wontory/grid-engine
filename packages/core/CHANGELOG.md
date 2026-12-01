@@ -1,5 +1,20 @@
 # @grid-engine/core
 
+## 0.3.0
+
+### Minor Changes
+
+- [`c2ac9db`](https://github.com/wontory/grid-engine/commit/c2ac9db74330b1955e4514eebbf8e52ac0d5f410) Thanks [@wontory](https://github.com/wontory)! - Engine mode can run the table's own filter, sort and global filter functions. They are opt-in
+  through the new `/functions` entry (`extensions: [engineFunctions()]`, `engineCustomFilters`),
+  run on lightweight engine rows, and run in the worker when registered by name (`/worker` entry,
+  `startTableWorkerRuntime`). Sort functions with `handlesDirection` receive the direction.
+  `processing` now hands single stages back to the table, `sortUndefined` (numeric values included)
+  and `invertSorting` map onto the engine, and the React hooks accept `data` and `syncInRender`.
+  Core adds named comparators (main thread, sorted index and worker), `sortUndefined: "low" |
+  "high" | false`, query `context`, worker forms for custom stages (`startWorkerRuntime({
+  extension, comparators })`), `engine.data.getPosition` and `engine.deferEvents`.
+  `engineFilteredRowModel` was removed in favor of engine mode.
+
 ## 0.2.0
 
 No changes in this release.
