@@ -4,6 +4,7 @@ import type { RowId } from "@grid-engine/core";
 import { createGridEngine } from "@grid-engine/core";
 import { useGridEngine } from "@grid-engine/react";
 import type { ExpandedState } from "@tanstack/react-table";
+import type { Range, Virtualizer } from "@tanstack/react-virtual";
 import type { ReactNode } from "react";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
@@ -35,6 +36,21 @@ import {
   ROW_HEIGHT,
   TOP,
 } from "./types";
+
+/** Rows rendered past the viewport in the direction of scrolling, and behind it. */
+const LEAD = 32;
+const TRAIL = 4;
+
+/**
+ * The compositor scrolls ahead of rendering, so a fast scroll shows rows that React has not
+ * rendered yet unless they were rendered in advance. Rendering them on both sides would double the
+ * rows painted every frame; only the side being scrolled towards needs them.
+ */
+function leadingRange(range: Range, backward: boolean): number[] {
+  const start = Math.max(0, range.startIndex - (backward ? LEAD : TRAIL));
+  const end = Math.min(range.count - 1, range.endIndex + (backward ? TRAIL : LEAD));
+  return Array.from({ length: Math.max(0, end - start + 1) }, (_, i) => start + i);
+}
 
 const s = {
   frame: css({
@@ -145,11 +161,19 @@ export function DataTable({ config }: { config: Config }) {
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const viewportWidth = useWidth(scrollRef);
+  // Read by the range extractor while the virtualizer computes, so it sees the current direction.
+  const rows = useRef<Virtualizer<HTMLDivElement, Element> | null>(null);
   const { rowVirtualizer, window } = useEngineGrid<Trade, HTMLDivElement>(engine, {
     getScrollElement: () => scrollRef.current,
-    rows: { estimateSize: ROW_HEIGHT, overscan: 40 },
+    rows: {
+      estimateSize: ROW_HEIGHT,
+      rangeExtractor: (range) => leadingRange(range, rows.current?.scrollDirection === "backward"),
+    },
     columns: { overscan: 3 },
   });
+  useLayoutEffect(() => {
+    rows.current = rowVirtualizer;
+  }, [rowVirtualizer]);
 
   const [live, setLive] = useState(false);
   const [editing, setEditing] = useState<{ rowId: RowId; columnId: string } | null>(null);
