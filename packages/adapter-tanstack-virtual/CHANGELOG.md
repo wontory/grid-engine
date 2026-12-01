@@ -1,5 +1,12 @@
 # @grid-engine/adapter-tanstack-virtual
 
+## 0.2.0
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @grid-engine/core@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes
