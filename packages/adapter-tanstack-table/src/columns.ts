@@ -32,6 +32,7 @@ export interface ColumnDefLike<TData> {
   filterFn?: unknown;
   aggregationFn?: unknown;
   enableGlobalFilter?: boolean;
+  enableSorting?: boolean;
   size?: number;
   minSize?: number;
   maxSize?: number;
@@ -42,8 +43,10 @@ export interface ColumnDefLike<TData> {
 export interface EngineColumnMeta {
   index?: IndexKind | readonly IndexKind[];
   /**
-   * Top-level fields read by `accessorFn`. Also the fields the worker replicates for this column
-   * when a registered filter or sort function runs there (added to an accessorKey's own field).
+   * Top-level fields read by `accessorFn`, and the fields the column's filter and sort functions
+   * read besides its value (`[]` for the value only). Without it, a function stage depends on the
+   * whole row and runs on the main thread. The worker replicates these fields (plus an
+   * accessorKey's own field).
    */
   dependsOn?: readonly string[];
   /** Engine aggregation, when the table's own aggregation feature is not registered. */
@@ -64,6 +67,15 @@ declare module "@tanstack/table-core" {
   }
 }
 
+/** The table options the adapter reads. TanStack table options satisfy it. */
+export interface TableOptionsLike<TData = unknown> {
+  defaultColumn?: Partial<ColumnDefLike<TData>>;
+  sortDescFirst?: boolean;
+  enableFilters?: boolean;
+  enableGlobalFilter?: boolean;
+  enableSorting?: boolean;
+}
+
 /** Column id exactly as TanStack derives it. */
 export function columnIdOf<TData>(def: ColumnDefLike<TData>): string | undefined {
   if (def.id !== undefined) return def.id;
@@ -81,6 +93,31 @@ export function leafColumns<TData>(defs: readonly ColumnDefLike<TData>[]): Colum
   };
   visit(defs);
   return out;
+}
+
+/** Whether the column has an accessor (TanStack requires one to sort or search a column). */
+export function hasAccessor<TData>(def: ColumnDefLike<TData>): boolean {
+  return def.accessorKey !== undefined || def.accessorFn !== undefined;
+}
+
+/**
+ * A leaf definition as TanStack resolves it: the table's `defaultColumn` under the definition as
+ * written (before `withEngineAccessors`).
+ */
+export function resolveColumnDef<TData>(
+  def: ColumnDefLike<TData>,
+  defaultColumn?: Partial<ColumnDefLike<TData>>,
+): ColumnDefLike<TData> {
+  const source = sourceDefOf(def);
+  return defaultColumn ? { ...defaultColumn, ...source } : source;
+}
+
+/** Leaf definitions as TanStack resolves them (see `resolveColumnDef`). */
+export function resolvedLeafColumns<TData>(
+  defs: readonly ColumnDefLike<TData>[],
+  defaultColumn?: Partial<ColumnDefLike<TData>>,
+): ColumnDefLike<TData>[] {
+  return leafColumns(defs).map((def) => resolveColumnDef(def, defaultColumn));
 }
 
 export const SORTING_FNS: Record<string, BuiltInSortingFn> = {
@@ -133,15 +170,18 @@ export function rootField(key: string): string {
   return key.split(".")[0] ?? key;
 }
 
-/** Engine column definitions derived from TanStack column definitions. */
+/**
+ * Engine column definitions derived from TanStack column definitions, with the table's
+ * `defaultColumn` applied.
+ */
 export function toEngineColumns<TData>(
   defs: readonly ColumnDefLike<TData>[],
+  table: TableOptionsLike<TData> = {},
 ): EngineColumn<TData>[] {
   const out: EngineColumn<TData>[] = [];
-  for (const def of leafColumns(defs)) {
+  for (const def of resolvedLeafColumns(defs, table.defaultColumn)) {
     const id = columnIdOf(def);
-    if (id === undefined || (def.accessorKey === undefined && def.accessorFn === undefined))
-      continue;
+    if (id === undefined || !hasAccessor(def)) continue;
     const meta = engineMeta(def.meta);
     const column: EngineColumn<TData> = { id };
     const { accessorFn } = def;
@@ -174,20 +214,24 @@ export function toEngineColumns<TData>(
  * Wraps accessors so synthetic engine rows (groups) read their aggregated or grouping value through
  * the regular column accessor, while data rows use the original accessor unchanged.
  *
- * With `engine`, columns without `sortDescFirst` get the direction TanStack would infer
- * automatically (first non-null value among the first 10 rows: strings sort ascending first,
- * anything else descending). TanStack infers it by reading the filtered row model, which in engine
- * mode would build a row object for every row in the result on each sort click.
+ * With `engine`, pass the table options (`defaultColumn`, `sortDescFirst`) so the defaults below
+ * only fill what neither the column, `defaultColumn` nor the table sets:
+ * - columns without a `filterFn` accept every row (the engine filters; TanStack would otherwise
+ *   infer a filter function from the first row);
+ * - columns without a first sort direction get the one TanStack would infer (first non-null value
+ *   among the first 10 rows: strings sort ascending first, anything else descending). TanStack
+ *   infers it by reading the filtered row model, which in engine mode would build a row object for
+ *   every row in the result on each sort click.
  */
 export function withEngineAccessors<TData, TDef extends ColumnDefLike<TData>>(
   defs: readonly TDef[],
   engine?: GridEngine<TData>,
+  table: TableOptionsLike<TData> = {},
 ): TDef[] {
   return defs.map((def) => {
-    if (def.columns) return { ...def, columns: withEngineAccessors(def.columns, engine) };
+    if (def.columns) return { ...def, columns: withEngineAccessors(def.columns, engine, table) };
     const id = columnIdOf(def);
-    if (id === undefined || (def.accessorKey === undefined && def.accessorFn === undefined))
-      return def;
+    if (id === undefined || !hasAccessor(def)) return def;
     const read: (row: TData, index: number) => unknown =
       def.accessorFn ?? readPath(String(def.accessorKey));
     const wrapped = { ...def };
@@ -196,12 +240,10 @@ export function withEngineAccessors<TData, TDef extends ColumnDefLike<TData>>(
     wrapped.id = id;
     wrapped.accessorFn = (original: EngineRowData<TData>, index: number) =>
       isEngineOriginal(original) ? engineViewOf(original).getValue(id) : read(original, index);
-    if (engine && def.filterFn === undefined) {
-      // TanStack would infer a filter function from the first row and look it up in the
-      // registered filterFns. The engine filters, so the column only needs to accept everything.
-      wrapped.filterFn = acceptAll;
-    }
-    if (engine && def.sortDescFirst === undefined) {
+    const resolved = resolveColumnDef(def, table.defaultColumn);
+    if (engine && resolved.filterFn === undefined) wrapped.filterFn = acceptAll;
+    // TanStack's order: the column's `sortDescFirst`, then the table's, then the inferred one.
+    if (engine && resolved.sortDescFirst === undefined && table.sortDescFirst === undefined) {
       const sample = firstValue(engine, (row) => read(row, -1), 10);
       wrapped.sortDescFirst = typeof sample !== "string";
     }

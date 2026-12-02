@@ -44,13 +44,20 @@ import {
 } from "@grid-engine/adapter-tanstack-table";
 
 const features = tableFeatures({ rowSortingFeature, coreRowModel: engineCoreRowModel(engine) });
+const tableOptions = { defaultColumn, sortDescFirst: false }; // if the table sets them
 const table = constructTable({
+  ...tableOptions,
   features,
-  columns: withEngineAccessors(columns),
+  columns: withEngineAccessors(columns, engine, tableOptions),
   ...createEngineTableOptions(engine),
 });
 const disconnect = connectTableToEngine(engine, table);
 ```
+
+`withEngineAccessors` fills a `filterFn` and a first sort direction only where neither the column,
+`defaultColumn` nor the table sets one, so pass it the table's `defaultColumn` and
+`sortDescFirst`. `useEngineTable` does this itself. Filter and sort state for columns the table
+does not have (or that cannot sort) is ignored, as in TanStack's row models.
 
 ## Custom functions in engine mode
 
@@ -104,8 +111,9 @@ export const sortFns = { byPriority };
 // app
 const features = tableFeatures({ columnFilteringFeature, rowSortingFeature, filterFns, sortFns });
 const columns = [
-  { accessorKey: "amount", filterFn: "inRange" },
-  { accessorKey: "status", sortFn: "byPriority" },
+  // The functions read only the column value.
+  { accessorKey: "amount", filterFn: "inRange", meta: { engine: { dependsOn: [] } } },
+  { accessorKey: "status", sortFn: "byPriority", meta: { engine: { dependsOn: [] } } },
 ];
 
 // engine.worker.ts
@@ -113,10 +121,14 @@ import { startTableWorkerRuntime } from "@grid-engine/adapter-tanstack-table/wor
 startTableWorkerRuntime({ columns, filterFns, sortFns, globalFilterFn: "search" });
 ```
 
-- A stage runs in the worker when its function is registered and the column's fields are known:
-  `accessorKey`, or `accessorFn` with `meta.engine.dependsOn`. The worker replicates those
-  top-level fields only (add more with `meta.engine.dependsOn`); registered functions may read
-  only those fields, the filter value and the context.
+- Functions receive the whole row, so a function stage depends on the whole row unless the column
+  declares the top-level fields its functions read in `meta.engine.dependsOn` (`[]` when they
+  read only the column value; an accessorKey's own field is always included). Undeclared stages
+  are recomputed for any update of a row and run on the main thread (with a worker, a
+  development warning says so). Built-in names keep their precise dependencies.
+- A stage runs in the worker when its function is registered and the column declares
+  `dependsOn`. The worker replicates those fields only; registered functions may read only those
+  fields, the filter value and the context.
 - `engineFunctions({ context })` is external state the functions read through
   `getEngineContext(row)`. It must be structured-clone data; it is sent to the worker when it
   changes (by identity), and a new context recomputes custom stages.
@@ -160,7 +172,7 @@ oddLotsLast.handlesDirection = true;
 | Stable row ids: the engine's `getRowId`, else the row's `id` field, else its position         | Pass `getRowId` when rows have no `id`; position ids change when rows move, and so do selection and row reuse |
 | Immutable updates: `replace(data, { diff: true })` (and the `data` option) diffs by reference | Mutate through `engine.data.update` / `insert` / `remove`, or `replace(data)` without `diff`                  |
 | Table state reaches the engine after render (layout effect)                                   | `syncInRender: true` with a synchronous engine, or call the state sync yourself                               |
-| Worker functions registered by name with known fields                                         | Inline functions keep working on the main thread (time-sliced, dev warning)                                   |
+| Worker functions registered by name, with `meta.engine.dependsOn`                             | Other functions keep working on the main thread (time-sliced, dev warning)                                    |
 | Built-in names use the engine's comparators                                                   | Register any comparator (TanStack's own included) by another name                                             |
 
 ## Selection

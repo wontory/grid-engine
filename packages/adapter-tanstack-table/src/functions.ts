@@ -12,9 +12,9 @@ import {
   acceptAll,
   columnIdOf,
   engineMeta,
+  hasAccessor,
   leafColumns,
   rootField,
-  sourceDefOf,
 } from "./columns";
 import type { EngineExtension, EngineExtensionContext } from "./extension";
 import type { FilterFnLike } from "./fns";
@@ -35,6 +35,9 @@ export function sortColumnId(columnId: string): string {
   return `${SORT_COLUMN_PREFIX}${columnId}`;
 }
 
+/** Prefix of the hidden engine columns that carry the fields a column's functions read. */
+const FIELDS_COLUMN_PREFIX = "__fields:";
+
 function isCustomSortFn(sortFn: unknown): boolean {
   return isSortFnLike(sortFn) || (typeof sortFn === "string" && !(sortFn in SORTING_FNS));
 }
@@ -47,15 +50,56 @@ function isCustomFilterFn(filterFn: unknown): boolean {
 }
 
 /**
- * Top-level row fields a column's functions read, when known (worker replication): the
- * accessorKey root plus `meta.engine.dependsOn`, or `dependsOn` alone for an accessorFn.
+ * Top-level row fields a column's functions read, when the column declares them with
+ * `meta.engine.dependsOn`: those fields for an accessorFn, plus the key's root for an accessorKey.
+ * Unknown otherwise: the functions receive the whole row.
  */
-function workerFields<TData>(def: ColumnDefLike<TData>): readonly string[] | undefined {
+function functionFields<TData>(def: ColumnDefLike<TData>): readonly string[] | undefined {
   const dependsOn = engineMeta(def.meta)?.dependsOn;
+  if (dependsOn === undefined) return undefined;
   if (def.accessorFn) return dependsOn;
   if (def.accessorKey === undefined) return undefined;
-  const root = rootField(String(def.accessorKey));
-  return dependsOn ? [...new Set([root, ...dependsOn])] : [root];
+  return [...new Set([rootField(String(def.accessorKey)), ...dependsOn])];
+}
+
+/** Declared fields beyond an accessorKey's own: its engine column does not depend on them. */
+function needsFieldsColumn<TData>(def: ColumnDefLike<TData>): boolean {
+  return (
+    def.accessorFn === undefined &&
+    def.accessorKey !== undefined &&
+    (engineMeta(def.meta)?.dependsOn?.length ?? 0) > 0
+  );
+}
+
+/**
+ * Engine columns whose versions cover what a column's functions read, or `undefined` when unknown
+ * (the stage then depends on the whole row).
+ */
+function functionDeps<TData>(def: ColumnDefLike<TData>, id: string): string[] | undefined {
+  if (functionFields(def) === undefined) return undefined;
+  return [needsFieldsColumn(def) ? `${FIELDS_COLUMN_PREFIX}${id}` : id];
+}
+
+/** Hidden engine columns that depend on the declared fields of accessorKey columns. */
+function fieldsColumns<TData>(
+  defs: ReadonlyMap<string, ColumnDefLike<TData>>,
+): EngineColumn<TData>[] {
+  const out: EngineColumn<TData>[] = [];
+  for (const [id, def] of defs) {
+    const fields = functionFields(def);
+    if (!fields || !needsFieldsColumn(def)) continue;
+    out.push({
+      id: `${FIELDS_COLUMN_PREFIX}${id}`,
+      accessorFn: readNothing,
+      dependsOn: fields,
+      globalFilter: false,
+    });
+  }
+  return out;
+}
+
+function readNothing(): undefined {
+  return undefined;
 }
 
 function noop(): void {}
@@ -74,7 +118,7 @@ function fallback(
   warnOnce(
     key,
     registered
-      ? `${what} runs on the main thread: its accessor fields are unknown (use accessorKey or meta.engine.dependsOn).`
+      ? `${what} runs on the main thread: the fields its function reads are unknown (declare them with meta.engine.dependsOn, [] for the column value only).`
       : `${what} runs on the main thread: it is an inline function (register it by name in the table's registry, and in the worker entry).`,
   );
 }
@@ -84,7 +128,7 @@ function customSortColumn<TData>(
   def: ColumnDefLike<TData>,
   id: string,
 ): EngineColumn<TData> {
-  const fields = workerFields(def);
+  const fields = functionFields(def);
   const registered = typeof def.sortFn === "string";
   const placesNil = def.sortUndefined !== false;
   const resolved = functions.sortFn(id);
@@ -99,6 +143,7 @@ function customSortColumn<TData>(
     },
     ...(handlesDirection ? { handlesDirection } : {}),
   };
+  // Without declared fields the key depends on the whole row (no `dependsOn`).
   const column: EngineColumn<TData> = {
     id: sortColumnId(id),
     // Nil values stay nil so the column's `sortUndefined` places them.
@@ -140,9 +185,10 @@ function columnFunctionFilter<TData>(
     key: `filter:${id}:${fnName(def.filterFn, filterFn)}:${valueKey(value)}`,
     // As in TanStack, only an explicit `false` removes the row. Engine rows keep no filter meta.
     predicate: (original) => filterFn(functions.row(original), id, resolved, noop) !== false,
-    dependsOn: [id],
   };
-  const fields = workerFields(def);
+  const deps = functionDeps(def, id);
+  if (deps) filter.dependsOn = deps;
+  const fields = functionFields(def);
   const registered = typeof def.filterFn === "string";
   if (registered && fields) {
     filter.worker = { spec: { kind: "filter", columnId: id, name: def.filterFn, value }, fields };
@@ -160,15 +206,21 @@ function globalFunctionFilter<TData>(
   value: unknown,
 ): CustomFilter<TData> | undefined {
   const columns: string[] = [];
+  const deps: string[] = [];
   const fields = new Set<string>();
   let fieldsKnown = true;
   for (const id of ids) {
     if (!functions.canGlobalFilter(id)) continue;
     columns.push(id);
     const def = functions.def(id);
-    const columnFields = def ? workerFields(def) : undefined;
-    if (columnFields) for (const field of columnFields) fields.add(field);
-    else fieldsKnown = false;
+    const columnFields = def ? functionFields(def) : undefined;
+    const columnDeps = def ? functionDeps(def, id) : undefined;
+    if (columnFields && columnDeps) {
+      for (const field of columnFields) fields.add(field);
+      deps.push(...columnDeps);
+    } else {
+      fieldsKnown = false;
+    }
   }
   if (columns.length === 0) return undefined;
   const resolved = filterFn.resolveFilterValue?.(value) ?? value;
@@ -179,8 +231,8 @@ function globalFunctionFilter<TData>(
       for (const id of columns) if (filterFn(row, id, resolved, noop)) return true;
       return false;
     },
-    dependsOn: columns,
   };
+  if (fieldsKnown) filter.dependsOn = deps;
   const registered = typeof option === "string";
   if (registered && fieldsKnown) {
     filter.worker = { spec: { kind: "global", value, columns }, fields: [...fields] };
@@ -247,16 +299,16 @@ export function engineFunctions<TData>(
       const functions = functionsFor(context, options);
       functions.setContext(options.context);
       const defs = new Map<string, ColumnDefLike<TData>>();
+      // The context holds resolved definitions (`defaultColumn` applied).
       for (const def of leafColumns(context.columns)) {
         const id = columnIdOf(def);
-        if (id !== undefined) defs.set(id, sourceDefOf(def));
+        if (id !== undefined) defs.set(id, def);
       }
-      const sorted = [...defs].filter(
-        ([, def]) =>
-          isCustomSortFn(def.sortFn) &&
-          (def.accessorKey !== undefined || def.accessorFn !== undefined),
-      );
-      const hidden = sorted.map(([id, def]) => customSortColumn(functions, def, id));
+      const sorted = [...defs].filter(([, def]) => isCustomSortFn(def.sortFn) && hasAccessor(def));
+      const hidden = [
+        ...sorted.map(([id, def]) => customSortColumn(functions, def, id)),
+        ...fieldsColumns(defs),
+      ];
       const hiddenLayout = Object.fromEntries(hidden.map((column) => [column.id, false]));
       return {
         columns: () => hidden,
@@ -279,15 +331,14 @@ function rewriteQuery<TData>(
 ): EngineQuery<TData> {
   const custom: CustomFilter<TData>[] = [];
   const replaced = new Set<string>();
-  if (query.filters) {
-    for (const filter of state.columnFilters ?? []) {
-      const def = defs.get(filter.id);
-      if (!def || engineMeta(def.meta)?.filterOperator || !isCustomFilterFn(def.filterFn)) continue;
-      const fnFilter = columnFunctionFilter(functions, def, filter.id, filter.value);
-      if (fnFilter) {
-        custom.push(fnFilter);
-        replaced.add(filter.id);
-      }
+  // `query.filters` holds the entries of columns that can filter (see `toEngineQuery`).
+  for (const filter of query.filters ?? []) {
+    const def = defs.get(filter.columnId);
+    if (!def || engineMeta(def.meta)?.filterOperator || !isCustomFilterFn(def.filterFn)) continue;
+    const fnFilter = columnFunctionFilter(functions, def, filter.columnId, filter.value);
+    if (fnFilter) {
+      custom.push(fnFilter);
+      replaced.add(filter.columnId);
     }
   }
   let globalFilter = query.globalFilter;

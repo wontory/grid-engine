@@ -117,6 +117,24 @@ export class ColumnRegistry<TData> {
     return column;
   }
 
+  /**
+   * Internal column that reads nothing and depends on `fields`, so a stage can depend on fields
+   * besides its columns. Kept across `define` like implicit columns.
+   */
+  fieldsColumn(fields: readonly string[]): CompiledColumn<TData> {
+    const id = `\u0000fields:${[...fields].sort().join(",")}`;
+    let column = this.byId.get(id);
+    if (!column) {
+      column = compile(
+        { id, accessorFn: readNothing, dependsOn: fields },
+        this.nextVersion(),
+        true,
+      );
+      this.byId.set(id, column);
+    }
+    return column;
+  }
+
   /** Reads a cell value. Derived (function) columns are memoized per row object. */
   getValue(record: RowRecord<TData>, columnId: ColumnId): unknown {
     const column = this.get(columnId);
@@ -165,6 +183,10 @@ export class ColumnRegistry<TData> {
     this.versionCounter += 1;
     return this.versionCounter;
   }
+}
+
+function readNothing(): undefined {
+  return undefined;
 }
 
 export function dependsOnAny<TData>(

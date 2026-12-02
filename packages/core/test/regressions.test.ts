@@ -249,6 +249,37 @@ describe("regressions", () => {
     expect(visibleIds(engine)).toEqual([1, 2, 3, 4]);
   });
 
+  it("recomputes a column filterFn when only another field of the row changes", () => {
+    let calls = 0;
+    const openOnly = (_value: unknown, _filter: unknown, row: Sale) => {
+      calls += 1;
+      return row.status === "open";
+    };
+    const query = { filters: [{ columnId: "region", value: true }] };
+    // Undeclared: the predicate depends on the whole row.
+    const whole = createGridEngine<Sale>({
+      data: sales(),
+      columns: [{ id: "region", filterFn: openOnly }],
+      query,
+    });
+    whole.data.update(2, { status: "closed" });
+    expect(visibleIds(whole)).toEqual([1, 3]);
+    // Declared: the key's field plus `dependsOn`; other fields keep the cached outcome.
+    const declared = createGridEngine<Sale>({
+      data: sales(),
+      columns: [{ id: "region", filterFn: openOnly, dependsOn: ["status"] }],
+      query,
+    });
+    declared.data.update(2, { status: "closed" });
+    expect(visibleIds(declared)).toEqual([1, 3]);
+    calls = 0;
+    declared.data.update(1, { amount: 99 });
+    expect(calls).toBe(0);
+    declared.data.update(1, { status: "closed" });
+    expect(calls).toBe(1);
+    expect(visibleIds(declared)).toEqual([3]);
+  });
+
   it("keeps Date columns on the main thread", async () => {
     type Event = { id: number; at: Date };
     const data: Event[] = Array.from({ length: 200 }, (_, i) => ({

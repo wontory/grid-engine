@@ -102,7 +102,8 @@ export interface EngineColumn<TData = unknown> {
   accessorFn?: (row: TData) => unknown;
   /**
    * Top-level fields read by `accessorFn`. Without it, every update of the row is treated as a
-   * change of this column.
+   * change of this column. With `accessorKey`, the fields a function `filterFn` reads besides the
+   * value (`[]` for the value only); without it, that filter depends on the whole row.
    */
   dependsOn?: readonly string[];
   index?: IndexKind | readonly IndexKind[];
@@ -116,7 +117,10 @@ export interface EngineColumn<TData = unknown> {
    * other value.
    */
   sortUndefined?: "first" | "last" | "low" | "high" | false;
-  /** Custom predicate used when a filter for this column has no operator. */
+  /**
+   * Custom predicate used when a filter for this column has no operator. It receives the row, so
+   * it depends on the whole row unless the column declares `dependsOn`.
+   */
   filterFn?: (value: unknown, filterValue: unknown, row: TData) => boolean;
   aggregationFn?: AggregationFn;
   /** Include this column in the global filter. Defaults to `true` for columns with an accessor. */

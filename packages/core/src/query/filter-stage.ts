@@ -60,7 +60,7 @@ export function compileFilter<TData>(
       parts.push({
         kind: "column",
         label: `${filter.columnId}:filterFn`,
-        deps: [column.id],
+        deps: customFilterDeps(column, columns),
         serializable: false,
         columnId: column.id,
         test: (record) =>
@@ -159,6 +159,21 @@ export function compileFilter<TData>(
     serializable: parts.every((part) => part.serializable),
     test,
   };
+}
+
+/**
+ * A column `filterFn` receives the whole row, so it depends on every field unless the column
+ * declares `dependsOn`: an accessorFn column through its own dependencies, an accessorKey column
+ * through its key plus the declared fields.
+ */
+function customFilterDeps<TData>(
+  column: CompiledColumn<TData>,
+  columns: ColumnRegistry<TData>,
+): ColumnId[] | null {
+  const { dependsOn } = column.def;
+  if (!column.keyed) return [column.id];
+  if (dependsOn === undefined) return null;
+  return dependsOn.length === 0 ? [column.id] : [column.id, columns.fieldsColumn(dependsOn).id];
 }
 
 /** True when an update of `fields` can change the filter outcome. */

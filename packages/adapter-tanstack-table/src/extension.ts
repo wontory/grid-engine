@@ -6,7 +6,7 @@ import type { TableStateLike } from "./state";
 /** What an engine extension sees of one table wiring. */
 export interface EngineExtensionContext<TData> {
   readonly engine: GridEngine<TData>;
-  /** The column definitions as written (before `withEngineAccessors`). */
+  /** The leaf column definitions as written, with the table's `defaultColumn` applied. */
   readonly columns: readonly ColumnDefLike<TData>[];
   /** The table, once it exists. */
   table(): object | undefined;

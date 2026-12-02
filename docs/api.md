@@ -64,7 +64,7 @@ engine.query.explain(query); // access path, cache hit, execution location
 engine.query.getState(); // idle | running | error, location
 ```
 
-Custom stages: `customFilters: [{ key, predicate, dependsOn, worker? }]`, and columns with a function or named `sortingFn` (plus `workerSort?`). `worker: { spec, fields }` lets the stage run in the worker through a runtime extension (`startWorkerRuntime({ extension })`); the replica holds the listed top-level fields. `context: { key, value }` is external state for custom functions: the key is part of the cache keys and the value is sent to the worker extension when the key changes. Stages without a worker form run on the main thread, applied to the worker's output for the rest of the query.
+A column `filterFn` receives the row, so it depends on the whole row unless the column declares `dependsOn` (with `accessorKey`, the fields read besides the value). Custom stages: `customFilters: [{ key, predicate, dependsOn, worker? }]`, and columns with a function or named `sortingFn` (plus `workerSort?`). `worker: { spec, fields }` lets the stage run in the worker through a runtime extension (`startWorkerRuntime({ extension })`); the replica holds the listed top-level fields. `context: { key, value }` is external state for custom functions: the key is part of the cache keys and the value is sent to the worker extension when the key changes. Stages without a worker form run on the main thread, applied to the worker's output for the rest of the query.
 
 Columns: `sortUndefined` is `"first" | "last"` (both directions), `"low" | "high"` (placed like the lowest / highest values, flipped with the direction) or `false` (nil values go to the comparator).
 
@@ -134,7 +134,8 @@ Use `isAbortLike(error)` to filter out cancelled and superseded work.
 - `processing: { filtering?, sorting?, grouping?, expanding?, pagination? }` hands single stages back to the table (register its row model for them)
 - Opt-in `/functions` entry: `engineFunctions({ context, getColumnCanGlobalFilter })` runs function or registered `filterFn` / `sortFn` (v8 `sortingFn`) / `globalFilterFn` on engine rows (`EngineRow`: `id, index, original, depth, parentId, getValue, getUniqueValues`); `engineCustomFilters((state) => CustomFilter[])`; `getEngineContext(row)`. A sort function with `handlesDirection = true` receives `{ desc }` and its result is final
 - `/worker` entry: `startTableWorkerRuntime({ columns, filterFns, sortFns })` (v8 `sortingFns`) runs registered functions in the worker
-- Per-column engine options go in `meta: { engine: { index, dependsOn, aggregationFn, filterOperator } }`
+- Per-column engine options go in `meta: { engine: { index, dependsOn, aggregationFn, filterOperator } }`. `dependsOn` also lists the fields a column's filter and sort functions read (`[]` for the value only); without it those stages depend on the whole row and run on the main thread
+- Column options follow TanStack's resolution: `defaultColumn` under each column, then the column, then table options such as `sortDescFirst`. Without a framework, pass the table options to `withEngineAccessors(columns, engine, { defaultColumn, sortDescFirst })`
 - Identifying group and detail rows: `getEngineRowKind(row.original)`, `getEngineRowView(row.original)`
 - TanStack Virtual: `useEngineRowVirtualizer`, `useEngineColumnVirtualizer`, `useEngineGrid`, or `rowVirtualizerOptions`, `columnVirtualizerOptions`, `bindVirtualizer`, `getGridWindow`
 - React: `useGridEngine`, `createGridEngineContext`, `useEngineVersion`, `useEngineSnapshot`, `useEngineRowCount`, `useEngineRow`, `useEngineRowAt`, `useEngineCell`, `useEngineQuery`, `useEngineQueryState`, `useEngineChildrenState`, `useEngineDetailState`

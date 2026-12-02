@@ -28,7 +28,7 @@ Findings come from reading the declaration files and sources of the installed pa
 - `column.getToggleSortingHandler()` calls `getAutoSortDir` to choose the first sort direction.
   - v9 reads the first 10 rows of `getFilteredRowModel().flatRows`. v8 reads the value of the first row.
 - Without `columnDef.sortDescFirst` or `options.sortDescFirst`, this path runs. In engine mode, it **builds row objects for the entire result** (200K rows, about 190ms per sort click).
-- The adapter `withEngineAccessors(columns, engine)` sets the direction ahead of time for columns without `sortDescFirst`, using the same rule as TanStack: ascending if the values of the first rows of engine data are strings, descending otherwise.
+- The adapter `withEngineAccessors(columns, engine, tableOptions)` sets the direction ahead of time when neither the column, `defaultColumn` nor the table sets `sortDescFirst`, using the same rule as TanStack: ascending if the values of the first rows of engine data are strings, descending otherwise.
 - Result: in the playground, the main-thread long task on a sort click dropped from 78-335ms to 74-99ms (most of the remainder is React development-mode overhead).
 
 ### Group rows

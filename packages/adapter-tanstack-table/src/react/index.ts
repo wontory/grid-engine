@@ -18,7 +18,7 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import { toEngineColumns, withEngineAccessors } from "../columns";
+import { resolvedLeafColumns, toEngineColumns, withEngineAccessors } from "../columns";
 import type { EngineTableMode } from "../engine-table";
 import {
   createEngineTableOptions,
@@ -83,6 +83,27 @@ function tableOptionsOf<TData, TOptions extends EngineOnlyOptions<TData>>(
   return copy;
 }
 
+/** Whether two option objects hold the same values (inline objects are new on every render). */
+function sameFields(a: object | undefined, b: object | undefined): boolean {
+  if (a === b) return true;
+  if (a === undefined || b === undefined) return false;
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) => Object.is(Reflect.get(a, key), Reflect.get(b, key)))
+  );
+}
+
+/** Keeps an option object's identity while its fields stay the same. */
+class StableFields<T extends object> {
+  private value: T | undefined;
+
+  get(next: T | undefined): T | undefined {
+    if (!sameFields(this.value, next)) this.value = next;
+    return this.value;
+  }
+}
+
 /** Mutable state that callbacks the engine and the table invoke outside React read. */
 class Wiring {
   table: object | undefined;
@@ -129,13 +150,27 @@ export function useEngineTable<TFeatures extends TableFeatures, TData extends Ro
   const syncInRender = options.syncInRender === true && mode === "engine";
   const data = mode === "engine" ? options.data : undefined;
   const [wiring] = useState(() => new Wiring());
+  // Kept stable while its fields are unchanged: engine columns and extensions derive from it.
+  const [defaults] = useState(() => new StableFields<NonNullable<typeof options.defaultColumn>>());
+  const defaultColumn = defaults.get(options.defaultColumn);
+  // A feature option: typed only when the sorting feature is registered.
+  const sortDescFirstOption: unknown = Reflect.get(options, "sortDescFirst");
+  const sortDescFirst = typeof sortDescFirstOption === "boolean" ? sortDescFirstOption : undefined;
+  const resolvedColumns = useMemo(
+    () => resolvedLeafColumns<TData>(columns, defaultColumn),
+    [columns, defaultColumn],
+  );
 
   const hooks = useMemo(
     () =>
       mode === "engine"
-        ? setupExtensions(extensions, { engine, columns, table: () => wiring.table })
+        ? setupExtensions(extensions, {
+            engine,
+            columns: resolvedColumns,
+            table: () => wiring.table,
+          })
         : [],
-    [columns, engine, extensions, mode, wiring],
+    [resolvedColumns, engine, extensions, mode, wiring],
   );
 
   const engineFeatures = useMemo(
@@ -152,14 +187,20 @@ export function useEngineTable<TFeatures extends TableFeatures, TData extends Ro
     [engine, features, mode, syncInRender, wiring],
   );
   const tableColumns = useMemo(
-    () => (mode === "engine" ? withEngineAccessors(columns, engine) : columns),
-    [columns, mode, engine],
+    () =>
+      mode === "engine"
+        ? withEngineAccessors(columns, engine, {
+            ...(defaultColumn ? { defaultColumn } : {}),
+            ...(sortDescFirst === undefined ? {} : { sortDescFirst }),
+          })
+        : columns,
+    [columns, mode, engine, defaultColumn, sortDescFirst],
   );
 
   const sync = useMemo(() => createTableStateSync(engine), [engine]);
   const engineColumns = useMemo(
-    () => withExtensionColumns(toEngineColumns<TData>(columns), hooks),
-    [columns, hooks],
+    () => withExtensionColumns(toEngineColumns<TData>(resolvedColumns), hooks),
+    [resolvedColumns, hooks],
   );
   const apply = () => wiring.apply(engine, engineColumns, data);
   // Runs before the state sync below, so the engine knows the columns its queries refer to.
@@ -187,6 +228,7 @@ export function useEngineTable<TFeatures extends TableFeatures, TData extends Ro
     processing,
     includeDetailRows,
     columns,
+    table: table.options,
     ...(hooks.length > 0 ? { hooks } : {}),
   };
   wiring.set(

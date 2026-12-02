@@ -3,6 +3,7 @@ import type { Row, RowData, RowModel, Table, TableFeatures } from "@tanstack/tab
 import { constructRow } from "@tanstack/table-core";
 
 import type { ColumnDefLike } from "./columns";
+import { resolvedLeafColumns } from "./columns";
 import type { EngineExtension } from "./extension";
 import { setupExtensions } from "./extension";
 import type { EngineRowData } from "./markers";
@@ -174,8 +175,11 @@ export function connectTableToEngine<TFeatures extends TableFeatures, TData exte
   const { extensions, ...syncOptions } = options;
   if (extensions && extensions.length > 0) {
     const columns: readonly ColumnDefLike<TData>[] = options.columns ?? table.options.columns;
-    const hooks = setupExtensions(extensions, { engine, columns, table: () => table });
-    syncOptions.columns ??= columns;
+    const hooks = setupExtensions(extensions, {
+      engine,
+      columns: resolvedLeafColumns(columns, table.options.defaultColumn),
+      table: () => table,
+    });
     syncOptions.hooks = hooks;
     const added = hooks.flatMap((hook) => hook.columns?.() ?? []);
     if (added.length > 0) {
@@ -184,7 +188,13 @@ export function connectTableToEngine<TFeatures extends TableFeatures, TData exte
       engine.access.columns.setColumns([...own, ...added]);
     }
   }
-  const run = () => sync(table.store.state, syncOptions);
+  // The table's current columns and options: state for columns it does not have is ignored.
+  const run = () =>
+    sync(table.store.state, {
+      ...syncOptions,
+      columns: syncOptions.columns ?? table.options.columns,
+      table: table.options,
+    });
   run();
   const subscription = table.store.subscribe(run);
   // `rowCount` drives the page count in engine mode; keep it current as results change. Deferred:

@@ -6,8 +6,8 @@ import type {
   GridEngine,
 } from "@grid-engine/core";
 
-import type { ColumnDefLike } from "./columns";
-import { columnIdOf, engineMeta, leafColumns, sourceDefOf } from "./columns";
+import type { ColumnDefLike, TableOptionsLike } from "./columns";
+import { columnIdOf, engineMeta, hasAccessor, resolvedLeafColumns } from "./columns";
 import type { EngineExtensionHooks } from "./extension";
 
 /** Structural subset of TanStack table state (identical in v8 and v9). */
@@ -79,7 +79,13 @@ export function filterFor(
 }
 
 export interface ToEngineQueryOptions<TData = unknown> {
+  /**
+   * The table's column definitions. With them, filter and sort entries for columns that do not
+   * exist (or cannot sort) are left out, as TanStack's row models do.
+   */
   columns?: readonly ColumnDefLike<unknown>[];
+  /** The table options (`defaultColumn`, `enableSorting`, `enableGlobalFilter`, `enableFilters`). */
+  table?: TableOptionsLike<unknown>;
   processing?: EngineProcessing;
   includeDetailRows?: boolean;
   /** Hooks of the wiring's extensions (see `EngineExtension.setup`); they rewrite the query in order. */
@@ -92,30 +98,54 @@ export function toEngineQuery<TData>(
   options: ToEngineQueryOptions<TData> = {},
 ): EngineQuery<TData> {
   const processing = { ...ENGINE_OWNS_ALL, ...options.processing };
+  const table = options.table ?? {};
+  const known = options.columns !== undefined;
   const defs = new Map<string, ColumnDefLike<unknown>>();
-  for (const def of leafColumns(options.columns ?? [])) {
+  for (const def of resolvedLeafColumns(options.columns ?? [], table.defaultColumn)) {
     const id = columnIdOf(def);
-    if (id !== undefined) defs.set(id, sourceDefOf(def));
+    if (id !== undefined) defs.set(id, def);
   }
+  // As in TanStack's row models: filter entries apply to existing columns (with an accessor in
+  // the engine), sort entries to columns that can sort; other entries are ignored.
+  const canFilter = (id: string) => {
+    if (!known) return true;
+    const def = defs.get(id);
+    return def !== undefined && hasAccessor(def);
+  };
+  const canSort = (id: string) => {
+    if (!known) return true;
+    const def = defs.get(id);
+    return (
+      def !== undefined &&
+      hasAccessor(def) &&
+      (def.enableSorting ?? true) &&
+      (table.enableSorting ?? true)
+    );
+  };
   const query: EngineQuery<TData> = {};
   if (processing.filtering) {
-    query.filters = (state.columnFilters ?? []).map((filter) =>
-      filterFor(defs.get(filter.id), filter.id, filter.value),
-    );
+    query.filters = (state.columnFilters ?? [])
+      .filter((filter) => canFilter(filter.id))
+      .map((filter) => filterFor(defs.get(filter.id), filter.id, filter.value));
     if (typeof state.globalFilter === "string" && state.globalFilter !== "") {
-      const columns = [...defs.entries()]
-        .filter(([, def]) => def.enableGlobalFilter !== false)
-        .map(([id]) => id);
-      query.globalFilter =
-        columns.length > 0 ? { value: state.globalFilter, columns } : state.globalFilter;
+      if (!known) {
+        query.globalFilter = state.globalFilter;
+      } else if ((table.enableGlobalFilter ?? true) && (table.enableFilters ?? true)) {
+        const columns = [...defs.entries()]
+          .filter(([, def]) => hasAccessor(def) && def.enableGlobalFilter !== false)
+          .map(([id]) => id);
+        if (columns.length > 0) query.globalFilter = { value: state.globalFilter, columns };
+      }
     }
   }
   if (processing.sorting) {
     // `invertSorting` flips the whole comparison, nil placement included.
-    query.sorting = (state.sorting ?? []).map((rule) => ({
-      columnId: rule.id,
-      desc: defs.get(rule.id)?.invertSorting === true ? !rule.desc : rule.desc,
-    }));
+    query.sorting = (state.sorting ?? [])
+      .filter((rule) => canSort(rule.id))
+      .map((rule) => ({
+        columnId: rule.id,
+        desc: defs.get(rule.id)?.invertSorting === true ? !rule.desc : rule.desc,
+      }));
   }
   if (processing.grouping && state.grouping) query.grouping = [...state.grouping];
   if (processing.expanding && state.expanded !== undefined) query.expanded = state.expanded;

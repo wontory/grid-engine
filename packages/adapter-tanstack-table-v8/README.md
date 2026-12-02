@@ -27,7 +27,11 @@ useEngineTable(engine, { columns, processing: { pagination: true } });
 ```
 
 Without React, call the function returned by `createTableSync(engine, table)` after each state
-change (for example from `onStateChange`).
+change (for example from `onStateChange`), and build the columns with
+`withEngineAccessors(columns, engine, { defaultColumn, sortDescFirst })` when the table sets those
+options: it fills a `filterFn` and a first sort direction only where neither the column,
+`defaultColumn` nor the table sets one. Filter and sort state for columns the table does not have
+(or that cannot sort) is ignored, as in TanStack's row models.
 
 ## Custom functions in engine mode
 
@@ -81,8 +85,9 @@ export const sortingFns = { byPriority };
 // app
 useEngineTable(engine, { columns, extensions, filterFns, sortingFns });
 const columns = [
-  { accessorKey: "amount", filterFn: "inRange" },
-  { accessorKey: "status", sortingFn: "byPriority" },
+  // The functions read only the column value.
+  { accessorKey: "amount", filterFn: "inRange", meta: { engine: { dependsOn: [] } } },
+  { accessorKey: "status", sortingFn: "byPriority", meta: { engine: { dependsOn: [] } } },
 ];
 
 // engine.worker.ts
@@ -90,10 +95,14 @@ import { startTableWorkerRuntime } from "@grid-engine/adapter-tanstack-table-v8/
 startTableWorkerRuntime({ columns, filterFns, sortingFns, globalFilterFn: "search" });
 ```
 
-- A stage runs in the worker when its function is registered and the column's fields are known:
-  `accessorKey`, or `accessorFn` with `meta.engine.dependsOn`. The worker replicates those
-  top-level fields only (add more with `meta.engine.dependsOn`); registered functions may read
-  only those fields, the filter value and the context.
+- Functions receive the whole row, so a function stage depends on the whole row unless the column
+  declares the top-level fields its functions read in `meta.engine.dependsOn` (`[]` when they
+  read only the column value; an accessorKey's own field is always included). Undeclared stages
+  are recomputed for any update of a row and run on the main thread (with a worker, a
+  development warning says so). Built-in names keep their precise dependencies.
+- A stage runs in the worker when its function is registered and the column declares
+  `dependsOn`. The worker replicates those fields only; registered functions may read only those
+  fields, the filter value and the context.
 - `engineFunctions({ context })` is external state the functions read through
   `getEngineContext(row)`. It must be structured-clone data; it is sent to the worker when it
   changes (by identity), and a new context recomputes custom stages.
@@ -137,7 +146,7 @@ oddLotsLast.handlesDirection = true;
 | Stable row ids: the engine's `getRowId`, else the row's `id` field, else its position         | Pass `getRowId` when rows have no `id`; position ids change when rows move, and so do selection and row reuse |
 | Immutable updates: `replace(data, { diff: true })` (and the `data` option) diffs by reference | Mutate through `engine.data.update` / `insert` / `remove`, or `replace(data)` without `diff`                  |
 | Table state reaches the engine after render (layout effect)                                   | `syncInRender: true` with a synchronous engine, or call the state sync yourself                               |
-| Worker functions registered by name with known fields                                         | Inline functions keep working on the main thread (time-sliced, dev warning)                                   |
+| Worker functions registered by name, with `meta.engine.dependsOn`                             | Other functions keep working on the main thread (time-sliced, dev warning)                                    |
 | Built-in names use the engine's comparators                                                   | Register any comparator (TanStack's own included) by another name                                             |
 
 ## Selection

@@ -3,6 +3,7 @@ import type { Row, RowData, RowModel, Table } from "@tanstack/table-core";
 import { createRow } from "@tanstack/table-core";
 
 import type { ColumnDefLike } from "./columns";
+import { resolvedLeafColumns } from "./columns";
 import type { EngineExtension } from "./extension";
 import { setupExtensions } from "./extension";
 import type { EngineRowData } from "./markers";
@@ -172,8 +173,11 @@ export function createTableSync<TData extends RowData>(
   const { extensions, ...syncOptions } = options;
   if (extensions && extensions.length > 0) {
     const columns: readonly ColumnDefLike<TData>[] = options.columns ?? table.options.columns;
-    const hooks = setupExtensions(extensions, { engine, columns, table: () => table });
-    syncOptions.columns ??= columns;
+    const hooks = setupExtensions(extensions, {
+      engine,
+      columns: resolvedLeafColumns(columns, table.options.defaultColumn),
+      table: () => table,
+    });
     syncOptions.hooks = hooks;
     const added = hooks.flatMap((hook) => hook.columns?.() ?? []);
     if (added.length > 0) {
@@ -182,7 +186,13 @@ export function createTableSync<TData extends RowData>(
       engine.access.columns.setColumns([...own, ...added]);
     }
   }
-  return () => sync(table.getState(), syncOptions);
+  // The table's current columns and options: state for columns it does not have is ignored.
+  return () =>
+    sync(table.getState(), {
+      ...syncOptions,
+      columns: syncOptions.columns ?? table.options.columns,
+      table: table.options,
+    });
 }
 
 export type { EngineProcessing };

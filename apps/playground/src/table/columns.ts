@@ -64,9 +64,12 @@ function column(
     size,
     minSize: 60,
     enableGlobalFilter: globalSearch,
-    // A registered `filterFn` replaces the engine operator; it runs in the worker by name.
+    // A registered `filterFn` replaces the engine operator; it runs in the worker by name. The
+    // registered functions read only the column value (`dependsOn: []`).
     meta: {
-      engine: custom.filterFn ? engine : { ...engine, filterOperator: operatorFor[info.filter] },
+      engine: custom.filterFn
+        ? { ...engine, dependsOn: [] }
+        : { ...engine, dependsOn: [], filterOperator: operatorFor[info.filter] },
       info,
     },
     ...custom,

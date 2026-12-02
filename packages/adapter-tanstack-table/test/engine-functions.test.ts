@@ -92,6 +92,11 @@ function redLast(
 }
 redLast.handlesDirection = true;
 
+// Read fields other than the column value.
+const notBlue = (row: EngineRow<Person>) => row.original.team !== "blue";
+const byAge = (rowA: EngineRow<Person>, rowB: EngineRow<Person>) =>
+  (rowA.original.age ?? -1) - (rowB.original.age ?? -1);
+
 const filterFns = {
   includesString: filterFn_includesString,
   equalsString: filterFn_equalsString,
@@ -99,11 +104,13 @@ const filterFns = {
   nameOrTeam,
   notEveryThird,
   inContextTeams,
+  notBlue,
 };
 // TanStack's own built-ins registered under names of their own: exact TanStack order.
 const sortFns = {
   basic: sortFn_basic,
   byLength,
+  byAge,
   redLast,
   exactAlphanumeric: sortFn_alphanumeric,
   exactAlphanumericCaseSensitive: sortFn_alphanumericCaseSensitive,
@@ -127,6 +134,11 @@ function features() {
 type Features = ReturnType<typeof features>;
 type Columns = ColumnDef<Features, Person>[];
 type GlobalFilterFn = FilterFn<Features, Person> | "nameOrTeam";
+interface TableInput {
+  defaultColumn?: Partial<ColumnDef<Features, Person>>;
+  sortDescFirst?: boolean;
+  enableSorting?: boolean;
+}
 
 const baseColumns: Columns = [
   { accessorKey: "name" },
@@ -143,6 +155,7 @@ function setup(
     extensions?: readonly EngineExtension<Person>[];
     processing?: EngineProcessing;
     rowModels?: boolean;
+    table?: TableInput;
   } = {},
 ) {
   const columns = input.columns ?? baseColumns;
@@ -164,8 +177,9 @@ function setup(
   };
   const processing = input.processing ? { processing: input.processing } : {};
   const table = constructTable<Features, Person>({
+    ...input.table,
     features: engineFeatures,
-    columns: withEngineAccessors(columns, engine),
+    columns: withEngineAccessors(columns, engine, input.table),
     initialState: { pagination: { pageIndex: 0, pageSize: 1000 } },
     ...(input.globalFilterFn === undefined ? {} : { globalFilterFn: input.globalFilterFn }),
     ...createEngineTableOptions(engine, processing),
@@ -179,13 +193,24 @@ function setup(
   return { engine, table, ids, disconnect };
 }
 
-function reference(data: Person[], columns: Columns, globalFilterFn?: GlobalFilterFn) {
+/** A table for first sort direction checks. */
+function first(table: TableInput, columns?: Columns) {
+  return setup({ table, ...(columns ? { columns } : {}) }).table;
+}
+
+function reference(
+  data: Person[],
+  columns: Columns,
+  globalFilterFn?: GlobalFilterFn,
+  table: TableInput = {},
+) {
   const referenceFeatures = {
     ...features(),
     filteredRowModel: createFilteredRowModel<Features, Person>(),
     sortedRowModel: createSortedRowModel<Features, Person>(),
   };
   return constructTable<Features, Person>({
+    ...table,
     features: referenceFeatures,
     data,
     columns: [...columns],
@@ -405,11 +430,122 @@ describe("engine mode with function filter and sort functions (v9)", () => {
   });
 });
 
+describe("table options and table state (v9)", () => {
+  it("recomputes function filters and sorts when only another field changes", () => {
+    const columns: Columns = [
+      { accessorKey: "name", filterFn: notBlue, sortFn: byAge },
+      { accessorKey: "team" },
+      { accessorKey: "age" },
+    ];
+    const { table, engine, ids } = setup({ columns });
+    table.setColumnFilters([{ id: "name", value: true }]);
+    table.setSorting([{ id: "name", desc: false }]);
+    expect(ids()).toEqual(["c", "e", "a"]);
+    engine.data.update("a", { team: "blue" });
+    expect(ids()).toEqual(["c", "e"]);
+    engine.data.update("c", { age: 50 });
+    expect(ids()).toEqual(["e", "c"]);
+    engine.data.update("b", { team: "red" });
+    expect(ids()).toEqual(["b", "e", "c"]);
+  });
+
+  it("applies defaultColumn fields under each column, as TanStack does", () => {
+    const data = randomPeople(300, 7);
+    const columns: Columns = [
+      { accessorKey: "name" },
+      { accessorKey: "team", sortFn: "basic", enableGlobalFilter: true },
+      { accessorKey: "age", enableSorting: true },
+    ];
+    const tableInput: TableInput = {
+      defaultColumn: {
+        filterFn: atLeast,
+        sortFn: byLength,
+        sortUndefined: -1,
+        invertSorting: true,
+        enableGlobalFilter: false,
+      },
+    };
+    const ours = setup({ data, columns, table: tableInput });
+    const ref = reference(data, columns, undefined, tableInput);
+    expect(ours.table.getColumn("age")?.getFilterFn()).toBe(atLeast);
+    const scenarios: Array<{
+      columnFilters: ColumnFiltersState;
+      globalFilter: unknown;
+      sorting: SortingState;
+    }> = [
+      { columnFilters: [{ id: "age", value: "30" }], globalFilter: undefined, sorting: [] },
+      { columnFilters: [], globalFilter: undefined, sorting: [{ id: "name", desc: false }] },
+      { columnFilters: [], globalFilter: undefined, sorting: [{ id: "age", desc: true }] },
+      { columnFilters: [], globalFilter: "re", sorting: [{ id: "team", desc: false }] },
+    ];
+    for (const scenario of scenarios) {
+      for (const table of [ours.table, ref]) {
+        table.setColumnFilters(scenario.columnFilters);
+        table.setGlobalFilter(scenario.globalFilter);
+        table.setSorting(scenario.sorting);
+      }
+      expect(ours.ids()).toEqual(ref.getRowModel().rows.map((row) => row.id));
+    }
+    // enableSorting from defaultColumn: only `age` (enabled on the column) sorts.
+    const unsortable = setup({ data, columns, table: { defaultColumn: { enableSorting: false } } });
+    unsortable.table.setSorting([
+      { id: "name", desc: true },
+      { id: "age", desc: false },
+    ]);
+    expect(unsortable.engine.query.get().sorting).toEqual([{ columnId: "age", desc: false }]);
+  });
+
+  it("follows TanStack's order for the first sort direction", () => {
+    // Inferred: strings ascending, anything else descending.
+    expect(first({}).getColumn("name")?.getFirstSortDir()).toBe("asc");
+    expect(first({}).getColumn("age")?.getFirstSortDir()).toBe("desc");
+    // The table option comes before the inferred direction.
+    expect(first({ sortDescFirst: true }).getColumn("name")?.getFirstSortDir()).toBe("desc");
+    expect(first({ sortDescFirst: false }).getColumn("age")?.getFirstSortDir()).toBe("asc");
+    // The column (or defaultColumn) comes before the table option.
+    const own = first({ sortDescFirst: true }, [{ accessorKey: "name", sortDescFirst: false }]);
+    expect(own.getColumn("name")?.getFirstSortDir()).toBe("asc");
+    const defaults = first({ defaultColumn: { sortDescFirst: true } });
+    expect(defaults.getColumn("name")?.getFirstSortDir()).toBe("desc");
+  });
+
+  it("ignores filter and sort state for columns the table does not have", () => {
+    const columns: Columns = [
+      { accessorKey: "name", enableSorting: false },
+      { accessorKey: "team" },
+      { accessorKey: "age", filterFn: atLeast },
+    ];
+    const ours = setup({ columns });
+    const ref = reference(people, columns);
+    for (const table of [ours.table, ref]) {
+      table.setColumnFilters([
+        { id: "removed", value: "x" },
+        { id: "age", value: 26 },
+      ]);
+      table.setSorting([
+        { id: "removed", desc: true },
+        { id: "name", desc: true },
+        { id: "team", desc: false },
+      ]);
+    }
+    const query = ours.engine.query.get();
+    expect(query.filters ?? []).toEqual([]);
+    expect(query.customFilters).toHaveLength(1);
+    expect(query.sorting).toEqual([{ columnId: "team", desc: false }]);
+    expect(ours.ids()).toEqual(ref.getRowModel().rows.map((row) => row.id));
+    const disabled = setup({ columns, table: { enableSorting: false } });
+    disabled.table.setSorting([{ id: "team", desc: false }]);
+    expect(disabled.engine.query.get().sorting).toEqual([]);
+  });
+});
+
 describe("registered functions in the worker (v9)", () => {
+  // The functions read only the column value: `dependsOn: []` lets them run in the worker.
+  const valueOnly = { engine: { dependsOn: [] } };
   const registeredColumns: Columns = [
-    { accessorKey: "name", sortFn: "exactAlphanumeric" },
-    { accessorKey: "team", filterFn: "inContextTeams" },
-    { accessorKey: "age", filterFn: "atLeast", sortFn: "byLength" },
+    { accessorKey: "name", sortFn: "exactAlphanumeric", meta: valueOnly },
+    { accessorKey: "team", filterFn: "inContextTeams", meta: valueOnly },
+    { accessorKey: "age", filterFn: "atLeast", sortFn: "byLength", meta: valueOnly },
   ];
 
   function workerSetup(columns: Columns, context?: unknown, data = randomPeople(600, 3)) {
@@ -476,6 +612,64 @@ describe("registered functions in the worker (v9)", () => {
     await settle(blue.engine);
     expect(red.ids().length).toBeGreaterThan(0);
     expect(blue.ids().some((id) => red.ids().includes(id))).toBe(false);
+  });
+
+  it("recomputes functions on declared fields after an update, in the worker", async () => {
+    const columns: Columns = [
+      {
+        accessorKey: "name",
+        filterFn: "notBlue",
+        sortFn: "byAge",
+        meta: { engine: { dependsOn: ["team", "age"] } },
+      },
+      { accessorKey: "team" },
+      { accessorKey: "age" },
+    ];
+    const ours = workerSetup(columns);
+    const main = setup({
+      data: randomPeople(600, 3),
+      columns,
+      engine: { execution: { mode: "sync" } },
+    });
+    const run = async (desc: boolean) => {
+      for (const { table } of [ours, main]) {
+        table.setColumnFilters([{ id: "name", value: true }]);
+        table.setSorting([{ id: "name", desc }]);
+      }
+      await settle(ours.engine);
+      expect(ours.engine.query.getState().location).toBe("worker");
+      expect(ours.ids()).toEqual(main.ids());
+    };
+    await run(false);
+    const [first, second] = ours.ids();
+    if (first === undefined || second === undefined) throw new Error("Expected rows.");
+    for (const { engine } of [ours, main]) {
+      engine.data.update(first, { team: "blue" });
+      engine.data.update(second, { age: 99 });
+    }
+    await settle(ours.engine);
+    expect(ours.ids()).toEqual(main.ids());
+    expect(ours.ids()).not.toContain(first);
+    // A new query runs in the worker on the updated replica.
+    await run(true);
+  });
+
+  it("runs functions with undeclared fields on the main thread and says why", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const ours = workerSetup([
+      { accessorKey: "name", filterFn: "notBlue" },
+      { accessorKey: "team" },
+      { accessorKey: "age" },
+    ]);
+    ours.table.setColumnFilters([{ id: "name", value: true }]);
+    await settle(ours.engine);
+    expect(ours.engine.query.getState().location).toBe("main");
+    const [first] = ours.ids();
+    if (first === undefined) throw new Error("Expected rows.");
+    ours.engine.data.update(first, { team: "blue" });
+    expect(ours.ids()).not.toContain(first);
+    expect(ours.ids().every((id) => ours.engine.data.get(id)?.team !== "blue")).toBe(true);
+    expect(warn.mock.calls.some(([message]) => String(message).includes("are unknown"))).toBe(true);
   });
 
   it("falls back to the main thread for inline functions and says why once", async () => {

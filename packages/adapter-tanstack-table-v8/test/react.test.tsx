@@ -5,6 +5,8 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { StrictMode, useEffect, useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 
+import type { EngineRow } from "../src/functions";
+import { engineFunctions } from "../src/functions";
 import { useEngineTable } from "../src/react";
 
 interface Item {
@@ -44,6 +46,10 @@ function Grid({ engine }: { engine: ReturnType<typeof createGridEngine<Item>> })
 
 const rows = () => screen.getAllByTestId("row").map((node) => node.textContent);
 
+const atLeast = (row: EngineRow<Item>, columnId: string, value: number) =>
+  Number(row.getValue(columnId)) >= value;
+const functionExtensions = [engineFunctions<Item>()];
+
 afterEach(() => {
   cleanup();
   current = undefined;
@@ -63,6 +69,44 @@ describe("useEngineTable (v8)", () => {
     render(<Grid engine={engine} />);
     act(() => engine.data.delete(1));
     expect(rows()).toEqual(["two:10", "three:20"]);
+  });
+
+  it("applies an inline defaultColumn and the table's sortDescFirst", () => {
+    const engine = createGridEngine<Item>({ data: items });
+    let table: Table<Item> | undefined;
+    let rerender: (() => void) | undefined;
+
+    function DefaultsGrid() {
+      const [, setTick] = useState(0);
+      const instance = useEngineTable<Item>(engine, {
+        columns,
+        extensions: functionExtensions,
+        defaultColumn: { filterFn: atLeast },
+        sortDescFirst: true,
+      });
+      useEffect(() => {
+        table = instance;
+        rerender = () => setTick((tick) => tick + 1);
+      });
+      return (
+        <ul>
+          {instance.getRowModel().rows.map((row) => (
+            <li key={row.id} data-testid="row">
+              {row.getValue<string>("name")}:{row.getValue<number>("score")}
+            </li>
+          ))}
+        </ul>
+      );
+    }
+
+    render(<DefaultsGrid />);
+    act(() => table?.setColumnFilters([{ id: "score", value: 20 }]));
+    expect(rows()).toEqual(["one:30", "three:20"]);
+    expect(table?.getColumn("name")?.getFirstSortDir()).toBe("desc");
+    // A new but equal defaultColumn object does not redefine the engine columns.
+    const columnsVersion = engine.getVersion().columns;
+    act(() => rerender?.());
+    expect(engine.getVersion().columns).toBe(columnsVersion);
   });
 
   it("reflects new table state and data in the same render with syncInRender", () => {
