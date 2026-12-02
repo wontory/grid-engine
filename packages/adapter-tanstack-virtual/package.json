@@ -1,6 +1,6 @@
 {
   "name": "@grid-engine/adapter-tanstack-virtual",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "TanStack Virtual integration for Grid Engine: row, column and two-dimensional virtualization.",
   "keywords": [
     "data-grid",
