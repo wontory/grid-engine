@@ -12,9 +12,9 @@ import type {
   RemoteQuery,
   RemoteStage,
   SortRule,
-} from "../types";
-import { stableSignature } from "../utils/signature";
-import { inferOperator, isNoopFilter } from "./operators";
+} from '../types';
+import { stableSignature } from '../utils/signature';
+import { inferOperator, isNoopFilter } from './operators';
 
 export interface NormalizedFilter {
   readonly columnId: ColumnId;
@@ -36,7 +36,7 @@ export interface NormalizedQuery<TData> {
   readonly includeDetailRows: boolean;
   readonly pagination: PaginationQuery | undefined;
   readonly projection: readonly ColumnId[] | undefined;
-  readonly treeFilterMode: "includeAncestors" | "matchedOnly";
+  readonly treeFilterMode: 'includeAncestors' | 'matchedOnly';
   readonly context: { key: string; value: unknown } | undefined;
   readonly location: ExecutionLocation;
   readonly remoteOverrides: Readonly<Partial<Record<RemoteStage, boolean>>>;
@@ -72,9 +72,9 @@ export function normalizeQuery<TData>(query: EngineQuery<TData> = {}): Normalize
   );
 
   let globalFilter: GlobalFilter | undefined;
-  if (typeof query.globalFilter === "string") {
-    globalFilter = query.globalFilter.trim() === "" ? undefined : { value: query.globalFilter };
-  } else if (query.globalFilter && query.globalFilter.value.trim() !== "") {
+  if (typeof query.globalFilter === 'string') {
+    globalFilter = query.globalFilter.trim() === '' ? undefined : { value: query.globalFilter };
+  } else if (query.globalFilter && query.globalFilter.value.trim() !== '') {
     globalFilter = query.globalFilter;
   }
 
@@ -89,7 +89,7 @@ export function normalizeQuery<TData>(query: EngineQuery<TData> = {}): Normalize
     f: filters,
     c: customFilters.map((filter) => [filter.key, filter.predicate]),
     g: globalFilter,
-    t: query.treeFilterMode ?? "includeAncestors",
+    t: query.treeFilterMode ?? 'includeAncestors',
     x: query.context?.key,
   });
   const sortKey = `${filterKey}|${stableSignature(sorting)}`;
@@ -114,9 +114,9 @@ export function normalizeQuery<TData>(query: EngineQuery<TData> = {}): Normalize
     includeDetailRows: query.includeDetailRows ?? false,
     pagination: query.pagination,
     projection: query.projection,
-    treeFilterMode: query.treeFilterMode ?? "includeAncestors",
+    treeFilterMode: query.treeFilterMode ?? 'includeAncestors',
     context: query.context,
-    location: query.execution?.location ?? "auto",
+    location: query.execution?.location ?? 'auto',
     remoteOverrides: query.execution?.remote ?? {},
     hasFilter: filters.length > 0 || customFilters.length > 0 || globalFilter !== undefined,
     filterKey,

@@ -1,10 +1,10 @@
-import type { ColumnRegistry, CompiledColumn } from "../data/columns";
-import { dependsOnAny } from "../data/columns";
-import type { RowRecord } from "../data/record";
-import type { EngineContext } from "../engine/context";
-import { GridEngineError } from "../errors";
-import type { ColumnId, NamedComparator, RowId, SortRule, WorkerFunctionSpec } from "../types";
-import type { Comparator } from "./compare";
+import type { ColumnRegistry, CompiledColumn } from '../data/columns';
+import { dependsOnAny } from '../data/columns';
+import type { RowRecord } from '../data/record';
+import type { EngineContext } from '../engine/context';
+import { GridEngineError } from '../errors';
+import type { ColumnId, NamedComparator, RowId, SortRule, WorkerFunctionSpec } from '../types';
+import type { Comparator } from './compare';
 import {
   compareAlphanumeric,
   compareBasic,
@@ -12,13 +12,13 @@ import {
   compareText,
   isNil,
   resolveComparator,
-} from "./compare";
-import { CHUNK_SIZE } from "./filter-stage";
+} from './compare';
+import { CHUNK_SIZE } from './filter-stage';
 
-export type SerializableSortingFn = "basic" | "text" | "alphanumeric" | "datetime";
+export type SerializableSortingFn = 'basic' | 'text' | 'alphanumeric' | 'datetime';
 
 /** Which values a rule places as nil: `null` and `undefined`, or none (`sortUndefined: false`). */
-export type NilMode = "nullish" | "none";
+export type NilMode = 'nullish' | 'none';
 
 const never = (): boolean => false;
 
@@ -49,10 +49,10 @@ export interface CompiledSort<TData> {
 }
 
 function builtInName(compare: Comparator): SerializableSortingFn | undefined {
-  if (compare === compareBasic) return "basic";
-  if (compare === compareText) return "text";
-  if (compare === compareAlphanumeric) return "alphanumeric";
-  if (compare === compareDatetime) return "datetime";
+  if (compare === compareBasic) return 'basic';
+  if (compare === compareText) return 'text';
+  if (compare === compareAlphanumeric) return 'alphanumeric';
+  if (compare === compareDatetime) return 'datetime';
   return undefined;
 }
 
@@ -66,7 +66,7 @@ export function compileSort<TData>(
     const column = columns.get(rule.columnId);
     const { sortingFn, sortUndefined } = column.def;
     const desc = rule.desc ?? false;
-    const named = typeof sortingFn === "object" ? sortingFn : undefined;
+    const named = typeof sortingFn === 'object' ? sortingFn : undefined;
     const compare =
       named?.handlesDirection === true
         ? directionalComparator(named, desc)
@@ -79,20 +79,20 @@ export function compileSort<TData>(
             }
             return undefined;
           });
-    const nilMode: NilMode = sortUndefined === false ? "none" : "nullish";
+    const nilMode: NilMode = sortUndefined === false ? 'none' : 'nullish';
     return {
       column,
       desc,
       nilFirst:
-        sortUndefined === "first" ||
-        (sortUndefined === "high" && desc) ||
-        (sortUndefined === "low" && !desc),
+        sortUndefined === 'first' ||
+        (sortUndefined === 'high' && desc) ||
+        (sortUndefined === 'low' && !desc),
       nilMode,
-      isNil: nilMode === "nullish" ? isNil : never,
+      isNil: nilMode === 'nullish' ? isNil : never,
       compare,
       builtIn: named ? undefined : builtInName(compare),
       named,
-      custom: typeof sortingFn === "string" ? undefined : column.def.workerSort,
+      custom: typeof sortingFn === 'string' ? undefined : column.def.workerSort,
     };
   });
 
@@ -164,7 +164,7 @@ export function* runSort<TData>(
   ids: readonly RowId[],
 ): Generator<void, { ids: readonly RowId[]; strategy: string }> {
   const first = sort.rules[0];
-  if (sort.empty || first === undefined) return { ids, strategy: "none" };
+  if (sort.empty || first === undefined) return { ids, strategy: 'none' };
   const { store, columns, indexes } = ctx;
 
   const index = sort.rules.length === 1 ? indexes.sorted(first.column.id) : undefined;
@@ -172,7 +172,7 @@ export function* runSort<TData>(
   if (index && ids.length * 2 > store.size) {
     const ordered = index.ordered();
     // A directional comparator never equals the index's; nil-free rules sort fully.
-    if (index.comparator() === first.compare && first.nilMode === "nullish") {
+    if (index.comparator() === first.compare && first.nilMode === 'nullish') {
       const wanted = new Set(ids);
       let out: RowId[] = [];
       for (const id of ordered) if (wanted.has(id)) out.push(id);
@@ -247,12 +247,12 @@ export function* runSort<TData>(
   for (const index of order) {
     const id = ids[index];
     if (id === undefined) {
-      throw new GridEngineError("QUERY", `Sort permutation index ${index} is out of range.`);
+      throw new GridEngineError('QUERY', `Sort permutation index ${index} is out of range.`);
     }
     out[k] = id;
     k += 1;
   }
-  return { ids: out, strategy: "sort" };
+  return { ids: out, strategy: 'sort' };
 }
 
 /**
@@ -277,21 +277,21 @@ function keyComparator<TData>(
     return (i, j) => compareWithNil(keyed, keys[i], keys[j]);
   }
   const basic =
-    rule.nilMode === "nullish" && (rule.compare === compareBasic || rule.compare === compareText);
+    rule.nilMode === 'nullish' && (rule.compare === compareBasic || rule.compare === compareText);
   if (basic) {
     let numbers = true;
     let strings = true;
     for (let i = 0; i < keys.length && (numbers || strings); i += 1) {
       const key = keys[i];
       if (key === null || key === undefined) continue;
-      if (typeof key !== "number" || Number.isNaN(key)) numbers = false;
-      if (typeof key !== "string") strings = false;
+      if (typeof key !== 'number' || Number.isNaN(key)) numbers = false;
+      if (typeof key !== 'string') strings = false;
     }
     if (numbers) {
       const values = new Float64Array(keys.length);
       for (let i = 0; i < keys.length; i += 1) {
         const key = keys[i];
-        values[i] = typeof key === "number" ? key : Number.NaN;
+        values[i] = typeof key === 'number' ? key : Number.NaN;
       }
       return (i, j) => {
         const a = values[i] ?? Number.NaN;
@@ -308,9 +308,9 @@ function keyComparator<TData>(
       return (i, j) => {
         const a = keys[i];
         const b = keys[j];
-        if (typeof a !== "string" || typeof b !== "string") {
-          if (typeof a !== "string" && typeof b !== "string") return 0;
-          return (typeof a !== "string" ? 1 : -1) * nilSign;
+        if (typeof a !== 'string' || typeof b !== 'string') {
+          if (typeof a !== 'string' && typeof b !== 'string') return 0;
+          return (typeof a !== 'string' ? 1 : -1) * nilSign;
         }
         return a === b ? 0 : a > b ? sign : -sign;
       };

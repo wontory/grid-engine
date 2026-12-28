@@ -1,8 +1,8 @@
-import type { GridEngine } from "@grid-engine/core";
-import type { RefObject } from "react";
-import { useEffect, useState } from "react";
+import type { GridEngine } from '@grid-engine/core';
+import type { RefObject } from 'react';
+import { useEffect, useState } from 'react';
 
-import type { Trade } from "../data/trades";
+import type { Trade } from '../data/trades';
 
 /** Inner size of an element, kept up to date. */
 export function useSize(ref: RefObject<HTMLElement | null>): { width: number; height: number } {

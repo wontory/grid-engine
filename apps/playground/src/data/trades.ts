@@ -2,7 +2,7 @@ export interface Trade {
   id: number;
   symbol: string;
   desk: string;
-  side: "buy" | "sell";
+  side: 'buy' | 'sell';
   trader: string;
   quantity: number;
   price: number;
@@ -11,40 +11,40 @@ export interface Trade {
 }
 
 export const SYMBOLS = [
-  "AAPL",
-  "MSFT",
-  "NVDA",
-  "AMZN",
-  "GOOG",
-  "META",
-  "TSLA",
-  "AMD",
-  "INTC",
-  "ORCL",
+  'AAPL',
+  'MSFT',
+  'NVDA',
+  'AMZN',
+  'GOOG',
+  'META',
+  'TSLA',
+  'AMD',
+  'INTC',
+  'ORCL',
 ];
-export const DESKS = ["equities", "macro", "credit", "rates", "fx"];
-export const SIDES = ["buy", "sell"];
+export const DESKS = ['equities', 'macro', 'credit', 'rates', 'fx'];
+export const SIDES = ['buy', 'sell'];
 const TRADERS = [
-  "ada",
-  "bao",
-  "cyd",
-  "dev",
-  "eli",
-  "fox",
-  "gus",
-  "hal",
-  "ivy",
-  "jun",
-  "kai",
-  "lee",
+  'ada',
+  'bao',
+  'cyd',
+  'dev',
+  'eli',
+  'fox',
+  'gus',
+  'hal',
+  'ivy',
+  'jun',
+  'kai',
+  'lee',
 ];
 
 export const METRIC_COLUMNS = 40;
 
-export type NumericField = "quantity" | "price" | "pnl" | `m${number}`;
+export type NumericField = 'quantity' | 'price' | 'pnl' | `m${number}`;
 
 export function isNumericField(field: string): field is NumericField {
-  return field === "quantity" || field === "price" || field === "pnl" || /^m\d+$/.test(field);
+  return field === 'quantity' || field === 'price' || field === 'pnl' || /^m\d+$/.test(field);
 }
 
 /**
@@ -55,10 +55,10 @@ export function isNumericField(field: string): field is NumericField {
 function rowTemplate(): Trade {
   const template: Trade = {
     id: 0,
-    symbol: "",
-    desk: "",
-    side: "buy",
-    trader: "",
+    symbol: '',
+    desk: '',
+    side: 'buy',
+    trader: '',
     quantity: 0,
     price: 0,
     pnl: 0,
@@ -69,7 +69,7 @@ function rowTemplate(): Trade {
 
 function pick<T>(list: readonly T[], next: () => number): T {
   const value = list[Math.floor(next() * list.length)];
-  if (value === undefined) throw new Error("Cannot pick from an empty list.");
+  if (value === undefined) throw new Error('Cannot pick from an empty list.');
   return value;
 }
 
@@ -91,7 +91,7 @@ function makeTrades(count: number): Trade[] {
       id,
       symbol: pick(SYMBOLS, next),
       desk: pick(DESKS, next),
-      side: next() < 0.5 ? "buy" : "sell",
+      side: next() < 0.5 ? 'buy' : 'sell',
       trader: pick(TRADERS, next),
       quantity: 1 + Math.floor(next() * 5000),
       price: Math.round(next() * 100000) / 100,

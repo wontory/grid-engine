@@ -1,29 +1,29 @@
-import type { GridEngine, RowId, RowView } from "@grid-engine/core";
-import { memo } from "react";
+import type { GridEngine, RowId, RowView } from '@grid-engine/core';
+import { memo } from 'react';
 
-import { css, cx } from "../../styled-system/css/index.js";
-import type { Trade } from "../data/trades";
-import { RowCheckbox } from "../ui/checkbox";
-import { BodyCell } from "./body-cell";
-import { columnInfo } from "./columns";
-import type { LaneLayout } from "./lanes";
-import { Lanes } from "./lanes";
-import { ROW_HEIGHT } from "./types";
+import { css, cx } from '../../styled-system/css/index.js';
+import type { Trade } from '../data/trades';
+import { RowCheckbox } from '../ui/checkbox';
+import { BodyCell } from './body-cell';
+import { columnInfo } from './columns';
+import type { LaneLayout } from './lanes';
+import { Lanes } from './lanes';
+import { ROW_HEIGHT } from './types';
 
 const s = {
-  line: css({ display: "flex" }),
+  line: css({ display: 'flex' }),
   row: css({
-    position: "absolute",
-    top: "0",
-    left: "0",
-    bg: "bg.raised.default",
-    borderBlockEndWidth: "divider",
-    borderBlockEndStyle: "solid",
-    borderBlockEndColor: "border.neutral.muted",
-    "&[data-stripe]": { bg: "bg.neutral.subtle" },
-    _hover: { bg: "bg.neutral.muted" },
-    "&[data-selected], &[data-selected]:hover": { bg: "bg.primary.subtle" },
-    "&[data-kind=group]": { bg: "bg.neutral.muted", fontWeight: "medium" },
+    position: 'absolute',
+    top: '0',
+    left: '0',
+    bg: 'bg.raised.default',
+    borderBlockEndWidth: 'divider',
+    borderBlockEndStyle: 'solid',
+    borderBlockEndColor: 'border.neutral.muted',
+    '&[data-stripe]': { bg: 'bg.neutral.subtle' },
+    _hover: { bg: 'bg.neutral.muted' },
+    '&[data-selected], &[data-selected]:hover': { bg: 'bg.primary.subtle' },
+    '&[data-kind=group]': { bg: 'bg.neutral.muted', fontWeight: 'medium' },
   }),
 };
 
@@ -50,13 +50,13 @@ export interface BodyRowProps {
 function BodyRowView(props: BodyRowProps) {
   const { row, engine } = props;
   const id = String(row.id);
-  const dragged = props.dragged === "" ? [] : props.dragged.split(",");
+  const dragged = props.dragged === '' ? [] : props.dragged.split(',');
   return (
     <div
       className={cx(s.row, s.line)}
       data-kind={row.kind}
-      data-stripe={props.index % 2 === 1 ? "" : undefined}
-      data-selected={props.selected ? "" : undefined}
+      data-stripe={props.index % 2 === 1 ? '' : undefined}
+      data-selected={props.selected ? '' : undefined}
       style={{
         transform: `translateY(${props.start}px)`,
         width: props.width,
@@ -67,7 +67,7 @@ function BodyRowView(props: BodyRowProps) {
         layout={props.layout}
         height={ROW_HEIGHT}
         gutter={
-          row.kind === "data" ? (
+          row.kind === 'data' ? (
             <RowCheckbox
               aria-label={`Select row ${id}`}
               checked={props.selected}
@@ -84,7 +84,7 @@ function BodyRowView(props: BodyRowProps) {
               column={column}
               info={columnInfo(column.id)}
               x={x}
-              first={column.pinned === "left" && column.regionIndex === 0}
+              first={column.pinned === 'left' && column.regionIndex === 0}
               editing={props.editing === column.id}
               onEdit={props.onEdit}
               onDone={props.onDone}

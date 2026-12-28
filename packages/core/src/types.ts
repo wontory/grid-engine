@@ -5,9 +5,9 @@ export type RowId = string | number;
 export type ColumnId = string;
 
 /** Index structures the engine can maintain for a column. */
-export type IndexKind = "hash" | "sorted" | "block";
+export type IndexKind = 'hash' | 'sorted' | 'block';
 
-export type BuiltInSortingFn = "auto" | "basic" | "text" | "alphanumeric" | "datetime";
+export type BuiltInSortingFn = 'auto' | 'basic' | 'text' | 'alphanumeric' | 'datetime';
 
 /** What a named comparator learns about the sort it runs in. */
 export interface SortContext {
@@ -39,17 +39,17 @@ export interface NamedComparator {
 export type SortingFn = BuiltInSortingFn | ((a: unknown, b: unknown) => number) | NamedComparator;
 
 export type BuiltInAggregationFn =
-  | "sum"
-  | "min"
-  | "max"
-  | "extent"
-  | "mean"
-  | "median"
-  | "count"
-  | "unique"
-  | "uniqueCount"
-  | "first"
-  | "last";
+  | 'sum'
+  | 'min'
+  | 'max'
+  | 'extent'
+  | 'mean'
+  | 'median'
+  | 'count'
+  | 'unique'
+  | 'uniqueCount'
+  | 'first'
+  | 'last';
 
 export interface CustomAggregationFn {
   /** Stable key used for cache identity. */
@@ -60,22 +60,22 @@ export interface CustomAggregationFn {
 export type AggregationFn = BuiltInAggregationFn | CustomAggregationFn;
 
 export type FilterOperator =
-  | "equals"
-  | "notEquals"
-  | "contains"
-  | "notContains"
-  | "startsWith"
-  | "endsWith"
-  | "gt"
-  | "gte"
-  | "lt"
-  | "lte"
-  | "between"
-  | "in"
-  | "notIn"
-  | "isEmpty"
-  | "isNotEmpty"
-  | "arrIncludes";
+  | 'equals'
+  | 'notEquals'
+  | 'contains'
+  | 'notContains'
+  | 'startsWith'
+  | 'endsWith'
+  | 'gt'
+  | 'gte'
+  | 'lt'
+  | 'lte'
+  | 'between'
+  | 'in'
+  | 'notIn'
+  | 'isEmpty'
+  | 'isNotEmpty'
+  | 'arrIncludes';
 
 /**
  * Worker form of a custom predicate or comparator. The worker runtime's extension (see
@@ -111,12 +111,12 @@ export interface EngineColumn<TData = unknown> {
   /** Lets a function or named `sortingFn` run in the worker through the runtime extension. */
   workerSort?: WorkerFunctionSpec;
   /**
-   * Where `null` / `undefined` go when sorting. Defaults to `"last"`. `"first"` / `"last"` hold in
-   * both directions; `"low"` / `"high"` place them like the lowest / highest values (first / last
+   * Where `null` / `undefined` go when sorting. Defaults to `'last'`. `'first'` / `'last'` hold in
+   * both directions; `'low'` / `'high'` place them like the lowest / highest values (first / last
    * when ascending, flipped with the direction); `false` gives them to the comparator like any
    * other value.
    */
-  sortUndefined?: "first" | "last" | "low" | "high" | false;
+  sortUndefined?: 'first' | 'last' | 'low' | 'high' | false;
   /**
    * Custom predicate used when a filter for this column has no operator. It receives the row, so
    * it depends on the whole row unless the column declares `dependsOn`.
@@ -167,9 +167,9 @@ export interface PaginationQuery {
 /** Same shape as TanStack Table's `ExpandedState`. */
 export type ExpandedState = true | Readonly<Record<string, boolean>>;
 
-export type ExecutionLocation = "auto" | "main" | "worker";
+export type ExecutionLocation = 'auto' | 'main' | 'worker';
 
-export type RemoteStage = "filtering" | "globalFilter" | "sorting" | "pagination" | "aggregation";
+export type RemoteStage = 'filtering' | 'globalFilter' | 'sorting' | 'pagination' | 'aggregation';
 
 export interface EngineQuery<TData = unknown> {
   filters?: readonly ColumnFilter[];
@@ -191,8 +191,8 @@ export interface EngineQuery<TData = unknown> {
    * structured-clone data.
    */
   context?: { key: string; value: unknown };
-  /** How filters behave on tree data. Defaults to `"includeAncestors"`. */
-  treeFilterMode?: "includeAncestors" | "matchedOnly";
+  /** How filters behave on tree data. Defaults to `'includeAncestors'`. */
+  treeFilterMode?: 'includeAncestors' | 'matchedOnly';
   execution?: {
     location?: ExecutionLocation;
     /** Force stages to run remotely (`true`) or locally (`false`). Defaults to the data source capabilities. */
@@ -210,7 +210,7 @@ export interface RemoteQuery {
   projection: ColumnId[] | undefined;
 }
 
-export type RowKind = "data" | "group" | "detail" | "placeholder";
+export type RowKind = 'data' | 'group' | 'detail' | 'placeholder';
 
 export interface RowView<TData = unknown> {
   readonly id: RowId;
@@ -239,7 +239,7 @@ export interface ColumnView<TData = unknown> {
   readonly index: number;
   /** Position inside its pinning region. */
   readonly regionIndex: number;
-  readonly pinned: "left" | "right" | false;
+  readonly pinned: 'left' | 'right' | false;
   readonly size: number;
   /** Offset from the start of its pinning region. */
   readonly start: number;
@@ -253,7 +253,7 @@ export interface ColumnLayout {
   sizing?: Readonly<Record<ColumnId, number>>;
 }
 
-export type LoadStatus = "idle" | "loading" | "success" | "error";
+export type LoadStatus = 'idle' | 'loading' | 'success' | 'error';
 
 export interface LoadState<TValue = unknown> {
   readonly status: LoadStatus;
@@ -264,9 +264,9 @@ export interface LoadState<TValue = unknown> {
 }
 
 export interface QueryState {
-  readonly status: "idle" | "running" | "error";
+  readonly status: 'idle' | 'running' | 'error';
   readonly requestId: string | undefined;
-  readonly location: "main" | "worker" | "remote" | undefined;
+  readonly location: 'main' | 'worker' | 'remote' | undefined;
   readonly error: unknown;
 }
 
@@ -281,7 +281,7 @@ export interface EngineVersion {
   readonly columns: number;
 }
 
-export type ChangeReason = "data" | "query" | "columns" | "loading" | "remote";
+export type ChangeReason = 'data' | 'query' | 'columns' | 'loading' | 'remote';
 
 export interface ChangeEvent {
   readonly reasons: ReadonlySet<ChangeReason>;

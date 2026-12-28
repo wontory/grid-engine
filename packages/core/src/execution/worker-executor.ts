@@ -1,12 +1,12 @@
-import type { ChangeSet } from "../data/changes";
-import type { EngineContext } from "../engine/context";
-import { GridEngineError, cancelledError } from "../errors";
-import { normalizeKey } from "../query/compare";
-import type { CompiledFilter, FilterPart } from "../query/filter-stage";
-import type { NormalizedQuery } from "../query/normalize";
-import type { CompiledSort } from "../query/sort-stage";
-import type { RowId } from "../types";
-import { now } from "../utils/yield";
+import type { ChangeSet } from '../data/changes';
+import type { EngineContext } from '../engine/context';
+import { cancelledError, GridEngineError } from '../errors';
+import { normalizeKey } from '../query/compare';
+import type { CompiledFilter, FilterPart } from '../query/filter-stage';
+import type { NormalizedQuery } from '../query/normalize';
+import type { CompiledSort } from '../query/sort-stage';
+import type { RowId } from '../types';
+import { now } from '../utils/yield';
 import type {
   ColumnPayload,
   SerializedFilter,
@@ -15,8 +15,8 @@ import type {
   ToWorkerMessage,
   WorkerLike,
   WorkerMessageEvent,
-} from "./protocol";
-import { FIELD_PREFIX, isFromWorkerMessage } from "./protocol";
+} from './protocol';
+import { FIELD_PREFIX, isFromWorkerMessage } from './protocol';
 
 /**
  * How a query splits between the worker and the main thread: the worker runs the serializable
@@ -34,7 +34,7 @@ export interface WorkerQueryResult {
   filtered: RowId[];
   /** `undefined` when the plan left sorting to the main thread. */
   sorted: RowId[] | undefined;
-  /** Built-in comparator per rule the worker sorted with (`"auto"` was resolved from a sample). */
+  /** Built-in comparator per rule the worker sorted with (`'auto'` was resolved from a sample). */
   sortedWith: readonly (string | undefined)[] | undefined;
   /** Data version the worker computed against; newer changes must still be applied on top. */
   dataVersion: number;
@@ -71,7 +71,7 @@ export class WorkerExecutor<TData> {
     createWorker: () => WorkerLike,
   ) {
     this.worker = createWorker();
-    this.worker.addEventListener("message", this.onMessage);
+    this.worker.addEventListener('message', this.onMessage);
   }
 
   /** The worker's share of a query, or `undefined` when nothing of it can run there. */
@@ -86,12 +86,12 @@ export class WorkerExecutor<TData> {
     for (const part of filter.parts) {
       const supported =
         part.serializable &&
-        (part.kind === "global"
+        (part.kind === 'global'
           ? query.globalFilter !== undefined
-          : part.kind === "custom"
+          : part.kind === 'custom'
             ? part.worker !== undefined
             : part.operator !== undefined) &&
-        (part.kind === "custom" ||
+        (part.kind === 'custom' ||
           (part.deps ?? []).every((id) => !this.unsupportedColumns.has(id)));
       (supported ? parts : residual).push(part);
     }
@@ -111,7 +111,7 @@ export class WorkerExecutor<TData> {
     signal?: AbortSignal,
   ): Promise<WorkerQueryResult> {
     if (this.destroyed)
-      return Promise.reject(new GridEngineError("DESTROYED", "The worker was terminated."));
+      return Promise.reject(new GridEngineError('DESTROYED', 'The worker was terminated.'));
     const { store } = this.ctx;
     const needed = new Set<string>();
     for (const part of plan.parts) {
@@ -127,37 +127,37 @@ export class WorkerExecutor<TData> {
     else {
       const missing = [...needed].filter((id) => !this.replicaColumns.has(id));
       const payloads = this.payloads(missing);
-      if (payloads.length > 0) this.post({ type: "columns", epoch: this.epoch, columns: payloads });
+      if (payloads.length > 0) this.post({ type: 'columns', epoch: this.epoch, columns: payloads });
     }
     const unsupported = [...needed].filter((id) => this.unsupportedColumns.has(id));
     if (unsupported.length > 0) {
       return Promise.reject(
         new GridEngineError(
-          "UNSUPPORTED",
-          `Columns not supported in the worker: ${unsupported.join(", ")}.`,
+          'UNSUPPORTED',
+          `Columns not supported in the worker: ${unsupported.join(', ')}.`,
         ),
       );
     }
 
     if (query.context && query.context.key !== this.contextKey) {
       this.contextKey = query.context.key;
-      this.post({ type: "context", value: query.context.value });
+      this.post({ type: 'context', value: query.context.value });
     }
 
     const filters: SerializedFilter[] = [];
     const custom: unknown[] = [];
-    let global: Extract<ToWorkerMessage, { type: "query" }>["global"];
+    let global: Extract<ToWorkerMessage, { type: 'query' }>['global'];
     for (const part of plan.parts) {
-      if (part.kind === "column" && part.columnId && part.operator) {
+      if (part.kind === 'column' && part.columnId && part.operator) {
         filters.push({
           columnId: part.columnId,
           operator: part.operator,
           value: part.source?.value,
           caseSensitive: part.source?.caseSensitive ?? false,
         });
-      } else if (part.kind === "custom" && part.worker) {
+      } else if (part.kind === 'custom' && part.worker) {
         custom.push(part.worker.spec);
-      } else if (part.kind === "global" && query.globalFilter && part.deps) {
+      } else if (part.kind === 'global' && query.globalFilter && part.deps) {
         const caseSensitive = query.globalFilter.caseSensitive ?? false;
         global = {
           columns: [...part.deps],
@@ -171,7 +171,7 @@ export class WorkerExecutor<TData> {
       desc: rule.desc,
       nilFirst: rule.nilFirst,
       nil: rule.nilMode,
-      fn: rule.named ? rule.named.name : (rule.builtIn ?? "basic"),
+      fn: rule.named ? rule.named.name : (rule.builtIn ?? 'basic'),
       ...(rule.named && !rule.custom ? { named: true } : {}),
       ...(rule.custom ? { custom: rule.custom.spec } : {}),
     }));
@@ -190,17 +190,17 @@ export class WorkerExecutor<TData> {
         started: now(),
       });
       signal?.addEventListener(
-        "abort",
+        'abort',
         () => {
           if (!this.pending.has(id)) return;
           this.pending.delete(id);
-          this.post({ type: "cancel", id });
+          this.post({ type: 'cancel', id });
           reject(signal.reason ?? cancelledError());
         },
         { once: true },
       );
       this.post({
-        type: "query",
+        type: 'query',
         id,
         epoch: this.epoch,
         filters,
@@ -248,7 +248,7 @@ export class WorkerExecutor<TData> {
           this.numericColumns.has(columnId) &&
           value !== undefined &&
           (value !== null || keepsNull(this.ctx.columns.get(columnId).def)) &&
-          typeof value !== "number"
+          typeof value !== 'number'
         ) {
           // The column is stored as Float64Array in the worker; a non-number needs a full resync.
           this.forgetSlots();
@@ -265,16 +265,16 @@ export class WorkerExecutor<TData> {
       });
     }
     if (patches.length > 0)
-      this.post({ type: "patch", epoch: this.epoch, slotCount: store.slotCount, patches });
+      this.post({ type: 'patch', epoch: this.epoch, slotCount: store.slotCount, patches });
     this.forgetSlots();
   }
 
   destroy(): void {
     this.destroyed = true;
     for (const pending of this.pending.values())
-      pending.reject(new GridEngineError("DESTROYED", "The engine was destroyed."));
+      pending.reject(new GridEngineError('DESTROYED', 'The engine was destroyed.'));
     this.pending.clear();
-    this.worker.removeEventListener("message", this.onMessage);
+    this.worker.removeEventListener('message', this.onMessage);
     this.worker.terminate?.();
   }
 
@@ -313,7 +313,7 @@ export class WorkerExecutor<TData> {
       if (payload.values instanceof Float64Array) transfer.push(payload.values.buffer);
     this.post(
       {
-        type: "reset",
+        type: 'reset',
         epoch: this.epoch,
         slotCount: store.slotCount,
         alive,
@@ -325,7 +325,7 @@ export class WorkerExecutor<TData> {
     // Results computed against the previous epoch can no longer be mapped back to ids.
     for (const [id, pending] of this.pending) {
       this.pending.delete(id);
-      pending.reject(new GridEngineError("STALE", "The worker replica was reset."));
+      pending.reject(new GridEngineError('STALE', 'The worker replica was reset.'));
     }
   }
 
@@ -371,7 +371,7 @@ export class WorkerExecutor<TData> {
       }
       const value = normalizeKey(original);
       raw[slot] = value;
-      if (value !== undefined && typeof value !== "number" && (value !== null || keepNull))
+      if (value !== undefined && typeof value !== 'number' && (value !== null || keepNull))
         numeric = false;
     }
     if (!numeric) {
@@ -382,7 +382,7 @@ export class WorkerExecutor<TData> {
     const values = new Float64Array(store.slotCount).fill(Number.NaN);
     for (let slot = 0; slot < raw.length; slot += 1) {
       const value = raw[slot];
-      if (typeof value === "number") values[slot] = value;
+      if (typeof value === 'number') values[slot] = value;
     }
     return { id: columnId, numeric: true, values };
   }
@@ -397,19 +397,19 @@ export class WorkerExecutor<TData> {
     const pending = this.pending.get(message.id);
     if (!pending) return;
     this.pending.delete(message.id);
-    if (message.type === "error") {
-      pending.reject(new GridEngineError("WORKER", message.message));
+    if (message.type === 'error') {
+      pending.reject(new GridEngineError('WORKER', message.message));
       return;
     }
-    if (message.type === "cancelled") {
-      pending.reject(new GridEngineError("STALE", "The worker skipped a superseded query."));
+    if (message.type === 'cancelled') {
+      pending.reject(new GridEngineError('STALE', 'The worker skipped a superseded query.'));
       return;
     }
     const { store } = this.ctx;
     if (message.epoch !== store.slotEpoch) {
       this.ctx.metrics.data.worker.staleDiscards += 1;
       pending.reject(
-        new GridEngineError("STALE", "The slot layout changed while the worker was running."),
+        new GridEngineError('STALE', 'The slot layout changed while the worker was running.'),
       );
       return;
     }
@@ -434,7 +434,7 @@ export class WorkerExecutor<TData> {
 }
 
 function readField(data: unknown, field: string): unknown {
-  return typeof data === "object" && data !== null ? Reflect.get(data, field) : undefined;
+  return typeof data === 'object' && data !== null ? Reflect.get(data, field) : undefined;
 }
 
 function keepsNull(def: { sortUndefined?: unknown }): boolean {

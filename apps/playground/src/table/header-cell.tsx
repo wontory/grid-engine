@@ -1,71 +1,71 @@
-import type { ColumnView } from "@grid-engine/core";
-import type { PointerEvent as ReactPointerEvent } from "react";
-import { useRef, useState } from "react";
+import type { ColumnView } from '@grid-engine/core';
+import type { PointerEvent as ReactPointerEvent } from 'react';
+import { useRef, useState } from 'react';
 
-import { css, cx } from "../../styled-system/css/index.js";
-import type { Trade } from "../data/trades";
-import { Button } from "../ui/button";
-import { Icon, icons } from "../ui/icon";
-import { shared } from "./styles";
-import type { Table, TableState } from "./types";
-import { memoIgnoringTable } from "./memo";
+import { css, cx } from '../../styled-system/css/index.js';
+import type { Trade } from '../data/trades';
+import { Button } from '../ui/button';
+import { Icon, icons } from '../ui/icon';
+import { memoIgnoringTable } from './memo';
+import { shared } from './styles';
+import type { Table, TableState } from './types';
 
 const s = {
   head: css({
     // The resize handle reaches past the cell edge; the title clips its own text.
-    overflow: "visible",
-    gap: "gap.inline",
-    paddingInlineEnd: "padding.compact",
-    fontWeight: "medium",
-    color: "fg.neutral.muted",
-    userSelect: "none",
-    "&[data-dragging]": { bg: "bg.primary.subtle", color: "fg.neutral.default" },
+    overflow: 'visible',
+    gap: 'gap.inline',
+    paddingInlineEnd: 'padding.compact',
+    fontWeight: 'medium',
+    color: 'fg.neutral.muted',
+    userSelect: 'none',
+    '&[data-dragging]': { bg: 'bg.primary.subtle', color: 'fg.neutral.default' },
   }),
   headTitle: css({
-    display: "flex",
-    alignItems: "center",
-    gap: "gap.inline",
-    flex: "1",
-    minWidth: "0",
-    cursor: "pointer",
-    "& > span:first-child": { overflow: "hidden", textOverflow: "ellipsis" },
-    "& svg": { width: "icon.xs", height: "icon.xs", flex: "none" },
-    "&:not([data-sorted]) svg": { opacity: "0" },
-    "&:not([data-sorted]):hover svg": { opacity: "0.5" },
-    "&[data-sorted]": { color: "fg.neutral.default" },
+    display: 'flex',
+    alignItems: 'center',
+    gap: 'gap.inline',
+    flex: '1',
+    minWidth: '0',
+    cursor: 'pointer',
+    '& > span:first-child': { overflow: 'hidden', textOverflow: 'ellipsis' },
+    '& svg': { width: 'icon.xs', height: 'icon.xs', flex: 'none' },
+    '&:not([data-sorted]) svg': { opacity: '0' },
+    '&:not([data-sorted]):hover svg': { opacity: '0.5' },
+    '&[data-sorted]': { color: 'fg.neutral.default' },
   }),
-  sortIndex: css({ textStyle: "detail", color: "fg.neutral.muted" }),
+  sortIndex: css({ textStyle: 'detail', color: 'fg.neutral.muted' }),
   // Straddles the boundary with the next column; the visible line sits on the divider itself.
   resizer: css({
-    position: "absolute",
-    insetInlineEnd: "[-5px]",
-    top: "0",
-    zIndex: "1",
-    width: "[10px]",
-    height: "full",
-    cursor: "col-resize",
-    touchAction: "none",
+    position: 'absolute',
+    insetInlineEnd: '[-5px]',
+    top: '0',
+    zIndex: '1',
+    width: '[10px]',
+    height: 'full',
+    cursor: 'col-resize',
+    touchAction: 'none',
     _after: {
       content: '""',
-      position: "absolute",
-      insetInlineStart: "[4px]",
-      top: "0",
-      width: "[2px]",
-      height: "full",
-      bg: "bg.primary.default",
-      opacity: "0",
-      transitionProperty: "opacity",
-      transitionDuration: "fast",
+      position: 'absolute',
+      insetInlineStart: '[4px]',
+      top: '0',
+      width: '[2px]',
+      height: 'full',
+      bg: 'bg.primary.default',
+      opacity: '0',
+      transitionProperty: 'opacity',
+      transitionDuration: 'fast',
     },
-    "&:hover::after, &[data-active]::after": { opacity: "1" },
+    '&:hover::after, &[data-active]::after': { opacity: '1' },
   }),
 };
 
-export type Region = "left" | "center" | "right";
+export type Region = 'left' | 'center' | 'right';
 
 /** What is being dragged: one column, or the columns of a group header, within one region. */
 export interface Drag {
-  unit: "column" | "group";
+  unit: 'column' | 'group';
   /** Leaf columns that move together, in their current order. */
   ids: readonly string[];
   region: Region;
@@ -81,9 +81,9 @@ interface Unit {
 function unitsOf(container: HTMLElement, drag: Drag): Unit[] {
   const moving = new Set(drag.ids);
   const units: Unit[] = [];
-  if (drag.unit === "column") {
+  if (drag.unit === 'column') {
     for (const cell of container.querySelectorAll<HTMLElement>(`[data-region="${drag.region}"]`)) {
-      const id = cell.dataset["col"];
+      const id = cell.dataset['col'];
       if (id === undefined || moving.has(id)) continue;
       units.push({ first: id, last: id, rect: cell.getBoundingClientRect() });
     }
@@ -91,7 +91,7 @@ function unitsOf(container: HTMLElement, drag: Drag): Unit[] {
     for (const cell of container.querySelectorAll<HTMLElement>(
       `[data-group-region="${drag.region}"]`,
     )) {
-      const leaves = (cell.dataset["leaves"] ?? "").split(",").filter((id) => id !== "");
+      const leaves = (cell.dataset['leaves'] ?? '').split(',').filter((id) => id !== '');
       const first = leaves[0];
       const last = leaves.at(-1);
       if (first === undefined || last === undefined || leaves.some((id) => moving.has(id))) {
@@ -111,9 +111,9 @@ export function startPointerTracking(x: number): void {
 }
 
 /**
- * Pointer-based reordering: the dragged block takes a neighbour's slot as soon as the pointer
- * crosses into that neighbour (a column, or a group when a group header is dragged). Only moves in
- * the direction the pointer travels count, so passing a wider neighbour does not swap straight
+ * Pointer-based reordering: the dragged block takes a neighbor's slot as soon as the pointer
+ * crosses into that neighbor (a column, or a group when a group header is dragged). Only moves in
+ * the direction the pointer travels count, so passing a wider neighbor does not swap straight
  * back while the pointer is still over it. Blocks stay in their own pinned region; a single column
  * may leave its group, which then splits.
  */
@@ -148,7 +148,7 @@ export function reorderTo(table: Table, state: TableState, drag: Drag, event: Re
     next.splice(at, 0, ...block);
     return next.join() === order.join() ? null : next;
   };
-  if (drag.region === "center") {
+  if (drag.region === 'center') {
     const order =
       state.columnOrder.length > 0
         ? state.columnOrder
@@ -157,7 +157,7 @@ export function reorderTo(table: Table, state: TableState, drag: Drag, event: Re
     if (next) table.setColumnOrder(next);
     return;
   }
-  const side = drag.region === "left" ? "start" : "end";
+  const side = drag.region === 'left' ? 'start' : 'end';
   const next = place(state.columnPinning[side]);
   if (next) table.setColumnPinning({ ...state.columnPinning, [side]: next });
 }
@@ -180,21 +180,21 @@ function HeaderCellView(props: {
   return (
     <div
       data-col={column.id}
-      data-region={column.pinned || "center"}
-      data-dragging={dragging ? "" : undefined}
-      aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined}
+      data-region={column.pinned || 'center'}
+      data-dragging={dragging ? '' : undefined}
+      aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined}
       className={cx(shared.cell, s.head)}
       style={{ left: props.x, width: column.size }}
     >
       <span
         className={s.headTitle}
-        data-sorted={sorted ? "" : undefined}
+        data-sorted={sorted ? '' : undefined}
         // Only the title drags: a draggable cell would start a native drag from the resize handle.
         draggable
         onDragStart={(event) => {
           const cell = event.currentTarget.parentElement ?? event.currentTarget;
           const rect = cell.getBoundingClientRect();
-          event.dataTransfer.effectAllowed = "move";
+          event.dataTransfer.effectAllowed = 'move';
           // The whole header follows the pointer, held where it was grabbed.
           event.dataTransfer.setDragImage(
             cell,
@@ -202,7 +202,7 @@ function HeaderCellView(props: {
             event.clientY - rect.top,
           );
           startPointerTracking(event.clientX);
-          props.onDragging({ unit: "column", ids: [column.id], region: column.pinned || "center" });
+          props.onDragging({ unit: 'column', ids: [column.id], region: column.pinned || 'center' });
         }}
         onDragEnd={() => props.onDragging(null)}
         onClick={tableColumn?.getToggleSortingHandler()}
@@ -211,14 +211,14 @@ function HeaderCellView(props: {
         <span>{label}</span>
         <Icon
           icon={
-            sorted === "asc" ? icons.sortAsc : sorted === "desc" ? icons.sortDesc : icons.sortable
+            sorted === 'asc' ? icons.sortAsc : sorted === 'desc' ? icons.sortDesc : icons.sortable
           }
         />
         {sortIndex >= 0 && <span className={s.sortIndex}>{sortIndex + 1}</span>}
       </span>
       <Button
         variant="ghost"
-        tone={sorted || column.pinned ? "primary" : "neutral"}
+        tone={sorted || column.pinned ? 'primary' : 'neutral'}
         size="xs"
         aria-label={`${label} column menu`}
         onClick={(event) => props.onMenu(column.id, event.currentTarget.getBoundingClientRect())}
@@ -247,7 +247,7 @@ function Resizer({ table, id, size }: { table: Table; id: string; size: number }
   return (
     <div
       className={s.resizer}
-      data-active={active ? "" : undefined}
+      data-active={active ? '' : undefined}
       role="separator"
       aria-orientation="vertical"
       onPointerDown={onPointerDown}

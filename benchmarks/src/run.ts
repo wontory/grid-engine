@@ -1,23 +1,23 @@
-import { mkdirSync, writeFileSync } from "node:fs";
-import { cpus, totalmem } from "node:os";
-import { fileURLToPath } from "node:url";
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { cpus, totalmem } from 'node:os';
+import { fileURLToPath } from 'node:url';
 
 import {
   connectTableToEngine,
   engineCoreRowModel,
   withEngineAccessors,
-} from "@grid-engine/adapter-tanstack-table";
+} from '@grid-engine/adapter-tanstack-table';
 import {
   createEngineTableOptions as createV8EngineOptions,
   engineCoreRowModel as engineCoreRowModelV8,
-} from "@grid-engine/adapter-tanstack-table-v8";
+} from '@grid-engine/adapter-tanstack-table-v8';
 import {
   columnVirtualizerOptions,
   getGridWindow,
   rowVirtualizerOptions,
-} from "@grid-engine/adapter-tanstack-virtual";
-import type { EngineQuery, GridEngine } from "@grid-engine/core";
-import { createGridEngine } from "@grid-engine/core";
+} from '@grid-engine/adapter-tanstack-virtual';
+import type { EngineQuery, GridEngine } from '@grid-engine/core';
+import { createGridEngine } from '@grid-engine/core';
 import {
   columnFilteringFeature,
   constructTable,
@@ -29,38 +29,38 @@ import {
   rowSortingFeature,
   sortFn_basic,
   tableFeatures,
-} from "@tanstack/table-core";
-import { storeReactivityBindings } from "@tanstack/table-core/store-reactivity-bindings";
-import type { VirtualizerOptions } from "@tanstack/virtual-core";
-import { Virtualizer } from "@tanstack/virtual-core";
-import type { TableState as TableStateV8, Updater as UpdaterV8 } from "table-core-v8";
+} from '@tanstack/table-core';
+import { storeReactivityBindings } from '@tanstack/table-core/store-reactivity-bindings';
+import type { VirtualizerOptions } from '@tanstack/virtual-core';
+import { Virtualizer } from '@tanstack/virtual-core';
+import type { TableState as TableStateV8, Updater as UpdaterV8 } from 'table-core-v8';
 import {
   createTable as createTableV8,
   functionalUpdate as functionalUpdateV8,
   getCoreRowModel as getCoreRowModelV8,
   getFilteredRowModel as getFilteredRowModelV8,
   getSortedRowModel as getSortedRowModelV8,
-} from "table-core-v8";
+} from 'table-core-v8';
 
-import type { BenchRow } from "./data";
-import { baseColumns, makeRows } from "./data";
-import { allResults, measure, record, toMarkdown } from "./harness";
+import type { BenchRow } from './data';
+import { baseColumns, makeRows } from './data';
+import { allResults, measure, record, toMarkdown } from './harness';
 
-const quick = process.argv.includes("--quick");
+const quick = process.argv.includes('--quick');
 const sizes = quick ? [10_000, 100_000] : [10_000, 100_000, 1_000_000];
 const label = (n: number) => (n >= 1_000_000 ? `${n / 1_000_000}M` : `${n / 1000}K`);
 
 const query: EngineQuery<BenchRow> = {
   filters: [
-    { columnId: "status", operator: "equals", value: "active" },
-    { columnId: "age", operator: "gte", value: 30 },
+    { columnId: 'status', operator: 'equals', value: 'active' },
+    { columnId: 'age', operator: 'gte', value: 30 },
   ],
-  sorting: [{ columnId: "score", desc: true }],
+  sorting: [{ columnId: 'score', desc: true }],
 };
 
 function nativeQuery(rows: readonly BenchRow[]): BenchRow[] {
   return rows
-    .filter((row) => row.status === "active" && row.age >= 30)
+    .filter((row) => row.status === 'active' && row.age >= 30)
     .sort((a, b) => b.score - a.score || a.id - b.id);
 }
 
@@ -79,15 +79,15 @@ function queryBenchmarks(n: number): void {
   const rows = makeRows(n);
   const iterations = n >= 1_000_000 ? 5 : 15;
 
-  measure(group, "native Array filter + sort", () => nativeQuery(rows), { iterations });
+  measure(group, 'native Array filter + sort', () => nativeQuery(rows), { iterations });
 
   const cold = createGridEngine<BenchRow>({
     data: rows,
     columns: baseColumns,
     cache: { maxEntries: 0 },
-    execution: { mode: "sync" },
+    execution: { mode: 'sync' },
   });
-  measure(group, "engine full run (no cache, scan)", () => cold.query.set(query), {
+  measure(group, 'engine full run (no cache, scan)', () => cold.query.set(query), {
     iterations,
     setup: () => cold.query.set({}),
   });
@@ -95,17 +95,17 @@ function queryBenchmarks(n: number): void {
   const indexed = createGridEngine<BenchRow>({
     data: rows,
     columns: baseColumns.map((column) =>
-      column.id === "status"
-        ? { ...column, index: "hash" as const }
-        : column.id === "score"
-          ? { ...column, index: "sorted" as const }
+      column.id === 'status'
+        ? { ...column, index: 'hash' as const }
+        : column.id === 'score'
+          ? { ...column, index: 'sorted' as const }
           : column,
     ),
     cache: { maxEntries: 0 },
-    execution: { mode: "sync" },
+    execution: { mode: 'sync' },
   });
   indexed.query.set(query);
-  measure(group, "engine full run (hash index + sorted index)", () => indexed.query.set(query), {
+  measure(group, 'engine full run (hash index + sorted index)', () => indexed.query.set(query), {
     iterations,
     setup: () => indexed.query.set({}),
     note: indexed.getMetrics().queries.lastStrategy,
@@ -114,10 +114,10 @@ function queryBenchmarks(n: number): void {
   const cached = createGridEngine<BenchRow>({
     data: rows,
     columns: baseColumns,
-    execution: { mode: "sync" },
+    execution: { mode: 'sync' },
   });
   cached.query.set(query);
-  measure(group, "engine cache hit (query switched back)", () => cached.query.set(query), {
+  measure(group, 'engine cache hit (query switched back)', () => cached.query.set(query), {
     iterations,
     setup: () => cached.query.set({}),
   });
@@ -125,13 +125,13 @@ function queryBenchmarks(n: number): void {
   const live = createGridEngine<BenchRow>({
     data: rows,
     columns: baseColumns,
-    execution: { mode: "sync" },
+    execution: { mode: 'sync' },
   });
   live.query.set(query);
   let toggle = 0;
   measure(
     group,
-    "update 1 row, filter+sort columns (incremental)",
+    'update 1 row, filter+sort columns (incremental)',
     () => {
       toggle += 1;
       live.data.update(toggle % n, { score: toggle % 100, age: 30 + (toggle % 40) });
@@ -140,18 +140,18 @@ function queryBenchmarks(n: number): void {
   );
   measure(
     group,
-    "update 1 row, unrelated column (incremental)",
+    'update 1 row, unrelated column (incremental)',
     () => {
       toggle += 1;
       live.data.update(toggle % n, { amount: toggle });
     },
     { iterations: 200 },
   );
-  measure(group, "native recompute after 1 row update", () => nativeQuery(rows), { iterations });
+  measure(group, 'native recompute after 1 row update', () => nativeQuery(rows), { iterations });
 
   measure(
     group,
-    "update 1% of rows in one batch",
+    'update 1% of rows in one batch',
     () => {
       live.data.batch(() => {
         for (let i = 0; i < n / 100; i += 1)
@@ -171,20 +171,20 @@ function groupBenchmarks(n: number): void {
   const group = `Group + aggregate (sum, mean, max), ${label(n)} rows`;
   const rows = makeRows(n);
   const columns = baseColumns.map((column) =>
-    column.id === "amount"
-      ? { ...column, aggregationFn: "sum" as const }
-      : column.id === "score"
-        ? { ...column, aggregationFn: "mean" as const }
-        : column.id === "age"
-          ? { ...column, aggregationFn: "max" as const }
+    column.id === 'amount'
+      ? { ...column, aggregationFn: 'sum' as const }
+      : column.id === 'score'
+        ? { ...column, aggregationFn: 'mean' as const }
+        : column.id === 'age'
+          ? { ...column, aggregationFn: 'max' as const }
           : column,
   );
   const iterations = n >= 1_000_000 ? 5 : 15;
-  const grouped: EngineQuery<BenchRow> = { grouping: ["team", "status"] };
+  const grouped: EngineQuery<BenchRow> = { grouping: ['team', 'status'] };
 
   measure(
     group,
-    "native Map group + reduce",
+    'native Map group + reduce',
     () => {
       const groups = new Map<
         string,
@@ -208,19 +208,19 @@ function groupBenchmarks(n: number): void {
     data: rows,
     columns,
     cache: { maxEntries: 0 },
-    execution: { mode: "sync" },
+    execution: { mode: 'sync' },
   });
-  measure(group, "engine full grouping", () => cold.query.set(grouped), {
+  measure(group, 'engine full grouping', () => cold.query.set(grouped), {
     iterations,
     setup: () => cold.query.set({}),
   });
 
-  const live = createGridEngine<BenchRow>({ data: rows, columns, execution: { mode: "sync" } });
+  const live = createGridEngine<BenchRow>({ data: rows, columns, execution: { mode: 'sync' } });
   live.query.set(grouped);
   let toggle = 0;
   measure(
     group,
-    "update 1 row amount (delta for sum/mean, max per group)",
+    'update 1 row amount (delta for sum/mean, max per group)',
     () => {
       toggle += 1;
       live.data.update(toggle % n, { amount: toggle });
@@ -258,8 +258,8 @@ function rowModelBenchmarks(n: number): void {
       features,
       columns: columns.map((column) => ({
         ...column,
-        sortingFn: "basic" as const,
-        filterFn: "equals" as const,
+        sortingFn: 'basic' as const,
+        filterFn: 'equals' as const,
       })),
       data,
       getRowId: (row: BenchRow) => String(row.id),
@@ -271,17 +271,17 @@ function rowModelBenchmarks(n: number): void {
     let desc = false;
     measure(
       group,
-      "v9 default row models: sort change (page of 100)",
+      'v9 default row models: sort change (page of 100)',
       () => {
         desc = !desc;
-        table.setSorting([{ id: "score", desc }]);
+        table.setSorting([{ id: 'score', desc }]);
         return table.getRowModel().rows.length;
       },
       { iterations },
     );
     measure(
       group,
-      "v9 default row models: 1 row edited (new data array)",
+      'v9 default row models: 1 row edited (new data array)',
       () => {
         data = data.slice();
         data[5] = { ...editedRow, score: Math.random() };
@@ -297,7 +297,7 @@ function rowModelBenchmarks(n: number): void {
     const engine = createGridEngine<BenchRow>({
       data: makeRows(n),
       columns: baseColumns,
-      execution: { mode: "sync" },
+      execution: { mode: 'sync' },
     });
     const features = tableFeatures({
       coreReactivityFeature: storeReactivityBindings(),
@@ -318,10 +318,10 @@ function rowModelBenchmarks(n: number): void {
     let desc = false;
     measure(
       group,
-      "v9 + engine: sort change (page of 100)",
+      'v9 + engine: sort change (page of 100)',
       () => {
         desc = !desc;
-        table.setSorting([{ id: "score", desc }]);
+        table.setSorting([{ id: 'score', desc }]);
         return table.getRowModel().rows.length;
       },
       { iterations },
@@ -329,7 +329,7 @@ function rowModelBenchmarks(n: number): void {
     let toggle = 0;
     measure(
       group,
-      "v9 + engine: 1 row edited (engine.data.update)",
+      'v9 + engine: 1 row edited (engine.data.update)',
       () => {
         toggle += 1;
         engine.data.update(5, { score: toggle });
@@ -367,10 +367,10 @@ function rowModelBenchmarks(n: number): void {
     let desc = false;
     measure(
       group,
-      "v8 default row models: sort change (all rows)",
+      'v8 default row models: sort change (all rows)',
       () => {
         desc = !desc;
-        table.setSorting([{ id: "score", desc }]);
+        table.setSorting([{ id: 'score', desc }]);
         return table.getRowModel().rows.length;
       },
       { iterations },
@@ -380,7 +380,7 @@ function rowModelBenchmarks(n: number): void {
     const engine = createGridEngine<BenchRow>({
       data: makeRows(n),
       columns: baseColumns,
-      execution: { mode: "sync" },
+      execution: { mode: 'sync' },
     });
     let state: Partial<TableStateV8> = {};
     // The engine options always carry this row model in engine mode; v8 reads it only once.
@@ -407,10 +407,10 @@ function rowModelBenchmarks(n: number): void {
     let desc = false;
     measure(
       group,
-      "v8 + engine: sort change (all rows)",
+      'v8 + engine: sort change (all rows)',
       () => {
         desc = !desc;
-        table.setSorting([{ id: "score", desc }]);
+        table.setSorting([{ id: 'score', desc }]);
         return table.getRowModel().rows.length;
       },
       { iterations },
@@ -455,9 +455,9 @@ function accessBenchmarks(rowsCount: number, extraColumns: number): void {
   const engine: GridEngine<BenchRow> = createGridEngine<BenchRow>({
     data: rows,
     columns,
-    execution: { mode: "sync" },
+    execution: { mode: 'sync' },
   });
-  engine.access.columns.setLayout({ pinning: { left: ["name"] } });
+  engine.access.columns.setLayout({ pinning: { left: ['name'] } });
   const offset = 36 * Math.floor(rowsCount / 2);
 
   // Virtualizers are created once; only reading the visible data is timed.
@@ -471,14 +471,14 @@ function accessBenchmarks(rowsCount: number, extraColumns: number): void {
 
   measure(
     group,
-    "row-only virtualization: visible rows × all columns",
+    'row-only virtualization: visible rows × all columns',
     () => {
       let sum = 0;
       for (const item of rowV.getVirtualItems()) {
         const row = engine.access.rows.getByIndex(item.index);
         for (const column of allColumns) {
           const value = row?.getValue(column.id);
-          if (typeof value === "number") sum += value;
+          if (typeof value === 'number') sum += value;
         }
       }
       return sum;
@@ -488,14 +488,14 @@ function accessBenchmarks(rowsCount: number, extraColumns: number): void {
 
   measure(
     group,
-    "two-dimensional window: visible rows × visible columns",
+    'two-dimensional window: visible rows × visible columns',
     () => {
       const window = getGridWindow(engine, rowV, colV);
       let sum = 0;
       for (const { row } of window.rows) {
         for (const column of window.columns) {
           const value = window.getValue(row, column);
-          if (typeof value === "number") sum += value;
+          if (typeof value === 'number') sum += value;
         }
       }
       return sum;
@@ -506,13 +506,13 @@ function accessBenchmarks(rowsCount: number, extraColumns: number): void {
   let i = 0;
   measure(
     group,
-    "10,000 random getByIndex + getValue",
+    '10,000 random getByIndex + getValue',
     () => {
       let sum = 0;
       for (let k = 0; k < 10_000; k += 1) {
         i = (i * 1103515245 + 12345) % rowsCount;
-        const value = engine.access.rows.getByIndex(i)?.getValue("amount");
-        if (typeof value === "number") sum += value;
+        const value = engine.access.rows.getByIndex(i)?.getValue('amount');
+        if (typeof value === 'number') sum += value;
       }
       return sum;
     },
@@ -528,7 +528,7 @@ function accessBenchmarks(rowsCount: number, extraColumns: number): void {
 function heapUsed(): number {
   // `gc` is only defined when Node runs with --expose-gc.
   const host: unknown = globalThis;
-  if (typeof host === "object" && host !== null && "gc" in host && typeof host.gc === "function")
+  if (typeof host === 'object' && host !== null && 'gc' in host && typeof host.gc === 'function')
     host.gc();
   return process.memoryUsage().heapUsed;
 }
@@ -540,15 +540,15 @@ function memoryBenchmarks(n: number): void {
   const engine = createGridEngine<BenchRow>({
     data: rows,
     columns: baseColumns,
-    execution: { mode: "sync" },
+    execution: { mode: 'sync' },
   });
   engine.query.set(query);
   const engineBytes = heapUsed() - base;
   record(
     group,
-    "engine: store + indexes + active query",
+    'engine: store + indexes + active query',
     Math.round(engineBytes / 1024 / 1024),
-    "value: MB",
+    'value: MB',
   );
   engine.destroy();
 
@@ -562,9 +562,9 @@ function memoryBenchmarks(n: number): void {
   table.getRowModel();
   record(
     group,
-    "TanStack v9 core row model (all rows materialized)",
+    'TanStack v9 core row model (all rows materialized)',
     Math.round((heapUsed() - before) / 1024 / 1024),
-    "value: MB",
+    'value: MB',
   );
 }
 
@@ -582,13 +582,13 @@ memoryBenchmarks(quick ? 100_000 : 1_000_000);
 const environment = {
   Date: new Date().toISOString().slice(0, 10),
   Node: process.version,
-  CPU: `${cpus()[0]?.model ?? "unknown"} (${cpus().length} threads)`,
+  CPU: `${cpus()[0]?.model ?? 'unknown'} (${cpus().length} threads)`,
   Memory: `${Math.round(totalmem() / 1024 ** 3)} GB`,
-  Mode: quick ? "quick" : "full",
+  Mode: quick ? 'quick' : 'full',
   Duration: `${Math.round((Date.now() - started) / 1000)} s`,
-  Note: "Times are medians of repeated runs on the main thread; lower is better.",
+  Note: 'Times are medians of repeated runs on the main thread; lower is better.',
 };
-const outDir = fileURLToPath(new URL("../results/", import.meta.url));
+const outDir = fileURLToPath(new URL('../results/', import.meta.url));
 mkdirSync(outDir, { recursive: true });
 writeFileSync(`${outDir}latest.md`, toMarkdown(environment));
 writeFileSync(

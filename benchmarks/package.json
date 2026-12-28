@@ -4,13 +4,19 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "bench": "tsx --tsconfig ../tsconfig.json src/run.ts",
-    "bench:quick": "tsx --tsconfig ../tsconfig.json src/run.ts --quick"
+    "bench": "tsx src/run.ts",
+    "bench:quick": "tsx src/run.ts --quick",
+    "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {
-    "@tanstack/table-core": "^9.3.1",
-    "@tanstack/virtual-core": "^3.19.14",
+    "@grid-engine/adapter-tanstack-table": "workspace:*",
+    "@grid-engine/adapter-tanstack-table-v8": "workspace:*",
+    "@grid-engine/adapter-tanstack-virtual": "workspace:*",
+    "@grid-engine/core": "workspace:*",
+    "@tanstack/table-core": "^9.3.8",
+    "@tanstack/virtual-core": "^3.22.2",
+    "@types/node": "^26.6.12",
     "table-core-v8": "npm:@tanstack/table-core@^8.21.3",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.16"
   }
 }

@@ -1,11 +1,11 @@
-import { LruCache } from "../cache/lru";
-import type { ChangeSet } from "../data/changes";
-import type { RowRecord } from "../data/record";
-import type { EngineContext } from "../engine/context";
-import type { ColumnId, RowId } from "../types";
-import { mergeSorted, without } from "../utils/search";
-import { now } from "../utils/yield";
-import type { CompiledFilter, FilterResult } from "./filter-stage";
+import { LruCache } from '../cache/lru';
+import type { ChangeSet } from '../data/changes';
+import type { RowRecord } from '../data/record';
+import type { EngineContext } from '../engine/context';
+import type { ColumnId, RowId } from '../types';
+import { mergeSorted, without } from '../utils/search';
+import { now } from '../utils/yield';
+import type { CompiledFilter, FilterResult } from './filter-stage';
 import {
   CHUNK_SIZE,
   compileFilter,
@@ -16,15 +16,15 @@ import {
   patchFilter,
   planAccess,
   runFilter,
-} from "./filter-stage";
-import type { GroupNode, GroupResult } from "./group-stage";
-import { groupStage, runGroup } from "./group-stage";
-import type { NormalizedQuery } from "./normalize";
-import { isExpanded } from "./normalize";
-import type { DetailNode, OutputEntry } from "./result";
-import { ArrayResultView } from "./result";
-import type { CompiledSort } from "./sort-stage";
-import { compileSort, runSort, sortTouched } from "./sort-stage";
+} from './filter-stage';
+import type { GroupNode, GroupResult } from './group-stage';
+import { groupStage, runGroup } from './group-stage';
+import type { NormalizedQuery } from './normalize';
+import { isExpanded } from './normalize';
+import type { DetailNode, OutputEntry } from './result';
+import { ArrayResultView } from './result';
+import type { CompiledSort } from './sort-stage';
+import { compileSort, runSort, sortTouched } from './sort-stage';
 
 export interface PipelineState<TData> {
   readonly query: NormalizedQuery<TData>;
@@ -49,7 +49,7 @@ export interface PrecomputedStages<TData = unknown> {
   filtered?: RowId[];
   sorted?: RowId[];
   /**
-   * Built-in comparator per sorting rule used for `sorted`. The worker resolves `"auto"` from a
+   * Built-in comparator per sorting rule used for `sorted`. The worker resolves `'auto'` from a
    * sample of all rows; when the filtered rows resolve differently, `sorted` is discarded.
    */
   sortedWith?: readonly (string | undefined)[];
@@ -78,7 +78,7 @@ export interface QueryPlan {
   readonly filter: string;
   readonly sort: string;
   readonly group: string;
-  readonly location: "main" | "worker" | "remote";
+  readonly location: 'main' | 'worker' | 'remote';
   readonly cacheHit: { filter: boolean; sort: boolean };
 }
 
@@ -128,7 +128,7 @@ export class QueryPipeline<TData> {
   }
 
   /** Static description of how a query would run right now. */
-  explain(query: NormalizedQuery<TData>, location: "main" | "worker" | "remote"): QueryPlan {
+  explain(query: NormalizedQuery<TData>, location: 'main' | 'worker' | 'remote'): QueryPlan {
     const filter = compileFilter(query, this.ctx.columns);
     const filterHit = this.validEntry(`f:${query.filterKey}`) !== undefined;
     const sortHit = this.validEntry(`s:${query.sortKey}`) !== undefined;
@@ -136,16 +136,16 @@ export class QueryPipeline<TData> {
     const onlyRule = query.sorting.length === 1 ? query.sorting[0] : undefined;
     const sortIndex = onlyRule !== undefined && this.ctx.indexes.sorted(onlyRule.columnId);
     return {
-      filter: filter.empty ? "none" : path === undefined ? "cache" : describePath(path),
+      filter: filter.empty ? 'none' : path === undefined ? 'cache' : describePath(path),
       sort:
         query.sorting.length === 0
-          ? "none"
+          ? 'none'
           : sortHit
-            ? "cache"
+            ? 'cache'
             : sortIndex
-              ? "index-or-sort"
-              : "sort",
-      group: query.grouping.length === 0 ? "none" : `group(${query.grouping.join(",")})`,
+              ? 'index-or-sort'
+              : 'sort',
+      group: query.grouping.length === 0 ? 'none' : `group(${query.grouping.join(',')})`,
       location,
       cacheHit: { filter: filterHit, sort: sortHit },
     };
@@ -182,7 +182,7 @@ export class QueryPipeline<TData> {
           ? this.paginate(previous.view, query)
           : this.flatten(query, previous.sort, previous.filtered, previous.sorted, previous.groups);
       ctx.metrics.data.queries.incremental += 1;
-      return this.commit({ ...previous, query, view, strategy: "reflatten" }, started, {
+      return this.commit({ ...previous, query, view, strategy: 'reflatten' }, started, {
         filter: 0,
         sort: 0,
         group: 0,
@@ -196,14 +196,14 @@ export class QueryPipeline<TData> {
     const filterEntry = this.validEntry(`f:${query.filterKey}`);
     if (filterEntry) {
       filtered = { ids: filterEntry.ids, visible: filterEntry.visible };
-      strategy.push("filter:cache");
+      strategy.push('filter:cache');
       ctx.metrics.data.queries.cacheHits += 1;
     } else if (pre?.filtered) {
       const ids = pre.residual
         ? yield* keepMatching(ctx, pre.filtered, pre.residual)
         : pre.filtered;
       filtered = { ids, visible: null };
-      strategy.push(pre.residual ? "filter:worker+main" : "filter:worker");
+      strategy.push(pre.residual ? 'filter:worker+main' : 'filter:worker');
     } else if (
       previous &&
       previous.dataVersion === ctx.versions.data &&
@@ -212,11 +212,11 @@ export class QueryPipeline<TData> {
       isNarrowing(previous.query, query)
     ) {
       filtered = narrowFilter(ctx, filter, previous.filtered);
-      strategy.push("filter:narrow");
+      strategy.push('filter:narrow');
     } else {
       const path = planAccess(ctx, filter);
       filtered = yield* runFilter(ctx, query, filter, path);
-      strategy.push(filter.empty ? "filter:none" : `filter:${describePath(path)}`);
+      strategy.push(filter.empty ? 'filter:none' : `filter:${describePath(path)}`);
       if (!filter.empty) ctx.metrics.data.queries.cacheMisses += 1;
     }
     if (!filterEntry && !filter.empty && consistent()) {
@@ -232,7 +232,7 @@ export class QueryPipeline<TData> {
       sorted = filtered.ids;
     } else if (sortEntry) {
       sorted = sortEntry.ids;
-      strategy.push("sort:cache");
+      strategy.push('sort:cache');
       ctx.metrics.data.queries.cacheHits += 1;
     } else if (
       pre?.sorted &&
@@ -245,7 +245,7 @@ export class QueryPipeline<TData> {
       } else {
         sorted = pre.sorted;
       }
-      strategy.push("sort:worker");
+      strategy.push('sort:worker');
     } else {
       const result = yield* runSort(ctx, sort, filtered.ids);
       sorted = result.ids;
@@ -283,7 +283,7 @@ export class QueryPipeline<TData> {
         sorted,
         groups,
         view,
-        strategy: strategy.join(" "),
+        strategy: strategy.join(' '),
         dataVersion: baseVersion,
         groupsVersion,
       },
@@ -324,13 +324,13 @@ export class QueryPipeline<TData> {
     let strategy: string;
     if (state.sort.empty) {
       sorted = filtered.ids;
-      strategy = "incremental";
+      strategy = 'incremental';
     } else if (touched.size === 0) {
       sorted = state.sorted;
-      strategy = "incremental:records";
+      strategy = 'incremental:records';
     } else if (touched.size * 4 > state.sorted.length) {
       sorted = drain(runSort(ctx, state.sort, filtered.ids)).ids;
-      strategy = "incremental:resort";
+      strategy = 'incremental:resort';
     } else {
       const kept = without(state.sorted, (id) => touched.has(id));
       const added: RowId[] = [];
@@ -341,7 +341,7 @@ export class QueryPipeline<TData> {
       }
       added.sort((a, b) => state.sort.compareIds(a, b));
       sorted = mergeSorted(kept, added, (a, b) => state.sort.compareIds(a, b));
-      strategy = "incremental:merge";
+      strategy = 'incremental:merge';
     }
     const t1 = now();
 
@@ -558,7 +558,7 @@ export class QueryPipeline<TData> {
   private detailNode(id: RowId): DetailNode {
     let node = this.details.get(id);
     if (!node) {
-      node = { kind: "detail", id: `${String(id)}::detail`, parentId: id };
+      node = { kind: 'detail', id: `${String(id)}::detail`, parentId: id };
       this.details.set(id, node);
     }
     return node;

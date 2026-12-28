@@ -23,31 +23,38 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
-    },
-    "./react": {
-      "types": "./dist/react/index.d.ts",
-      "import": "./dist/react/index.js"
-    },
+    ".": "./src/index.ts",
+    "./react": "./src/react/index.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./react": {
+        "types": "./dist/react/index.d.ts",
+        "import": "./dist/react/index.js"
+      },
+      "./package.json": "./package.json"
+    },
     "access": "public"
   },
   "scripts": {
-    "build": "tsdown"
+    "build": "tsdown",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
     "@grid-engine/core": "workspace:*"
   },
   "devDependencies": {
-    "@tanstack/react-virtual": "^3.14.29",
-    "@tanstack/virtual-core": "^3.19.14",
+    "@tanstack/react-virtual": "^3.15.4",
+    "@tanstack/virtual-core": "^3.22.2",
     "@testing-library/react": "^16.3.3",
-    "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.2.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

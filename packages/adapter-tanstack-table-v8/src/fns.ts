@@ -18,11 +18,11 @@ export type SortFnLike = ((
 ) => number) & { handlesDirection?: boolean };
 
 export function isFilterFnLike(value: unknown): value is FilterFnLike {
-  return typeof value === "function";
+  return typeof value === 'function';
 }
 
 export function isSortFnLike(value: unknown): value is SortFnLike {
-  return typeof value === "function";
+  return typeof value === 'function';
 }
 
 const objectIds = new WeakMap<object, number>();
@@ -49,10 +49,10 @@ export function valueKey(value: unknown): string {
 }
 
 function isProduction(): boolean {
-  const process: unknown = Reflect.get(globalThis, "process");
+  const process: unknown = Reflect.get(globalThis, 'process');
   const env: unknown =
-    typeof process === "object" && process !== null ? Reflect.get(process, "env") : undefined;
-  return typeof env === "object" && env !== null && Reflect.get(env, "NODE_ENV") === "production";
+    typeof process === 'object' && process !== null ? Reflect.get(process, 'env') : undefined;
+  return typeof env === 'object' && env !== null && Reflect.get(env, 'NODE_ENV') === 'production';
 }
 
 const warned = new Set<string>();

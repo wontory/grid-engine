@@ -1,20 +1,20 @@
 export default {
-  extends: ["@commitlint/config-conventional"],
+  extends: ['@commitlint/config-conventional'],
   rules: {
-    "scope-enum": [
+    'scope-enum': [
       2,
-      "always",
+      'always',
       [
-        "core",
-        "table",
-        "table-v8",
-        "virtual",
-        "react",
-        "playground",
-        "bench",
-        "docs",
-        "repo",
-        "deps",
+        'core',
+        'table',
+        'table-v8',
+        'virtual',
+        'react',
+        'playground',
+        'bench',
+        'docs',
+        'repo',
+        'deps',
       ],
     ],
   },

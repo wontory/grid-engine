@@ -1,12 +1,12 @@
-import { createGridEngine } from "@grid-engine/core";
-import type { TableState, Updater } from "@tanstack/table-core";
+import { createGridEngine } from '@grid-engine/core';
+import type { TableState, Updater } from '@tanstack/table-core';
 import {
   createTable,
   functionalUpdate,
   getCoreRowModel,
   getSortedRowModel,
-} from "@tanstack/table-core";
-import { describe, expect, it } from "vitest";
+} from '@tanstack/table-core';
+import { describe, expect, it } from 'vitest';
 
 import {
   createEngineTableOptions,
@@ -14,7 +14,7 @@ import {
   getEngineRowView,
   toEngineColumns,
   withEngineAccessors,
-} from "../src";
+} from '../src';
 
 interface Item {
   id: number;
@@ -23,30 +23,30 @@ interface Item {
   score: number;
 }
 
-const TEAMS = ["red", "blue"];
+const TEAMS = ['red', 'blue'];
 
 const items: Item[] = Array.from({ length: 30 }, (_, i) => ({
   id: i,
   name: `item${i}`,
-  team: TEAMS[i % TEAMS.length] ?? "red",
+  team: TEAMS[i % TEAMS.length] ?? 'red',
   score: (i * 13) % 31,
 }));
 
 const columns = [
-  { accessorKey: "name", header: "Name" },
-  { accessorKey: "team", header: "Team" },
-  { accessorKey: "score", header: "Score", aggregationFn: "sum" as const },
+  { accessorKey: 'name', header: 'Name' },
+  { accessorKey: 'team', header: 'Team' },
+  { accessorKey: 'score', header: 'Score', aggregationFn: 'sum' as const },
 ];
 
 /** Vanilla v8 table with self-managed state, as in TanStack's framework-free examples. */
-function vanillaTable(mode: "engine" | "compatibility") {
+function vanillaTable(mode: 'engine' | 'compatibility') {
   const engine = createGridEngine<Item>({ data: items, columns: toEngineColumns<Item>(columns) });
   let state: Partial<TableState> = {};
   let sync: (() => void) | undefined;
   const options = () => ({
-    columns: mode === "engine" ? withEngineAccessors(columns) : columns,
+    columns: mode === 'engine' ? withEngineAccessors(columns) : columns,
     getCoreRowModel: getCoreRowModel<Item>(),
-    getSortedRowModel: mode === "compatibility" ? getSortedRowModel<Item>() : undefined,
+    getSortedRowModel: mode === 'compatibility' ? getSortedRowModel<Item>() : undefined,
     ...createEngineTableOptions(engine, { mode }),
     state,
     renderFallbackValue: null,
@@ -65,24 +65,24 @@ function vanillaTable(mode: "engine" | "compatibility") {
   return { engine, table, refresh };
 }
 
-describe("TanStack Table v8 adapter", () => {
-  it("renders engine rows and maps sorting state (engine mode)", () => {
-    const { table } = vanillaTable("engine");
+describe('TanStack Table v8 adapter', () => {
+  it('renders engine rows and maps sorting state (engine mode)', () => {
+    const { table } = vanillaTable('engine');
     expect(table.getRowModel().rows).toHaveLength(30);
     expect(table.getRowModel().rows[0]?.original).toBe(items[0]);
-    table.setSorting([{ id: "score", desc: true }]);
-    const scores = table.getRowModel().rows.map((row) => row.getValue<number>("score"));
+    table.setSorting([{ id: 'score', desc: true }]);
+    const scores = table.getRowModel().rows.map((row) => row.getValue<number>('score'));
     expect(scores).toEqual([...scores].sort((a, b) => b - a));
   });
 
-  it("groups and expands through table state (engine mode)", () => {
-    const { table, refresh } = vanillaTable("engine");
-    table.setGrouping(["team"]);
+  it('groups and expands through table state (engine mode)', () => {
+    const { table, refresh } = vanillaTable('engine');
+    table.setGrouping(['team']);
     refresh();
     const groups = table.getRowModel().rows;
     expect(groups).toHaveLength(2);
     expect(groups[0]?.getIsGrouped()).toBe(true);
-    expect(groups[0]?.getValue("score")).toBe(
+    expect(groups[0]?.getValue('score')).toBe(
       items
         .filter((item) => item.team === groups[0]?.groupingValue)
         .reduce((s, i) => s + i.score, 0),
@@ -94,26 +94,26 @@ describe("TanStack Table v8 adapter", () => {
     );
   });
 
-  it("reflects engine mutations in the row model", () => {
-    const { table, engine } = vanillaTable("engine");
-    const id = engine.data.resolveId(table.getRowModel().rows[3]?.id ?? "");
-    if (id === undefined) throw new Error("Row 3 is not an engine row.");
-    engine.data.update(id, { name: "edited" });
-    expect(table.getRowModel().rows[3]?.getValue("name")).toBe("edited");
+  it('reflects engine mutations in the row model', () => {
+    const { table, engine } = vanillaTable('engine');
+    const id = engine.data.resolveId(table.getRowModel().rows[3]?.id ?? '');
+    if (id === undefined) throw new Error('Row 3 is not an engine row.');
+    engine.data.update(id, { name: 'edited' });
+    expect(table.getRowModel().rows[3]?.getValue('name')).toBe('edited');
   });
 
-  it("paginates in the engine only when asked to", () => {
-    const { table, engine } = vanillaTable("engine");
+  it('paginates in the engine only when asked to', () => {
+    const { table, engine } = vanillaTable('engine');
     expect(engine.query.get().pagination).toBeUndefined();
     const sync = createTableSync(engine, table, { processing: { pagination: true } });
     table.setPagination({ pageIndex: 2, pageSize: 5 });
     sync();
-    expect(table.getRowModel().rows.map((row) => row.id)).toEqual(["10", "11", "12", "13", "14"]);
+    expect(table.getRowModel().rows.map((row) => row.id)).toEqual(['10', '11', '12', '13', '14']);
   });
 
-  it("keeps TanStack processing in compatibility mode", () => {
-    const { table } = vanillaTable("compatibility");
-    table.setSorting([{ id: "name", desc: true }]);
-    expect(table.getRowModel().rows[0]?.original.name).toBe("item29");
+  it('keeps TanStack processing in compatibility mode', () => {
+    const { table } = vanillaTable('compatibility');
+    table.setSorting([{ id: 'name', desc: true }]);
+    expect(table.getRowModel().rows[0]?.original.name).toBe('item29');
   });
 });

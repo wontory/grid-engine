@@ -1,150 +1,150 @@
-import * as checkbox from "@zag-js/checkbox";
-import { normalizeProps, useMachine } from "@zag-js/react";
-import type { ReactNode } from "react";
-import { useId } from "react";
+import * as checkbox from '@zag-js/checkbox';
+import { normalizeProps, useMachine } from '@zag-js/react';
+import type { ReactNode } from 'react';
+import { useId } from 'react';
 
-import { css, cx, sva } from "../../styled-system/css/index.js";
-import type { ControlSize } from "./button";
-import { Icon, icons } from "./icon";
+import { css, cx, sva } from '../../styled-system/css/index.js';
+import type { ControlSize } from './button';
+import { Icon, icons } from './icon';
 
 const checkboxRecipe = sva({
-  slots: ["root", "label", "control", "indicator", "hiddenInput"],
+  slots: ['root', 'label', 'control', 'indicator', 'hiddenInput'],
   base: {
     hiddenInput: {},
     root: {
-      display: "inline-flex",
-      alignItems: "center",
-      verticalAlign: "middle",
-      gap: "gap.related",
-      minHeight: "target.minimum",
-      color: "fg.neutral.default",
-      cursor: "pointer",
-      _readOnly: { cursor: "default" },
-      _disabled: { color: "fg.neutral.disabled", cursor: "not-allowed" },
+      display: 'inline-flex',
+      alignItems: 'center',
+      verticalAlign: 'middle',
+      gap: 'gap.related',
+      minHeight: 'target.minimum',
+      color: 'fg.neutral.default',
+      cursor: 'pointer',
+      _readOnly: { cursor: 'default' },
+      _disabled: { color: 'fg.neutral.disabled', cursor: 'not-allowed' },
     },
     label: {
-      userSelect: "none",
+      userSelect: 'none',
     },
     control: {
-      display: "inline-flex",
-      alignItems: "center",
-      justifyContent: "center",
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'center',
       flexShrink: 0,
-      rounded: "inset",
-      borderWidth: "divider",
-      borderStyle: "solid",
-      borderColor: "border.neutral.strong",
-      bg: "bg.raised.default",
-      outlineColor: "border.focus.default",
-      transitionProperty: "common",
-      transitionDuration: "interaction",
-      transitionTimingFunction: "interaction",
-      "&[data-active]:not([data-disabled], [data-readonly])": { transform: "scale(0.9)" },
-      "&:is(:hover, [data-hover]):not([data-disabled], [data-readonly], [data-invalid], [aria-invalid=true], [data-state=checked], [data-state=indeterminate])":
-        { borderColor: "fg.neutral.muted" },
+      rounded: 'inset',
+      borderWidth: 'divider',
+      borderStyle: 'solid',
+      borderColor: 'border.neutral.strong',
+      bg: 'bg.raised.default',
+      outlineColor: 'border.focus.default',
+      transitionProperty: 'common',
+      transitionDuration: 'interaction',
+      transitionTimingFunction: 'interaction',
+      '&[data-active]:not([data-disabled], [data-readonly])': { transform: 'scale(0.9)' },
+      '&:is(:hover, [data-hover]):not([data-disabled], [data-readonly], [data-invalid], [aria-invalid=true], [data-state=checked], [data-state=indeterminate])':
+        { borderColor: 'fg.neutral.muted' },
       _checked: {
-        bg: "bg.primary.default",
-        color: "fg.onPrimary.default",
-        borderColor: "bg.primary.default",
+        bg: 'bg.primary.default',
+        color: 'fg.onPrimary.default',
+        borderColor: 'bg.primary.default',
         _highContrast: {
-          bg: "system.highlight",
-          borderColor: "system.highlight",
-          color: "system.highlightText",
+          bg: 'system.highlight',
+          borderColor: 'system.highlight',
+          color: 'system.highlightText',
         },
-        _disabled: { bg: "bg.primary.disabled", borderColor: "bg.primary.disabled" },
+        _disabled: { bg: 'bg.primary.disabled', borderColor: 'bg.primary.disabled' },
       },
       _indeterminate: {
-        bg: "bg.primary.default",
-        color: "fg.onPrimary.default",
-        borderColor: "bg.primary.default",
+        bg: 'bg.primary.default',
+        color: 'fg.onPrimary.default',
+        borderColor: 'bg.primary.default',
         _highContrast: {
-          bg: "system.highlight",
-          borderColor: "system.highlight",
-          color: "system.highlightText",
+          bg: 'system.highlight',
+          borderColor: 'system.highlight',
+          color: 'system.highlightText',
         },
-        _disabled: { bg: "bg.primary.disabled", borderColor: "bg.primary.disabled" },
+        _disabled: { bg: 'bg.primary.disabled', borderColor: 'bg.primary.disabled' },
       },
       _focusVisible: {
-        outlineStyle: "solid",
-        outlineWidth: "focus",
-        outlineOffset: "padding.compact",
-        outlineColor: "border.focus.default",
+        outlineStyle: 'solid',
+        outlineWidth: 'focus',
+        outlineOffset: 'padding.compact',
+        outlineColor: 'border.focus.default',
       },
       _invalid: {
-        borderColor: "bg.error.default",
-        outlineStyle: "solid",
-        outlineWidth: "divider",
-        outlineOffset: "padding.none",
-        outlineColor: "bg.error.default",
+        borderColor: 'bg.error.default',
+        outlineStyle: 'solid',
+        outlineWidth: 'divider',
+        outlineOffset: 'padding.none',
+        outlineColor: 'bg.error.default',
         _focusVisible: {
-          outlineWidth: "focus",
-          outlineOffset: "padding.compact",
-          outlineColor: "border.focus.default",
+          outlineWidth: 'focus',
+          outlineOffset: 'padding.compact',
+          outlineColor: 'border.focus.default',
         },
       },
       _readOnly: {
-        bg: "bg.neutral.subtle",
-        borderStyle: "dashed",
-        _checked: { bg: "bg.primary.subtle", color: "fg.primary.default" },
-        _indeterminate: { bg: "bg.primary.subtle", color: "fg.primary.default" },
+        bg: 'bg.neutral.subtle',
+        borderStyle: 'dashed',
+        _checked: { bg: 'bg.primary.subtle', color: 'fg.primary.default' },
+        _indeterminate: { bg: 'bg.primary.subtle', color: 'fg.primary.default' },
       },
       _disabled: {
-        bg: "bg.raised.default",
-        borderColor: "border.neutral.muted",
-        _highContrast: { borderColor: "system.grayText", color: "system.grayText" },
+        bg: 'bg.raised.default',
+        borderColor: 'border.neutral.muted',
+        _highContrast: { borderColor: 'system.grayText', color: 'system.grayText' },
       },
     },
     indicator: {
-      display: "inline-flex",
-      alignItems: "center",
-      justifyContent: "center",
-      width: "fill",
-      height: "fill",
-      pointerEvents: "none",
-      "& svg": { width: "fill", height: "fill" },
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      width: 'fill',
+      height: 'fill',
+      pointerEvents: 'none',
+      '& svg': { width: 'fill', height: 'fill' },
     },
   },
   variants: {
     size: {
       xs: {
-        root: { gap: "gap.inline", textStyle: "label.s" },
-        control: { width: "icon.xs", height: "icon.xs" },
+        root: { gap: 'gap.inline', textStyle: 'label.s' },
+        control: { width: 'icon.xs', height: 'icon.xs' },
       },
       sm: {
-        root: { gap: "gap.inline", textStyle: "label.s" },
-        control: { width: "icon.sm", height: "icon.sm" },
+        root: { gap: 'gap.inline', textStyle: 'label.s' },
+        control: { width: 'icon.sm', height: 'icon.sm' },
       },
       md: {
-        root: { textStyle: "label.m" },
-        control: { width: "icon.sm", height: "icon.sm" },
+        root: { textStyle: 'label.m' },
+        control: { width: 'icon.sm', height: 'icon.sm' },
       },
       lg: {
-        root: { textStyle: "label.m" },
-        control: { width: "icon.md", height: "icon.md" },
+        root: { textStyle: 'label.m' },
+        control: { width: 'icon.md', height: 'icon.md' },
       },
       xl: {
-        root: { textStyle: "title.s" },
-        control: { width: "icon.lg", height: "icon.lg" },
+        root: { textStyle: 'title.s' },
+        control: { width: 'icon.lg', height: 'icon.lg' },
       },
     },
   },
-  defaultVariants: { size: "md" },
+  defaultVariants: { size: 'md' },
 });
 
 // Keeps the visually hidden input inside the label instead of the nearest scroll area.
-const anchor = css({ position: "relative" });
+const anchor = css({ position: 'relative' });
 
 export interface CheckboxProps {
-  checked: boolean | "indeterminate";
+  checked: boolean | 'indeterminate';
   onCheckedChange: (checked: boolean) => void;
   size?: ControlSize;
   disabled?: boolean;
   /** Visible label; without one, pass `aria-label`. */
   children?: ReactNode;
-  "aria-label"?: string;
+  'aria-label'?: string;
 }
 
-export function Checkbox({ size = "sm", ...props }: CheckboxProps) {
+export function Checkbox({ size = 'sm', ...props }: CheckboxProps) {
   const service = useMachine(checkbox.machine, {
     id: useId(),
     checked: props.checked,
@@ -165,22 +165,22 @@ export function Checkbox({ size = "sm", ...props }: CheckboxProps) {
           {props.children}
         </span>
       )}
-      <input {...api.getHiddenInputProps()} aria-label={props["aria-label"]} />
+      <input {...api.getHiddenInputProps()} aria-label={props['aria-label']} />
     </label>
   );
 }
 
 const visuallyHidden = css({
-  position: "absolute",
-  width: "[1px]",
-  height: "[1px]",
-  margin: "[-1px]",
-  overflow: "hidden",
-  clipPath: "inset(50%)",
-  whiteSpace: "nowrap",
+  position: 'absolute',
+  width: '[1px]',
+  height: '[1px]',
+  margin: '[-1px]',
+  overflow: 'hidden',
+  clipPath: 'inset(50%)',
+  whiteSpace: 'nowrap',
 });
 
-const row = checkboxRecipe({ size: "sm" });
+const row = checkboxRecipe({ size: 'sm' });
 
 /**
  * The same look as `Checkbox`, built on a native input with no state machine. Meant for places that
@@ -189,9 +189,9 @@ const row = checkboxRecipe({ size: "sm" });
 export function RowCheckbox(props: {
   checked: boolean;
   onChange: () => void;
-  "aria-label": string;
+  'aria-label': string;
 }) {
-  const state = props.checked ? "checked" : "unchecked";
+  const state = props.checked ? 'checked' : 'unchecked';
   return (
     <label className={cx(row.root, anchor)}>
       <input
@@ -199,7 +199,7 @@ export function RowCheckbox(props: {
         className={visuallyHidden}
         checked={props.checked}
         onChange={props.onChange}
-        aria-label={props["aria-label"]}
+        aria-label={props['aria-label']}
       />
       <span className={row.control} data-state={state}>
         {props.checked && (

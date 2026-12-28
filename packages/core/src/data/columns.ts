@@ -1,6 +1,6 @@
-import type { ColumnId, EngineColumn, IndexKind } from "../types";
-import { createKeyAccessor, rootField } from "../utils/path";
-import type { RowRecord } from "./record";
+import type { ColumnId, EngineColumn, IndexKind } from '../types';
+import { createKeyAccessor, rootField } from '../utils/path';
+import type { RowRecord } from './record';
 
 export interface CompiledColumn<TData> {
   readonly id: ColumnId;
@@ -20,7 +20,7 @@ function sameAccessor<TData>(a: EngineColumn<TData>, b: EngineColumn<TData>): bo
   return (
     a.accessorKey === b.accessorKey &&
     a.accessorFn === b.accessorFn &&
-    String(a.dependsOn ?? "") === String(b.dependsOn ?? "")
+    String(a.dependsOn ?? '') === String(b.dependsOn ?? '')
   );
 }
 
@@ -42,7 +42,7 @@ function compile<TData>(
     keyed = true;
   }
   const indexKinds =
-    def.index === undefined ? [] : typeof def.index === "string" ? [def.index] : def.index;
+    def.index === undefined ? [] : typeof def.index === 'string' ? [def.index] : def.index;
   return { id: def.id, def, read, deps, keyed, indexes: new Set(indexKinds), implicit, version };
 }
 
@@ -122,7 +122,7 @@ export class ColumnRegistry<TData> {
    * besides its columns. Kept across `define` like implicit columns.
    */
   fieldsColumn(fields: readonly string[]): CompiledColumn<TData> {
-    const id = `\u0000fields:${[...fields].sort().join(",")}`;
+    const id = `\u0000fields:${[...fields].sort().join(',')}`;
     let column = this.byId.get(id);
     if (!column) {
       column = compile(
@@ -142,7 +142,7 @@ export class ColumnRegistry<TData> {
   }
 
   readValue(column: CompiledColumn<TData>, data: TData): unknown {
-    if (column.keyed || data === null || typeof data !== "object") return column.read(data);
+    if (column.keyed || data === null || typeof data !== 'object') return column.read(data);
     let values = this.valueCache.get(data);
     if (!values) {
       values = new Map();

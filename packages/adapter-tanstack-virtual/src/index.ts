@@ -1,6 +1,6 @@
-import type { ColumnView, GridEngine, PinRegion, RowId, RowView } from "@grid-engine/core";
-import type { Range, VirtualItem, Virtualizer, VirtualizerOptions } from "@tanstack/virtual-core";
-import { defaultRangeExtractor } from "@tanstack/virtual-core";
+import type { ColumnView, GridEngine, PinRegion, RowId, RowView } from '@grid-engine/core';
+import type { Range, VirtualItem, Virtualizer, VirtualizerOptions } from '@tanstack/virtual-core';
+import { defaultRangeExtractor } from '@tanstack/virtual-core';
 
 export type RowSizeEstimate<TData> =
   | number
@@ -22,14 +22,14 @@ export function rowVirtualizerOptions<TData, TScrollElement extends Element | Wi
   input: RowVirtualizerInput<TData> = {},
 ): Pick<
   VirtualizerOptions<TScrollElement, Element>,
-  "count" | "estimateSize" | "getItemKey" | "onChange"
+  'count' | 'estimateSize' | 'getItemKey' | 'onChange'
 > {
   const estimate = input.estimateSize ?? 36;
   const { rows } = engine.access;
   return {
     count: rows.getCount(),
     estimateSize:
-      typeof estimate === "number"
+      typeof estimate === 'number'
         ? () => estimate
         : (index) => estimate(rows.getByIndex(index), index),
     getItemKey: itemKeyFor(engine),
@@ -62,7 +62,7 @@ function itemKeyFor<TData>(engine: GridEngine<TData>): (index: number) => string
 }
 
 export interface ColumnVirtualizerInput {
-  /** Region virtualized horizontally. Pinned regions are usually rendered in full. Default `"center"`. */
+  /** Region virtualized horizontally. Pinned regions are usually rendered in full. Default `'center'`. */
   region?: PinRegion;
 }
 
@@ -75,18 +75,18 @@ export function columnVirtualizerOptions<TData, TScrollElement extends Element |
   input: ColumnVirtualizerInput = {},
 ): Pick<
   VirtualizerOptions<TScrollElement, Element>,
-  "horizontal" | "count" | "estimateSize" | "getItemKey" | "paddingStart" | "paddingEnd"
+  'horizontal' | 'count' | 'estimateSize' | 'getItemKey' | 'paddingStart' | 'paddingEnd'
 > {
   const { columns } = engine.access;
-  const region = input.region ?? "center";
+  const region = input.region ?? 'center';
   const views = columns.getRegion(region).columns;
   return {
     horizontal: true,
     count: views.length,
     estimateSize: (index) => views[index]?.size ?? 0,
     getItemKey: (index) => views[index]?.id ?? index,
-    paddingStart: region === "center" ? columns.getRegion("left").totalSize : 0,
-    paddingEnd: region === "center" ? columns.getRegion("right").totalSize : 0,
+    paddingStart: region === 'center' ? columns.getRegion('left').totalSize : 0,
+    paddingEnd: region === 'center' ? columns.getRegion('right').totalSize : 0,
   };
 }
 
@@ -98,18 +98,18 @@ export function bindVirtualizer<TData, TScrollElement extends Element | Window>(
   engine: GridEngine<TData>,
   virtualizer: Virtualizer<TScrollElement, Element>,
   kind:
-    | { type: "rows"; input?: RowVirtualizerInput<TData> }
-    | { type: "columns"; input?: ColumnVirtualizerInput },
+    | { type: 'rows'; input?: RowVirtualizerInput<TData> }
+    | { type: 'columns'; input?: ColumnVirtualizerInput },
 ): () => void {
   let columnsVersion = engine.getVersion().columns;
   const apply = () => {
     const derived =
-      kind.type === "rows"
+      kind.type === 'rows'
         ? rowVirtualizerOptions<TData, TScrollElement>(engine, kind.input)
         : columnVirtualizerOptions<TData, TScrollElement>(engine, kind.input);
     virtualizer.setOptions({ ...virtualizer.options, ...derived });
     const version = engine.getVersion().columns;
-    if (kind.type === "columns" && version !== columnsVersion) {
+    if (kind.type === 'columns' && version !== columnsVersion) {
       columnsVersion = version;
       virtualizer.measure();
     }
@@ -157,9 +157,9 @@ export function getGridWindow<TData, TScrollElement extends Element | Window>(
     const row = rowAccess.getByIndex(item.index);
     if (row) rows.push({ item, row });
   }
-  const left = columns.getRegion("left").columns;
-  const right = columns.getRegion("right").columns;
-  const centerViews = columns.getRegion("center").columns;
+  const left = columns.getRegion('left').columns;
+  const right = columns.getRegion('right').columns;
+  const centerViews = columns.getRegion('center').columns;
   const center: VirtualColumn<TData>[] = [];
   if (columnVirtualizer) {
     for (const item of columnVirtualizer.getVirtualItems()) {

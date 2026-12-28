@@ -1,8 +1,8 @@
-import type { ColumnRegistry, CompiledColumn } from "../data/columns";
-import type { ColumnId, ColumnLayout, ColumnView, EngineColumn } from "../types";
-import { lowerBound } from "../utils/search";
+import type { ColumnRegistry, CompiledColumn } from '../data/columns';
+import type { ColumnId, ColumnLayout, ColumnView, EngineColumn } from '../types';
+import { lowerBound } from '../utils/search';
 
-export type PinRegion = "left" | "center" | "right";
+export type PinRegion = 'left' | 'center' | 'right';
 
 export interface ColumnRegion<TData> {
   readonly columns: readonly ColumnView<TData>[];
@@ -80,7 +80,7 @@ export class ColumnAccessorImpl<TData> implements ColumnAccessor<TData> {
     return regions.left.totalSize + regions.center.totalSize + regions.right.totalSize;
   }
 
-  findIndexAtOffset(offset: number, region: PinRegion = "center"): number {
+  findIndexAtOffset(offset: number, region: PinRegion = 'center'): number {
     const { starts, regions } = this.compute();
     const list = starts[region];
     if (list.length === 0) return -1;
@@ -167,7 +167,7 @@ export class ColumnAccessorImpl<TData> implements ColumnAccessor<TData> {
           id: column.id,
           index: all.length,
           regionIndex,
-          pinned: region === "center" ? false : region,
+          pinned: region === 'center' ? false : region,
           size,
           start: offset,
           column: column.def,
@@ -181,9 +181,9 @@ export class ColumnAccessorImpl<TData> implements ColumnAccessor<TData> {
       return { columns: views, totalSize: offset };
     };
     const regions = {
-      left: build(leftCols, "left"),
-      center: build(centerCols, "center"),
-      right: build(rightCols, "right"),
+      left: build(leftCols, 'left'),
+      center: build(centerCols, 'center'),
+      right: build(rightCols, 'right'),
     };
     this.computed = { all, byId, regions, starts };
     return this.computed;

@@ -1,27 +1,27 @@
-import type { ColumnLayout, GridEngine, RowId } from "@grid-engine/core";
-import type { Row, RowData, RowModel, Table } from "@tanstack/table-core";
-import { createRow } from "@tanstack/table-core";
+import type { ColumnLayout, GridEngine, RowId } from '@grid-engine/core';
+import type { Row, RowData, RowModel, Table } from '@tanstack/table-core';
+import { createRow } from '@tanstack/table-core';
 
-import type { ColumnDefLike } from "./columns";
-import { resolvedLeafColumns } from "./columns";
-import type { EngineExtension } from "./extension";
-import { setupExtensions } from "./extension";
-import type { EngineRowData } from "./markers";
-import { getEngineRowView } from "./markers";
-import { createEngineRowModelBuilder } from "./row-model";
-import type { EngineProcessing, TableStateLike, ToEngineQueryOptions } from "./state";
-import { ENGINE_OWNS_ALL, createQuerySync } from "./state";
+import type { ColumnDefLike } from './columns';
+import { resolvedLeafColumns } from './columns';
+import type { EngineExtension } from './extension';
+import { setupExtensions } from './extension';
+import type { EngineRowData } from './markers';
+import { getEngineRowView } from './markers';
+import { createEngineRowModelBuilder } from './row-model';
+import type { EngineProcessing, TableStateLike, ToEngineQueryOptions } from './state';
+import { createQuerySync, ENGINE_OWNS_ALL } from './state';
 
 /**
  * How the table and the engine split the work.
  *
- * - `"engine"` (Optimized Row Model Path): the engine filters, sorts, groups, expands and
+ * - `'engine'` (Optimized Row Model Path): the engine filters, sorts, groups, expands and
  *   paginates; the table receives the final rows through `getCoreRowModel` and its own processing
  *   is switched off with the `manual*` options.
- * - `"compatibility"`: the table keeps its regular row models; the engine provides the data, row
+ * - `'compatibility'`: the table keeps its regular row models; the engine provides the data, row
  *   identity, child rows (lazy loading included) and mutations.
  */
-export type EngineTableMode = "engine" | "compatibility";
+export type EngineTableMode = 'engine' | 'compatibility';
 
 const EMPTY: never[] = [];
 
@@ -52,7 +52,7 @@ function isMutableArray<T>(items: readonly T[]): items is T[] {
 }
 
 function tableRows<T>(items: readonly T[]): T[] {
-  if (!isMutableArray(items)) throw new TypeError("Expected an array of rows.");
+  if (!isMutableArray(items)) throw new TypeError('Expected an array of rows.');
   return items;
 }
 
@@ -87,7 +87,7 @@ export function createEngineTableOptions<TData extends RowData>(
   rowCount?: number;
 } {
   const getRowId = (row: TData, index: number) => String(engine.getRowId(row, index));
-  if ((input.mode ?? "engine") === "compatibility") {
+  if ((input.mode ?? 'engine') === 'compatibility') {
     return {
       data: tableRows(engine.data.getRootData()),
       getRowId,
@@ -142,8 +142,8 @@ export function createTableStateSync<TData>(
   const syncQuery = createQuerySync(engine);
   let lastExpanded: unknown;
   return (state, options = {}) => {
-    const mode = options.mode ?? "engine";
-    if (mode === "engine") {
+    const mode = options.mode ?? 'engine';
+    if (mode === 'engine') {
       syncQuery(state, { ...options, processing: { ...ENGINE_OWNS_ALL, ...options.processing } });
     } else if (state.expanded !== undefined && state.expanded !== lastExpanded) {
       lastExpanded = state.expanded;

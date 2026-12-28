@@ -1,8 +1,8 @@
-import type { ColumnRegistry } from "../data/columns";
-import type { RowStore } from "../data/store";
-import type { IndexManager } from "../index/indexes";
-import type { ColumnId, RowId } from "../types";
-import type { Metrics } from "./metrics";
+import type { ColumnRegistry } from '../data/columns';
+import type { RowStore } from '../data/store';
+import type { IndexManager } from '../index/indexes';
+import type { ColumnId, RowId } from '../types';
+import type { Metrics } from './metrics';
 
 /** Shared internals handed to every layer. Not part of the public API. */
 export interface EngineContext<TData> {

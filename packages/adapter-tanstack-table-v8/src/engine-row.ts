@@ -109,7 +109,7 @@ export function createEngineRowSource<TData>(
 }
 
 export function readPath(key: string): (row: unknown) => unknown {
-  const parts = key.split(".");
+  const parts = key.split('.');
   return (row) => {
     let current: unknown = row;
     for (const part of parts) {

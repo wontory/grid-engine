@@ -1,7 +1,7 @@
-import type { ColumnLayout, EngineColumn, EngineQuery, GridEngine } from "@grid-engine/core";
+import type { ColumnLayout, EngineColumn, EngineQuery, GridEngine } from '@grid-engine/core';
 
-import type { ColumnDefLike } from "./columns";
-import type { TableStateLike } from "./state";
+import type { ColumnDefLike } from './columns';
+import type { TableStateLike } from './state';
 
 /** What an engine extension sees of one table wiring. */
 export interface EngineExtensionContext<TData> {

@@ -1,5 +1,5 @@
-import type { FilterOperator } from "../types";
-import { isNil, normalizeKey, toComparableNumber } from "./compare";
+import type { FilterOperator } from '../types';
+import { isNil, normalizeKey, toComparableNumber } from './compare';
 
 /**
  * Pure filter matching shared by the main thread and the worker runtime. Must not close over any
@@ -7,29 +7,29 @@ import { isNil, normalizeKey, toComparableNumber } from "./compare";
  */
 
 export function inferOperator(value: unknown): FilterOperator {
-  if (typeof value === "string") return "contains";
+  if (typeof value === 'string') return 'contains';
   if (Array.isArray(value)) {
     const looksLikeRange =
       value.length === 2 &&
       value.every(
-        (entry) => isNil(entry) || entry === "" || toComparableNumber(entry) !== undefined,
+        (entry) => isNil(entry) || entry === '' || toComparableNumber(entry) !== undefined,
       );
-    return looksLikeRange ? "between" : "in";
+    return looksLikeRange ? 'between' : 'in';
   }
-  return "equals";
+  return 'equals';
 }
 
 function isEmptyValue(value: unknown): boolean {
-  return isNil(value) || value === "" || (Array.isArray(value) && value.length === 0);
+  return isNil(value) || value === '' || (Array.isArray(value) && value.length === 0);
 }
 
 function text(value: unknown, caseSensitive: boolean): string {
-  const out = isNil(value) ? "" : String(value);
+  const out = isNil(value) ? '' : String(value);
   return caseSensitive ? out : out.toLowerCase();
 }
 
 function boundOf(value: unknown): number | undefined {
-  if (isNil(value) || value === "") return undefined;
+  if (isNil(value) || value === '') return undefined;
   return toComparableNumber(value);
 }
 
@@ -65,56 +65,56 @@ export function prepareFilter(
 
 export function matchPrepared(filter: PreparedFilter, cell: unknown): boolean {
   switch (filter.operator) {
-    case "equals":
+    case 'equals':
       return normalizeKey(cell) === filter.value;
-    case "notEquals":
+    case 'notEquals':
       return normalizeKey(cell) !== filter.value;
-    case "contains":
+    case 'contains':
       return text(cell, filter.caseSensitive).includes(filter.text);
-    case "notContains":
+    case 'notContains':
       return !text(cell, filter.caseSensitive).includes(filter.text);
-    case "startsWith":
+    case 'startsWith':
       return text(cell, filter.caseSensitive).startsWith(filter.text);
-    case "endsWith":
+    case 'endsWith':
       return text(cell, filter.caseSensitive).endsWith(filter.text);
-    case "gt":
-    case "gte":
-    case "lt":
-    case "lte": {
+    case 'gt':
+    case 'gte':
+    case 'lt':
+    case 'lte': {
       const n = toComparableNumber(cell);
       if (n === undefined || filter.number === undefined) return false;
-      if (filter.operator === "gt") return n > filter.number;
-      if (filter.operator === "gte") return n >= filter.number;
-      if (filter.operator === "lt") return n < filter.number;
+      if (filter.operator === 'gt') return n > filter.number;
+      if (filter.operator === 'gte') return n >= filter.number;
+      if (filter.operator === 'lt') return n < filter.number;
       return n <= filter.number;
     }
-    case "between": {
+    case 'between': {
       const n = toComparableNumber(cell);
       if (n === undefined) return false;
       if (filter.min !== undefined && n < filter.min) return false;
       if (filter.max !== undefined && n > filter.max) return false;
       return true;
     }
-    case "in":
+    case 'in':
       return filter.set ? filter.set.has(normalizeKey(cell)) : normalizeKey(cell) === filter.value;
-    case "notIn":
+    case 'notIn':
       return filter.set ? !filter.set.has(normalizeKey(cell)) : normalizeKey(cell) !== filter.value;
-    case "isEmpty":
+    case 'isEmpty':
       return isEmptyValue(cell);
-    case "isNotEmpty":
+    case 'isNotEmpty':
       return !isEmptyValue(cell);
-    case "arrIncludes":
+    case 'arrIncludes':
       return Array.isArray(cell) && cell.some((entry) => normalizeKey(entry) === filter.value);
   }
 }
 
 /** True when the filter does not restrict anything (TanStack removes such filters too). */
 export function isNoopFilter(operator: FilterOperator, value: unknown): boolean {
-  if (operator === "isEmpty" || operator === "isNotEmpty") return false;
+  if (operator === 'isEmpty' || operator === 'isNotEmpty') return false;
   if (value === undefined) return true;
-  if (typeof value === "string" && value === "" && operator !== "equals") return true;
-  if (operator === "between" && Array.isArray(value)) {
-    return value.every((entry) => isNil(entry) || entry === "");
+  if (typeof value === 'string' && value === '' && operator !== 'equals') return true;
+  if (operator === 'between' && Array.isArray(value)) {
+    return value.every((entry) => isNil(entry) || entry === '');
   }
   return false;
 }

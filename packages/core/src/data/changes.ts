@@ -1,5 +1,5 @@
-import type { RowId } from "../types";
-import type { RowRecord } from "./record";
+import type { RowId } from '../types';
+import type { RowRecord } from './record';
 
 export interface RowUpdate<TData> {
   /** Record before the first update in this change set. */

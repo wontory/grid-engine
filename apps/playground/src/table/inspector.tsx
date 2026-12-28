@@ -1,59 +1,59 @@
-import type { GridEngine } from "@grid-engine/core";
-import { useEngineQueryState, useEngineVersion } from "@grid-engine/react";
-import type { ReactNode } from "react";
-import { Fragment, memo } from "react";
+import type { GridEngine } from '@grid-engine/core';
+import { useEngineQueryState, useEngineVersion } from '@grid-engine/react';
+import type { ReactNode } from 'react';
+import { Fragment, memo } from 'react';
 
-import { css } from "../../styled-system/css/index.js";
-import type { Config } from "../App";
-import type { Trade } from "../data/trades";
-import { Badge } from "../ui/badge";
-import { Button } from "../ui/button";
-import { Checkbox } from "../ui/checkbox";
-import { Hint, Section } from "../ui/section";
-import { Separator } from "../ui/separator";
-import { Switch } from "../ui/switch";
-import { Tabs } from "../ui/tabs";
-import { infoOf } from "./columns";
-import { memoIgnoringTable } from "./memo";
-import type { Rules } from "./rules";
-import type { Table, TableState } from "./types";
+import { css } from '../../styled-system/css/index.js';
+import type { Config } from '../App';
+import type { Trade } from '../data/trades';
+import { Badge } from '../ui/badge';
+import { Button } from '../ui/button';
+import { Checkbox } from '../ui/checkbox';
+import { Hint, Section } from '../ui/section';
+import { Separator } from '../ui/separator';
+import { Switch } from '../ui/switch';
+import { Tabs } from '../ui/tabs';
+import { infoOf } from './columns';
+import { memoIgnoringTable } from './memo';
+import type { Rules } from './rules';
+import type { Table, TableState } from './types';
 
 const s = {
   side: css({
-    display: "flex",
-    flexDirection: "column",
-    flex: "[0 0 360px]",
-    minHeight: "0",
-    borderInlineStartWidth: "divider",
-    borderInlineStartStyle: "solid",
-    borderInlineStartColor: "border.neutral.muted",
-    bg: "bg.raised.default",
+    display: 'flex',
+    flexDirection: 'column',
+    flex: '[0 0 360px]',
+    minHeight: '0',
+    borderInlineStartWidth: 'divider',
+    borderInlineStartStyle: 'solid',
+    borderInlineStartColor: 'border.neutral.muted',
+    bg: 'bg.raised.default',
   }),
-  tabs: css({ flex: "1" }),
-  list: css({ display: "flex", flexDirection: "column", gap: "gap.inline" }),
+  tabs: css({ flex: '1' }),
+  list: css({ display: 'flex', flexDirection: 'column', gap: 'gap.inline' }),
   grid: css({
-    display: "grid",
-    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-    gap: "gap.inline",
+    display: 'grid',
+    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+    gap: 'gap.inline',
   }),
   table: css({
-    width: "fill",
-    borderCollapse: "collapse",
-    textStyle: "body.m",
-    fontVariantNumeric: "tabular-nums",
-    "& td": {
-      paddingBlock: "padding.compact",
-      borderBlockEndWidth: "divider",
-      borderBlockEndStyle: "solid",
-      borderBlockEndColor: "border.neutral.muted",
-      color: "fg.neutral.muted",
+    width: 'fill',
+    borderCollapse: 'collapse',
+    textStyle: 'body.m',
+    fontVariantNumeric: 'tabular-nums',
+    '& td': {
+      paddingBlock: 'padding.compact',
+      borderBlockEndWidth: 'divider',
+      borderBlockEndStyle: 'solid',
+      borderBlockEndColor: 'border.neutral.muted',
+      color: 'fg.neutral.muted',
     },
-    "& td:last-child": {
-      textAlign: "end",
-      textStyle: "code",
-      color: "fg.neutral.default",
-      whiteSpace: "nowrap",
-      paddingInlineStart: "gap.related",
+    '& td:last-child': {
+      textAlign: 'end',
+      textStyle: 'code',
+      color: 'fg.neutral.default',
+      whiteSpace: 'nowrap',
+      paddingInlineStart: 'gap.related',
     },
   }),
 };
@@ -86,7 +86,7 @@ function InspectorView(props: {
   const groupable = leafColumns.filter((column) => infoOf(column.columnDef.meta)?.groupable);
   const visible = leafColumns.filter((column) => state.columnVisibility[column.id] !== false);
   const hidden = leafColumns.length - visible.length;
-  const metrics = leafColumns.filter((column) => column.parent?.id === "metrics");
+  const metrics = leafColumns.filter((column) => column.parent?.id === 'metrics');
   const activeRules = Object.values(rules).filter(Boolean).length;
 
   const view = stack({
@@ -123,7 +123,7 @@ function InspectorView(props: {
                 }
               >
                 {String(column.columnDef.header)}
-                {level >= 0 && state.grouping.length > 1 ? ` · level ${level + 1}` : ""}
+                {level >= 0 && state.grouping.length > 1 ? ` · level ${level + 1}` : ''}
               </Checkbox>
             );
           })}
@@ -135,7 +135,7 @@ function InspectorView(props: {
       <Section
         title="Columns"
         action={
-          <Badge tone={hidden > 0 ? "info" : "neutral"}>
+          <Badge tone={hidden > 0 ? 'info' : 'neutral'}>
             {hidden > 0 ? `${hidden} hidden` : leafColumns.length}
           </Badge>
         }
@@ -218,8 +218,8 @@ function InspectorView(props: {
       <Section
         title="Execution"
         action={
-          <Badge tone={config.worker ? "success" : "warning"}>
-            {config.worker ? "worker" : "main thread"}
+          <Badge tone={config.worker ? 'success' : 'warning'}>
+            {config.worker ? 'worker' : 'main thread'}
           </Badge>
         }
       >
@@ -247,9 +247,9 @@ function InspectorView(props: {
         value={props.tab}
         onValueChange={props.onTab}
         items={[
-          { value: "view", label: "View", content: view },
-          { value: "rules", label: "Rules", content: rulesTab },
-          { value: "engine", label: "Engine", content: engineTab },
+          { value: 'view', label: 'View', content: view },
+          { value: 'rules', label: 'Rules', content: rulesTab },
+          { value: 'engine', label: 'Engine', content: engineTab },
         ]}
       />
     </aside>
@@ -260,11 +260,11 @@ export const Inspector = memoIgnoringTable(InspectorView);
 
 /** Chromium's non-standard `performance.memory`, when available. */
 function usedHeapMb(): number | undefined {
-  if (!("memory" in performance)) return undefined;
+  if (!('memory' in performance)) return undefined;
   const { memory } = performance;
-  if (typeof memory !== "object" || memory === null || !("usedJSHeapSize" in memory))
+  if (typeof memory !== 'object' || memory === null || !('usedJSHeapSize' in memory))
     return undefined;
-  return typeof memory.usedJSHeapSize === "number"
+  return typeof memory.usedJSHeapSize === 'number'
     ? Math.round(memory.usedJSHeapSize / 1048576)
     : undefined;
 }
@@ -275,18 +275,18 @@ const Stats = memo(function Stats({ engine }: { engine: GridEngine<Trade> }) {
   const { queries, cache, mutations, worker } = engine.getMetrics();
   const heap = usedHeapMb();
   const rows: [string, ReactNode][] = [
-    ["Last query", `${queries.lastTimings.total.toFixed(1)} ms`],
-    ["Ran on", query.location ?? "main"],
-    ["Strategy", queries.lastStrategy],
-    ["Queries (full / incremental)", `${queries.full} / ${queries.incremental}`],
-    ["Cache (hits / misses)", `${queries.cacheHits} / ${queries.cacheMisses}`],
-    ["Cached results", cache.entries],
-    ["Worker requests", worker.requests],
-    ["Worker latency", `${worker.lastLatencyMs.toFixed(1)} ms`],
-    ["Rows changed", mutations.rows.toLocaleString()],
-    ["Last commit", `${mutations.lastCommitMs.toFixed(2)} ms`],
+    ['Last query', `${queries.lastTimings.total.toFixed(1)} ms`],
+    ['Ran on', query.location ?? 'main'],
+    ['Strategy', queries.lastStrategy],
+    ['Queries (full / incremental)', `${queries.full} / ${queries.incremental}`],
+    ['Cache (hits / misses)', `${queries.cacheHits} / ${queries.cacheMisses}`],
+    ['Cached results', cache.entries],
+    ['Worker requests', worker.requests],
+    ['Worker latency', `${worker.lastLatencyMs.toFixed(1)} ms`],
+    ['Rows changed', mutations.rows.toLocaleString()],
+    ['Last commit', `${mutations.lastCommitMs.toFixed(2)} ms`],
   ];
-  if (heap !== undefined) rows.push(["JS heap", `${heap} MB`]);
+  if (heap !== undefined) rows.push(['JS heap', `${heap} MB`]);
   return (
     <table className={s.table}>
       <tbody>

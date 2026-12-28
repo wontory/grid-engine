@@ -1,6 +1,6 @@
-import type { EngineColumn, GridEngine } from "@grid-engine/core";
-import type { RowData, Table, TableOptions } from "@tanstack/react-table";
-import { getCoreRowModel, useReactTable } from "@tanstack/react-table";
+import type { EngineColumn, GridEngine } from '@grid-engine/core';
+import type { RowData, Table, TableOptions } from '@tanstack/react-table';
+import { getCoreRowModel, useReactTable } from '@tanstack/react-table';
 import {
   useCallback,
   useEffect,
@@ -8,29 +8,29 @@ import {
   useMemo,
   useState,
   useSyncExternalStore,
-} from "react";
+} from 'react';
 
-import { resolvedLeafColumns, toEngineColumns, withEngineAccessors } from "../columns";
-import type { EngineTableMode } from "../engine-table";
+import { resolvedLeafColumns, toEngineColumns, withEngineAccessors } from '../columns';
+import type { EngineTableMode } from '../engine-table';
 import {
   createEngineTableOptions,
   createTableStateSync,
   engineCoreRowModel,
-} from "../engine-table";
-import type { EngineExtension } from "../extension";
-import { setupExtensions, withExtensionColumns } from "../extension";
-import type { EngineProcessing } from "../state";
+} from '../engine-table';
+import type { EngineExtension } from '../extension';
+import { setupExtensions, withExtensionColumns } from '../extension';
+import type { EngineProcessing } from '../state';
 
-const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 export type UseEngineTableOptions<TData extends RowData> = Omit<
   TableOptions<TData>,
-  "data" | "getCoreRowModel"
+  'data' | 'getCoreRowModel'
 > & {
-  /** Defaults to `"engine"`. */
+  /** Defaults to `'engine'`. */
   mode?: EngineTableMode;
   /** Compatibility mode only. Defaults to TanStack's `getCoreRowModel()`. */
-  getCoreRowModel?: TableOptions<TData>["getCoreRowModel"];
+  getCoreRowModel?: TableOptions<TData>['getCoreRowModel'];
   /**
    * Engine mode: stages the engine owns. A stage set to `false` stays with the table, which then
    * needs its row model for it (e.g. `getSortedRowModel`).
@@ -47,7 +47,7 @@ export type UseEngineTableOptions<TData extends RowData> = Omit<
   data?: readonly TData[];
   /**
    * Engine mode: same-render consistency for synchronous engines. Table state (and `data`) is
-   * applied when the table reads its rows, so with `execution: { mode: "sync" }` (or a run below
+   * applied when the table reads its rows, so with `execution: { mode: 'sync' }` (or a run below
    * the async threshold without a worker) `getRowModel()` reflects new state in the same render.
    * Engine events it causes are delivered after the render. Defaults to `false`.
    */
@@ -118,7 +118,7 @@ export function useEngineTable<TData extends RowData>(
   options: UseEngineTableOptions<TData>,
 ): Table<TData> {
   const {
-    mode = "engine",
+    mode = 'engine',
     processing,
     includeDetailRows,
     columns,
@@ -127,8 +127,8 @@ export function useEngineTable<TData extends RowData>(
     syncInRender: syncInRenderOption,
     ...rest
   } = options;
-  const syncInRender = syncInRenderOption === true && mode === "engine";
-  const data = mode === "engine" ? dataOption : undefined;
+  const syncInRender = syncInRenderOption === true && mode === 'engine';
+  const data = mode === 'engine' ? dataOption : undefined;
   const [wiring] = useState(() => new Wiring());
   // Kept stable while its fields are unchanged: engine columns and extensions derive from it.
   const [defaults] = useState(() => new StableFields<NonNullable<typeof rest.defaultColumn>>());
@@ -141,7 +141,7 @@ export function useEngineTable<TData extends RowData>(
 
   const hooks = useMemo(
     () =>
-      mode === "engine"
+      mode === 'engine'
         ? setupExtensions(extensions, {
             engine,
             columns: resolvedColumns,
@@ -152,7 +152,7 @@ export function useEngineTable<TData extends RowData>(
   );
   const tableColumns = useMemo(
     () =>
-      mode === "engine"
+      mode === 'engine'
         ? withEngineAccessors(columns, engine, {
             ...(defaultColumn ? { defaultColumn } : {}),
             ...(sortDescFirst === undefined ? {} : { sortDescFirst }),

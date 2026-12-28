@@ -1,32 +1,32 @@
-import { css } from "../../styled-system/css/index.js";
-import { Badge } from "../ui/badge";
-import { Button } from "../ui/button";
-import { Separator } from "../ui/separator";
-import { TextInput } from "../ui/text-input";
-import { Icon, icons } from "../ui/icon";
-import { initialPinning } from "./columns";
-import type { Table, TableState } from "./types";
-import { memoIgnoringTable } from "./memo";
+import { css } from '../../styled-system/css/index.js';
+import { Badge } from '../ui/badge';
+import { Button } from '../ui/button';
+import { Icon, icons } from '../ui/icon';
+import { Separator } from '../ui/separator';
+import { TextInput } from '../ui/text-input';
+import { initialPinning } from './columns';
+import { memoIgnoringTable } from './memo';
+import type { Table, TableState } from './types';
 
 const s = {
   toolbar: css({
-    display: "flex",
-    alignItems: "center",
-    gap: "gap.distinct",
-    minHeight: "control.xl",
-    minWidth: "0",
-    paddingInline: "padding.surface",
-    borderBlockEndWidth: "divider",
-    borderBlockEndStyle: "solid",
-    borderBlockEndColor: "border.neutral.muted",
-    bg: "bg.raised.default",
-    whiteSpace: "nowrap",
-    flexShrink: "0",
-    overflowX: "auto",
-    "& > *": { flexShrink: "0" },
+    display: 'flex',
+    alignItems: 'center',
+    gap: 'gap.distinct',
+    minHeight: 'control.xl',
+    minWidth: '0',
+    paddingInline: 'padding.surface',
+    borderBlockEndWidth: 'divider',
+    borderBlockEndStyle: 'solid',
+    borderBlockEndColor: 'border.neutral.muted',
+    bg: 'bg.raised.default',
+    whiteSpace: 'nowrap',
+    flexShrink: '0',
+    overflowX: 'auto',
+    '& > *': { flexShrink: '0' },
   }),
-  search: css({ width: "[280px]", flex: "none" }),
-  spacer: css({ flex: "1" }),
+  search: css({ width: '[280px]', flex: 'none' }),
+  spacer: css({ flex: '1' }),
 };
 
 function ToolbarView(props: {
@@ -45,7 +45,7 @@ function ToolbarView(props: {
     state.sorting.length > 0 ||
     state.columnFilters.length > 0 ||
     state.grouping.length > 0 ||
-    (typeof state.globalFilter === "string" && state.globalFilter !== "") ||
+    (typeof state.globalFilter === 'string' && state.globalFilter !== '') ||
     state.columnOrder.length > 0 ||
     hidden > 0 ||
     Object.keys(state.columnSizing).length > 0;
@@ -58,7 +58,7 @@ function ToolbarView(props: {
           type="search"
           placeholder="Search symbol, desk, side or trader"
           aria-label="Search"
-          value={typeof state.globalFilter === "string" ? state.globalFilter : ""}
+          value={typeof state.globalFilter === 'string' ? state.globalFilter : ''}
           onChange={(event) => table.setGlobalFilter(event.target.value)}
         />
       </div>
@@ -95,7 +95,7 @@ function ToolbarView(props: {
         tone="primary"
         disabled={!viewChanged}
         onClick={() => {
-          table.setGlobalFilter("");
+          table.setGlobalFilter('');
           table.setColumnFilters([]);
           table.setSorting([]);
           table.setGrouping([]);

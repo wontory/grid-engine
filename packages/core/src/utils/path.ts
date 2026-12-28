@@ -5,10 +5,10 @@ function isPropertyReadable(value: unknown): value is Readonly<Record<string, un
 
 /** Reads `a.b.c` style paths. Keys without dots take the fast path. */
 export function createKeyAccessor(key: string): (row: unknown) => unknown {
-  if (!key.includes(".")) {
+  if (!key.includes('.')) {
     return (row) => (isPropertyReadable(row) ? row[key] : undefined);
   }
-  const parts = key.split(".");
+  const parts = key.split('.');
   return (row) => {
     let current: unknown = row;
     for (const part of parts) {
@@ -21,6 +21,6 @@ export function createKeyAccessor(key: string): (row: unknown) => unknown {
 
 /** Top-level field a key path depends on. */
 export function rootField(key: string): string {
-  const dot = key.indexOf(".");
+  const dot = key.indexOf('.');
   return dot === -1 ? key : key.slice(0, dot);
 }

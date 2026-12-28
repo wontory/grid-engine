@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
-import { createGridEngine } from "@grid-engine/core";
-import type { ColumnDef, Table } from "@tanstack/react-table";
-import { act, cleanup, render, screen } from "@testing-library/react";
-import { StrictMode, useEffect, useState } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { createGridEngine } from '@grid-engine/core';
+import type { ColumnDef, Table } from '@tanstack/react-table';
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { StrictMode, useEffect, useState } from 'react';
+import { afterEach, describe, expect, it } from 'vitest';
 
-import type { EngineRow } from "../src/functions";
-import { engineFunctions } from "../src/functions";
-import { useEngineTable } from "../src/react";
+import type { EngineRow } from '../src/functions';
+import { engineFunctions } from '../src/functions';
+import { useEngineTable } from '../src/react';
 
 interface Item {
   id: number;
@@ -16,14 +16,14 @@ interface Item {
 }
 
 const items: Item[] = [
-  { id: 1, name: "one", score: 30 },
-  { id: 2, name: "two", score: 10 },
-  { id: 3, name: "three", score: 20 },
+  { id: 1, name: 'one', score: 30 },
+  { id: 2, name: 'two', score: 10 },
+  { id: 3, name: 'three', score: 20 },
 ];
 
 const columns: ColumnDef<Item>[] = [
-  { accessorKey: "name", header: "Name" },
-  { accessorKey: "score", header: "Score" },
+  { accessorKey: 'name', header: 'Name' },
+  { accessorKey: 'score', header: 'Score' },
 ];
 
 let current: Table<Item> | undefined;
@@ -37,14 +37,14 @@ function Grid({ engine }: { engine: ReturnType<typeof createGridEngine<Item>> })
     <ul>
       {table.getRowModel().rows.map((row) => (
         <li key={row.id} data-testid="row">
-          {row.getValue<string>("name")}:{row.getValue<number>("score")}
+          {row.getValue<string>('name')}:{row.getValue<number>('score')}
         </li>
       ))}
     </ul>
   );
 }
 
-const rows = () => screen.getAllByTestId("row").map((node) => node.textContent);
+const rows = () => screen.getAllByTestId('row').map((node) => node.textContent);
 
 const atLeast = (row: EngineRow<Item>, columnId: string, value: number) =>
   Number(row.getValue(columnId)) >= value;
@@ -55,20 +55,20 @@ afterEach(() => {
   current = undefined;
 });
 
-describe("useEngineTable (v8)", () => {
-  it("renders engine rows and follows table sorting state", () => {
+describe('useEngineTable (v8)', () => {
+  it('renders engine rows and follows table sorting state', () => {
     const engine = createGridEngine<Item>({ data: items });
     render(<Grid engine={engine} />);
-    expect(rows()).toEqual(["one:30", "two:10", "three:20"]);
-    act(() => current?.setSorting([{ id: "score", desc: true }]));
-    expect(rows()).toEqual(["one:30", "three:20", "two:10"]);
+    expect(rows()).toEqual(['one:30', 'two:10', 'three:20']);
+    act(() => current?.setSorting([{ id: 'score', desc: true }]));
+    expect(rows()).toEqual(['one:30', 'three:20', 'two:10']);
   });
 
-  it("re-renders on engine mutations", () => {
+  it('re-renders on engine mutations', () => {
     const engine = createGridEngine<Item>({ data: items });
     render(<Grid engine={engine} />);
     act(() => engine.data.delete(1));
-    expect(rows()).toEqual(["two:10", "three:20"]);
+    expect(rows()).toEqual(['two:10', 'three:20']);
   });
 
   it("applies an inline defaultColumn and the table's sortDescFirst", () => {
@@ -92,7 +92,7 @@ describe("useEngineTable (v8)", () => {
         <ul>
           {instance.getRowModel().rows.map((row) => (
             <li key={row.id} data-testid="row">
-              {row.getValue<string>("name")}:{row.getValue<number>("score")}
+              {row.getValue<string>('name')}:{row.getValue<number>('score')}
             </li>
           ))}
         </ul>
@@ -100,17 +100,17 @@ describe("useEngineTable (v8)", () => {
     }
 
     render(<DefaultsGrid />);
-    act(() => table?.setColumnFilters([{ id: "score", value: 20 }]));
-    expect(rows()).toEqual(["one:30", "three:20"]);
-    expect(table?.getColumn("name")?.getFirstSortDir()).toBe("desc");
+    act(() => table?.setColumnFilters([{ id: 'score', value: 20 }]));
+    expect(rows()).toEqual(['one:30', 'three:20']);
+    expect(table?.getColumn('name')?.getFirstSortDir()).toBe('desc');
     // A new but equal defaultColumn object does not redefine the engine columns.
     const columnsVersion = engine.getVersion().columns;
     act(() => rerender?.());
     expect(engine.getVersion().columns).toBe(columnsVersion);
   });
 
-  it("reflects new table state and data in the same render with syncInRender", () => {
-    const engine = createGridEngine<Item>({ execution: { mode: "sync" } });
+  it('reflects new table state and data in the same render with syncInRender', () => {
+    const engine = createGridEngine<Item>({ execution: { mode: 'sync' } });
     const renders: string[][] = [];
     const published: string[][] = [];
     let table: Table<Item> | undefined;
@@ -126,7 +126,7 @@ describe("useEngineTable (v8)", () => {
         replaceData = set;
         published.push(ids);
       }, [instance, set, ids]);
-      return <span>{ids.join(",")}</span>;
+      return <span>{ids.join(',')}</span>;
     }
 
     render(
@@ -134,17 +134,17 @@ describe("useEngineTable (v8)", () => {
         <SyncGrid />
       </StrictMode>,
     );
-    expect(renders.at(-1)).toEqual(["1", "2", "3"]);
+    expect(renders.at(-1)).toEqual(['1', '2', '3']);
     const before = renders.length;
     const publishedBefore = published.length;
-    act(() => table?.setColumnFilters([{ id: "name", value: "t" }]));
+    act(() => table?.setColumnFilters([{ id: 'name', value: 't' }]));
     const after = renders.slice(before);
     expect(after.length).toBeGreaterThan(0);
-    for (const ids of after) expect(ids).toEqual(["2", "3"]);
-    expect(published.slice(publishedBefore)).toEqual([["2", "3"]]);
+    for (const ids of after) expect(ids).toEqual(['2', '3']);
+    expect(published.slice(publishedBefore)).toEqual([['2', '3']]);
 
     const dataBefore = renders.length;
-    act(() => replaceData?.([...items, { id: 4, name: "ten", score: 1 }]));
-    for (const ids of renders.slice(dataBefore)) expect(ids).toEqual(["2", "3", "4"]);
+    act(() => replaceData?.([...items, { id: 4, name: 'ten', score: 1 }]));
+    for (const ids of renders.slice(dataBefore)) expect(ids).toEqual(['2', '3', '4']);
   });
 });

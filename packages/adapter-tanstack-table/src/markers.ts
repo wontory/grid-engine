@@ -1,6 +1,6 @@
-import type { RowKind, RowView } from "@grid-engine/core";
+import type { RowKind, RowView } from '@grid-engine/core';
 
-const ENGINE_ROW = Symbol.for("grid-engine.row");
+const ENGINE_ROW = Symbol.for('grid-engine.row');
 
 /**
  * `original` of rows the engine creates itself (groups, detail rows, placeholders). Data rows keep
@@ -22,7 +22,7 @@ export function createEngineOriginal<TData>(view: RowView<TData>): EngineRowOrig
 export function isEngineOriginal<TData = unknown>(
   original: EngineRowData<TData> | undefined,
 ): original is EngineRowOriginal<TData> {
-  return typeof original === "object" && original !== null && ENGINE_ROW in original;
+  return typeof original === 'object' && original !== null && ENGINE_ROW in original;
 }
 
 export function engineViewOf<TData>(original: EngineRowOriginal<TData>): RowView<TData> {
@@ -36,7 +36,7 @@ export function getEngineRowView<TData = unknown>(
   return isEngineOriginal(original) ? original[ENGINE_ROW] : undefined;
 }
 
-/** `"data"`, `"group"`, `"detail"` or `"placeholder"` for a row's `original`. */
+/** `'data'`, `'group'`, `'detail'` or `'placeholder'` for a row's `original`. */
 export function getEngineRowKind(original: unknown): RowKind {
-  return getEngineRowView(original)?.kind ?? "data";
+  return getEngineRowView(original)?.kind ?? 'data';
 }

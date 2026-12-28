@@ -1,4 +1,4 @@
-import type { AggregationFn, FilterOperator, IndexKind } from "@grid-engine/core";
+import type { AggregationFn, FilterOperator, IndexKind } from '@grid-engine/core';
 import type {
   AccessorKeyColumnDef,
   CellData,
@@ -8,14 +8,14 @@ import type {
   GroupColumnDef,
   RowData,
   TableFeatures,
-} from "@tanstack/react-table";
+} from '@tanstack/react-table';
 
-import type { Trade } from "../data/trades";
-import { DESKS, METRIC_COLUMNS, SIDES, SYMBOLS } from "../data/trades";
-import type { BadgeTone } from "../ui/badge";
-import type { Features } from "./features";
+import type { Trade } from '../data/trades';
+import { DESKS, METRIC_COLUMNS, SIDES, SYMBOLS } from '../data/trades';
+import type { BadgeTone } from '../ui/badge';
+import type { Features } from './features';
 
-export type FilterKind = "text" | "enum" | "number";
+export type FilterKind = 'text' | 'enum' | 'number';
 
 /** Playground-only column information, kept next to the engine options in `meta`. */
 export interface ColumnInfo {
@@ -26,11 +26,11 @@ export interface ColumnInfo {
   numeric?: boolean;
   /** Badge tone per value, for columns shown as badges. */
   tones?: Readonly<Record<string, BadgeTone>>;
-  /** Gains and losses get their own colours. */
+  /** Gains and losses get their own colors. */
   signed?: boolean;
 }
 
-declare module "@tanstack/table-core" {
+declare module '@tanstack/table-core' {
   interface ColumnMeta<
     in out TFeatures extends TableFeatures,
     in out TData extends RowData,
@@ -41,9 +41,9 @@ declare module "@tanstack/table-core" {
 }
 
 const operatorFor: Record<FilterKind, FilterOperator> = {
-  text: "contains",
-  enum: "equals",
-  number: "between",
+  text: 'contains',
+  enum: 'equals',
+  number: 'between',
 };
 
 const infoById = new Map<string, ColumnInfo>();
@@ -60,7 +60,7 @@ function column(
   info: ColumnInfo,
   engine: { index?: IndexKind | IndexKind[]; aggregationFn?: AggregationFn } = {},
   globalSearch = false,
-  custom: Pick<AccessorKeyColumnDef<Features, Trade>, "filterFn" | "sortFn"> = {},
+  custom: Pick<AccessorKeyColumnDef<Features, Trade>, 'filterFn' | 'sortFn'> = {},
 ) {
   infoById.set(key, info);
   const def: AccessorKeyColumnDef<Features, Trade> = {
@@ -88,74 +88,74 @@ function group(id: string, header: string, columns: ColumnDef<Features, Trade>[]
 }
 
 export const columns: ColumnDef<Features, Trade>[] = [
-  group("instrument", "Instrument", [
+  group('instrument', 'Instrument', [
     column(
-      "symbol",
-      "Symbol",
+      'symbol',
+      'Symbol',
       110,
-      { filter: "enum", options: SYMBOLS, groupable: true },
-      { index: "hash" },
+      { filter: 'enum', options: SYMBOLS, groupable: true },
+      { index: 'hash' },
       true,
     ),
     column(
-      "desk",
-      "Desk",
+      'desk',
+      'Desk',
       120,
-      { filter: "enum", options: DESKS, groupable: true },
-      { index: "hash" },
+      { filter: 'enum', options: DESKS, groupable: true },
+      { index: 'hash' },
       true,
-      { sortFn: "deskPriority" },
+      { sortFn: 'deskPriority' },
     ),
     column(
-      "side",
-      "Side",
+      'side',
+      'Side',
       90,
       {
-        filter: "enum",
+        filter: 'enum',
         options: SIDES,
         groupable: true,
-        tones: { buy: "success", sell: "danger" },
+        tones: { buy: 'success', sell: 'danger' },
       },
       {},
       true,
     ),
   ]),
-  group("trade", "Trade", [
-    column("trader", "Trader", 110, { filter: "text", editable: true, groupable: true }, {}, true),
+  group('trade', 'Trade', [
+    column('trader', 'Trader', 110, { filter: 'text', editable: true, groupable: true }, {}, true),
     column(
-      "quantity",
-      "Qty",
+      'quantity',
+      'Qty',
       100,
-      { filter: "number", editable: true, numeric: true },
-      { aggregationFn: "sum" },
+      { filter: 'number', editable: true, numeric: true },
+      { aggregationFn: 'sum' },
       false,
-      { filterFn: "inRange" },
+      { filterFn: 'inRange' },
     ),
     column(
-      "price",
-      "Price",
+      'price',
+      'Price',
       110,
-      { filter: "number", editable: true, numeric: true },
-      { aggregationFn: "mean" },
+      { filter: 'number', editable: true, numeric: true },
+      { aggregationFn: 'mean' },
     ),
     column(
-      "pnl",
-      "PnL",
+      'pnl',
+      'PnL',
       130,
-      { filter: "number", editable: true, numeric: true, signed: true },
-      { aggregationFn: "sum", index: ["sorted", "block"] },
+      { filter: 'number', editable: true, numeric: true, signed: true },
+      { aggregationFn: 'sum', index: ['sorted', 'block'] },
     ),
   ]),
   group(
-    "metrics",
-    "Metrics",
+    'metrics',
+    'Metrics',
     Array.from({ length: METRIC_COLUMNS }, (_, m) =>
       column(
         `m${m}`,
         `M${m}`,
         96,
-        { filter: "number", editable: true, numeric: true },
-        { aggregationFn: "max" },
+        { filter: 'number', editable: true, numeric: true },
+        { aggregationFn: 'max' },
       ),
     ),
   ),
@@ -165,4 +165,4 @@ export function infoOf(meta: ColumnMeta<Features, Trade> | undefined): ColumnInf
   return meta?.info;
 }
 
-export const initialPinning = { start: ["symbol"], end: ["pnl"] };
+export const initialPinning = { start: ['symbol'], end: ['pnl'] };

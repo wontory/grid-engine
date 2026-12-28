@@ -1,9 +1,9 @@
-import type { EngineRow } from "@grid-engine/adapter-tanstack-table/functions";
-import type { CustomFilter } from "@grid-engine/core";
-import type { ColumnDef } from "@tanstack/react-table";
+import type { EngineRow } from '@grid-engine/adapter-tanstack-table/functions';
+import type { CustomFilter } from '@grid-engine/core';
+import type { ColumnDef } from '@tanstack/react-table';
 
-import type { Trade } from "../data/trades";
-import type { Features } from "./features";
+import type { Trade } from '../data/trades';
+import type { Features } from './features';
 
 /** Engine-mode options the playground can switch on (see the inspector's Rules tab). */
 export interface Rules {
@@ -19,9 +19,9 @@ export const NO_RULES: Rules = { largeOrLoss: false, oddLotsLast: false, inlineT
 
 const LARGE_OR_LOSS: readonly CustomFilter<Trade>[] = [
   {
-    key: "large-or-loss",
+    key: 'large-or-loss',
     predicate: (trade) => trade.quantity >= 4500 || trade.pnl <= -9000,
-    dependsOn: ["quantity", "pnl"],
+    dependsOn: ['quantity', 'pnl'],
   },
 ];
 
@@ -37,7 +37,7 @@ type Column = ColumnDef<Features, Trade>;
 
 function mapLeaves(columns: readonly Column[], map: (column: Column) => Column): Column[] {
   return columns.map((column) =>
-    "columns" in column && column.columns
+    'columns' in column && column.columns
       ? { ...column, columns: mapLeaves(column.columns, map) }
       : map(column),
   );
@@ -47,8 +47,8 @@ function mapLeaves(columns: readonly Column[], map: (column: Column) => Column):
 export function applyColumnRules(columns: readonly Column[], rules: Rules): Column[] {
   if (!rules.inlineTrader && !rules.oddLotsLast) return [...columns];
   return mapLeaves(columns, (column) => {
-    if (!("accessorKey" in column)) return column;
-    if (rules.inlineTrader && column.accessorKey === "trader") {
+    if (!('accessorKey' in column)) return column;
+    if (rules.inlineTrader && column.accessorKey === 'trader') {
       const info = column.meta?.info;
       return {
         ...column,
@@ -56,8 +56,8 @@ export function applyColumnRules(columns: readonly Column[], rules: Rules): Colu
         meta: { ...(info ? { info } : {}), engine: {} },
       };
     }
-    if (rules.oddLotsLast && column.accessorKey === "quantity") {
-      return { ...column, sortFn: "oddLotsLast" };
+    if (rules.oddLotsLast && column.accessorKey === 'quantity') {
+      return { ...column, sortFn: 'oddLotsLast' };
     }
     return column;
   });

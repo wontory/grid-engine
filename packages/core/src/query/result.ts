@@ -1,15 +1,15 @@
-import type { RowRecord } from "../data/record";
-import type { RowId } from "../types";
-import type { GroupNode } from "./group-stage";
+import type { RowRecord } from '../data/record';
+import type { RowId } from '../types';
+import type { GroupNode } from './group-stage';
 
 export interface DetailNode {
-  readonly kind: "detail";
+  readonly kind: 'detail';
   readonly id: string;
   readonly parentId: RowId;
 }
 
 export interface PlaceholderNode {
-  readonly kind: "placeholder";
+  readonly kind: 'placeholder';
   readonly id: string;
   /** Absolute index in the remote result. */
   readonly index: number;

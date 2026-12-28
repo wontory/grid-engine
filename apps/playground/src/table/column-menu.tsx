@@ -1,8 +1,8 @@
-import type { MenuGroup } from "../ui/menu";
-import { Menu } from "../ui/menu";
-import { infoOf } from "./columns";
-import type { Table, TableState } from "./types";
-import { memoIgnoringTable } from "./memo";
+import type { MenuGroup } from '../ui/menu';
+import { Menu } from '../ui/menu';
+import { infoOf } from './columns';
+import { memoIgnoringTable } from './memo';
+import type { Table, TableState } from './types';
 
 /** One menu for every column, placed at the clicked header button. */
 function ColumnMenuView(props: {
@@ -12,30 +12,30 @@ function ColumnMenuView(props: {
   onClose: () => void;
 }) {
   const { table, state, menu } = props;
-  const id = menu?.columnId ?? "";
+  const id = menu?.columnId ?? '';
   const tableColumn = menu ? table.getColumn(id) : undefined;
   const info = infoOf(tableColumn?.columnDef.meta);
   const pinned = state.columnPinning.start.includes(id)
-    ? "start"
+    ? 'start'
     : state.columnPinning.end.includes(id)
-      ? "end"
+      ? 'end'
       : null;
   const sorted = tableColumn?.getIsSorted();
   const grouped = state.grouping.includes(id);
 
-  const pin = (side: "start" | "end" | null) => {
+  const pin = (side: 'start' | 'end' | null) => {
     const start = state.columnPinning.start.filter((entry) => entry !== id);
     const end = state.columnPinning.end.filter((entry) => entry !== id);
-    if (side === "start") start.push(id);
-    if (side === "end") end.unshift(id);
+    if (side === 'start') start.push(id);
+    if (side === 'end') end.unshift(id);
     table.setColumnPinning({ start, end });
   };
   const actions: Record<string, () => void> = {
     asc: () => table.setSorting([{ id, desc: false }]),
     desc: () => table.setSorting([{ id, desc: true }]),
     unsort: () => table.setSorting(state.sorting.filter((entry) => entry.id !== id)),
-    left: () => pin("start"),
-    right: () => pin("end"),
+    left: () => pin('start'),
+    right: () => pin('end'),
     unpin: () => pin(null),
     group: () =>
       table.setGrouping(
@@ -47,27 +47,27 @@ function ColumnMenuView(props: {
 
   const groups: MenuGroup[] = [
     {
-      label: "Sort",
+      label: 'Sort',
       items: [
-        { value: "asc", label: "Ascending", disabled: sorted === "asc" },
-        { value: "desc", label: "Descending", disabled: sorted === "desc" },
-        { value: "unsort", label: "Clear sort", disabled: !sorted },
+        { value: 'asc', label: 'Ascending', disabled: sorted === 'asc' },
+        { value: 'desc', label: 'Descending', disabled: sorted === 'desc' },
+        { value: 'unsort', label: 'Clear sort', disabled: !sorted },
       ],
     },
     {
-      label: "Pin",
+      label: 'Pin',
       items: [
-        { value: "left", label: "Pin to left", disabled: pinned === "start" },
-        { value: "right", label: "Pin to right", disabled: pinned === "end" },
-        { value: "unpin", label: "Unpin", disabled: pinned === null },
+        { value: 'left', label: 'Pin to left', disabled: pinned === 'start' },
+        { value: 'right', label: 'Pin to right', disabled: pinned === 'end' },
+        { value: 'unpin', label: 'Unpin', disabled: pinned === null },
       ],
     },
     {
       items: [
         ...(info?.groupable
-          ? [{ value: "group", label: grouped ? "Ungroup" : "Group by this column" }]
+          ? [{ value: 'group', label: grouped ? 'Ungroup' : 'Group by this column' }]
           : []),
-        { value: "hide", label: "Hide column" },
+        { value: 'hide', label: 'Hide column' },
       ],
     },
   ];

@@ -20,11 +20,11 @@ export function stableSignature(value: unknown): string {
 }
 
 function normalize(value: unknown): unknown {
-  if (value === undefined) return "__undefined__";
-  if (typeof value === "function") return functionToken(value);
-  if (value === null || typeof value !== "object") {
-    if (typeof value === "number" && !Number.isFinite(value)) return `__num:${String(value)}`;
-    if (typeof value === "bigint") return `__big:${value.toString()}`;
+  if (value === undefined) return '__undefined__';
+  if (typeof value === 'function') return functionToken(value);
+  if (value === null || typeof value !== 'object') {
+    if (typeof value === 'number' && !Number.isFinite(value)) return `__num:${String(value)}`;
+    if (typeof value === 'bigint') return `__big:${value.toString()}`;
     return value;
   }
   if (value instanceof Date) return `__date:${value.getTime()}`;

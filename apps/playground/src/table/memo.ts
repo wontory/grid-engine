@@ -1,5 +1,5 @@
-import type { ComponentType } from "react";
-import { memo } from "react";
+import type { ComponentType } from 'react';
+import { memo } from 'react';
 
 /**
  * `memo` that ignores the `table` prop. TanStack returns a new table object on every render (its
@@ -9,7 +9,7 @@ import { memo } from "react";
 export function memoIgnoringTable<P extends object>(component: ComponentType<P>) {
   return memo(component, (a, b) => {
     for (const key of Object.keys({ ...a, ...b })) {
-      if (key === "table") continue;
+      if (key === 'table') continue;
       if (!Object.is(Reflect.get(a, key), Reflect.get(b, key))) return false;
     }
     return true;

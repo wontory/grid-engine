@@ -1,46 +1,46 @@
-import type { ColumnView, GridEngine, RowId, RowView } from "@grid-engine/core";
-import type { CSSProperties } from "react";
-import { memo } from "react";
+import type { ColumnView, GridEngine, RowId, RowView } from '@grid-engine/core';
+import type { CSSProperties } from 'react';
+import { memo } from 'react';
 
-import { css, cx } from "../../styled-system/css/index.js";
-import type { Trade } from "../data/trades";
-import { isNumericField } from "../data/trades";
-import { Badge } from "../ui/badge";
-import { Icon, icons } from "../ui/icon";
-import { TextInput } from "../ui/text-input";
-import type { ColumnInfo } from "./columns";
-import { shared } from "./styles";
+import { css, cx } from '../../styled-system/css/index.js';
+import type { Trade } from '../data/trades';
+import { isNumericField } from '../data/trades';
+import { Badge } from '../ui/badge';
+import { Icon, icons } from '../ui/icon';
+import { TextInput } from '../ui/text-input';
+import type { ColumnInfo } from './columns';
+import { shared } from './styles';
 
 const s = {
-  numeric: css({ justifyContent: "flex-end" }),
-  dragged: css({ bg: "bg.primary.subtle", opacity: "0.6" }),
-  muted: css({ color: "fg.neutral.muted" }),
-  editable: css({ cursor: "text" }),
-  gain: css({ color: "fg.success.default" }),
-  loss: css({ color: "fg.error.default" }),
-  groupLabel: css({ gap: "gap.related", cursor: "pointer" }),
+  numeric: css({ justifyContent: 'flex-end' }),
+  dragged: css({ bg: 'bg.primary.subtle', opacity: '0.6' }),
+  muted: css({ color: 'fg.neutral.muted' }),
+  editable: css({ cursor: 'text' }),
+  gain: css({ color: 'fg.success.default' }),
+  loss: css({ color: 'fg.error.default' }),
+  groupLabel: css({ gap: 'gap.related', cursor: 'pointer' }),
   chevron: css({
-    display: "inline-flex",
-    "& svg": {
-      width: "icon.xs",
-      height: "icon.xs",
-      transitionProperty: "transform",
-      transitionDuration: "fast",
+    display: 'inline-flex',
+    '& svg': {
+      width: 'icon.xs',
+      height: 'icon.xs',
+      transitionProperty: 'transform',
+      transitionDuration: 'fast',
     },
-    "&[data-open] svg": { transform: "rotate(90deg)" },
+    '&[data-open] svg': { transform: 'rotate(90deg)' },
   }),
 };
 
-const numberFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+const numberFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 
 function format(value: unknown): string {
-  if (typeof value === "number") return numberFormat.format(value);
-  return value === undefined || value === null ? "" : String(value);
+  if (typeof value === 'number') return numberFormat.format(value);
+  return value === undefined || value === null ? '' : String(value);
 }
 
-/** Colour of a gain or a loss, for columns that tell them apart. */
+/** Color of a gain or a loss, for columns that tell them apart. */
 const signClass = (info: ColumnInfo | undefined, value: unknown) =>
-  info?.signed && typeof value === "number" && value !== 0 && (value > 0 ? s.gain : s.loss);
+  info?.signed && typeof value === 'number' && value !== 0 && (value > 0 ? s.gain : s.loss);
 
 interface BodyCellProps {
   engine: GridEngine<Trade>;
@@ -61,9 +61,9 @@ function BodyCellView(props: BodyCellProps) {
   const style: CSSProperties = { left: props.x, width: column.size };
   const className = cx(shared.cell, info?.numeric && s.numeric, props.dragged && s.dragged);
 
-  if (row.kind === "placeholder") return <div className={className} style={style} />;
+  if (row.kind === 'placeholder') return <div className={className} style={style} />;
 
-  if (row.kind === "group") {
+  if (row.kind === 'group') {
     if (props.first) {
       return (
         <div
@@ -71,7 +71,7 @@ function BodyCellView(props: BodyCellProps) {
           style={{ ...style, paddingInlineStart: 8 + row.depth * 16 }}
           onClick={() => props.onToggle(String(row.id))}
         >
-          <span className={s.chevron} data-open={row.isExpanded ? "" : undefined}>
+          <span className={s.chevron} data-open={row.isExpanded ? '' : undefined}>
             <Icon icon={icons.chevronRight} />
           </span>
           <span>{String(row.groupingValue)}</span>
@@ -95,17 +95,17 @@ function BodyCellView(props: BodyCellProps) {
           size="xs"
           autoFocus
           aria-label={`Edit ${column.id}`}
-          defaultValue={String(value ?? "")}
+          defaultValue={String(value ?? '')}
           onBlur={props.onDone}
           onKeyDown={(event) => {
-            if (event.key === "Escape") props.onDone();
-            if (event.key !== "Enter") return;
+            if (event.key === 'Escape') props.onDone();
+            if (event.key !== 'Enter') return;
             const text = event.currentTarget.value;
             if (isNumericField(column.id)) {
               const next = Number(text);
               if (!Number.isNaN(next)) props.engine.data.setField(row.id, column.id, next);
-            } else if (column.id === "trader") {
-              props.engine.data.setField(row.id, "trader", text);
+            } else if (column.id === 'trader') {
+              props.engine.data.setField(row.id, 'trader', text);
             }
             props.onDone();
           }}
@@ -120,7 +120,7 @@ function BodyCellView(props: BodyCellProps) {
       onDoubleClick={info?.editable ? () => props.onEdit(row.id, column.id) : undefined}
     >
       {info?.tones ? (
-        <Badge tone={info.tones[String(value)] ?? "neutral"}>{format(value)}</Badge>
+        <Badge tone={info.tones[String(value)] ?? 'neutral'}>{format(value)}</Badge>
       ) : (
         format(value)
       )}
@@ -138,8 +138,8 @@ function sameContent(a: BodyCellProps, b: BodyCellProps): boolean {
   const x = a.row;
   const y = b.row;
   return (
-    x.kind === "data" &&
-    y.kind === "data" &&
+    x.kind === 'data' &&
+    y.kind === 'data' &&
     x.id === y.id &&
     x.depth === y.depth &&
     Object.is(x.getValue(a.column.id), y.getValue(b.column.id))

@@ -1,33 +1,33 @@
-import type { ReactNode } from "react";
+import type { ReactNode } from 'react';
 
-import { css, cx } from "../../styled-system/css/index.js";
-import type { Region } from "./header-cell";
-import type { Placed } from "./types";
-import { GUTTER } from "./types";
+import { css, cx } from '../../styled-system/css/index.js';
+import type { Region } from './header-cell';
+import type { Placed } from './types';
+import { GUTTER } from './types';
 
 const s = {
-  lane: css({ position: "relative", flex: "none", bg: "inherit" }),
+  lane: css({ position: 'relative', flex: 'none', bg: 'inherit' }),
   laneLeft: css({
-    position: "sticky",
-    insetInlineStart: "0",
-    zIndex: "2",
+    position: 'sticky',
+    insetInlineStart: '0',
+    zIndex: '2',
   }),
   laneRight: css({
-    position: "sticky",
-    insetInlineEnd: "0",
-    zIndex: "2",
+    position: 'sticky',
+    insetInlineEnd: '0',
+    zIndex: '2',
   }),
   gutter: css({
-    position: "absolute",
-    top: "0",
-    left: "0",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    height: "full",
-    borderInlineEndWidth: "divider",
-    borderInlineEndStyle: "solid",
-    borderInlineEndColor: "border.neutral.muted",
+    position: 'absolute',
+    top: '0',
+    left: '0',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 'full',
+    borderInlineEndWidth: 'divider',
+    borderInlineEndStyle: 'solid',
+    borderInlineEndColor: 'border.neutral.muted',
   }),
 };
 
@@ -57,14 +57,14 @@ export function Lanes(props: {
         <div className={s.gutter} style={{ width: GUTTER }}>
           {props.gutter}
         </div>
-        {props.render(layout.left, "left")}
+        {props.render(layout.left, 'left')}
       </div>
       <div className={s.lane} style={{ width: layout.centerWidth, height }}>
-        {props.render(layout.center, "center")}
+        {props.render(layout.center, 'center')}
       </div>
       {layout.rightWidth > 0 && (
         <div className={cx(s.lane, s.laneRight)} style={{ width: layout.rightWidth, height }}>
-          {props.render(layout.right, "right")}
+          {props.render(layout.right, 'right')}
         </div>
       )}
     </>

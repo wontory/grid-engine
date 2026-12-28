@@ -1,5 +1,5 @@
-import { GridEngineError, cancelledError, isAbortLike } from "../errors";
-import type { LoadState, LoadStatus } from "../types";
+import { cancelledError, GridEngineError, isAbortLike } from '../errors';
+import type { LoadState, LoadStatus } from '../types';
 
 export interface LoadContext {
   readonly signal: AbortSignal;
@@ -20,7 +20,7 @@ export interface LoaderOptions {
 }
 
 const IDLE = Object.freeze({
-  status: "idle",
+  status: 'idle',
   data: undefined,
   error: undefined,
   attempts: 0,
@@ -29,8 +29,8 @@ const IDLE = Object.freeze({
 
 /** A success state always carries its data, even when `V` itself admits `undefined`. */
 type StoredState<V> =
-  | (LoadState<V> & { readonly status: "success"; readonly data: V })
-  | (LoadState<V> & { readonly status: Exclude<LoadStatus, "success"> });
+  | (LoadState<V> & { readonly status: 'success'; readonly data: V })
+  | (LoadState<V> & { readonly status: Exclude<LoadStatus, 'success'> });
 
 const noop = (): void => undefined;
 
@@ -80,7 +80,7 @@ export class KeyedLoader<K extends string | number, V> {
     options: { force?: boolean } = {},
   ): Promise<V> {
     if (this.destroyed)
-      return Promise.reject(new GridEngineError("DESTROYED", "The engine was destroyed."));
+      return Promise.reject(new GridEngineError('DESTROYED', 'The engine was destroyed.'));
     this.fns.set(key, fn);
     const flight = this.flights.get(key);
     if (flight && !options.force) {
@@ -88,7 +88,7 @@ export class KeyedLoader<K extends string | number, V> {
       return flight.promise;
     }
     const state = this.states.get(key);
-    if (state?.status === "success" && !options.force) {
+    if (state?.status === 'success' && !options.force) {
       this.touch(key, state);
       return Promise.resolve(state.data);
     }
@@ -101,7 +101,7 @@ export class KeyedLoader<K extends string | number, V> {
     const fn = this.fns.get(key);
     if (!fn)
       return Promise.reject(
-        new GridEngineError("NOT_FOUND", `Nothing was loaded for "${String(key)}".`),
+        new GridEngineError('NOT_FOUND', `Nothing was loaded for "${String(key)}".`),
       );
     return this.load(key, fn, { force: true });
   }
@@ -111,7 +111,7 @@ export class KeyedLoader<K extends string | number, V> {
     const flight = this.flights.get(key);
     if (flight) this.abortFlight(key, flight);
     this.update(key, {
-      status: "success",
+      status: 'success',
       data,
       error: undefined,
       attempts: 0,
@@ -128,7 +128,7 @@ export class KeyedLoader<K extends string | number, V> {
     this.update(
       key,
       previous !== undefined && data !== undefined
-        ? { ...previous, status: "success", data }
+        ? { ...previous, status: 'success', data }
         : IDLE,
     );
   }
@@ -165,7 +165,7 @@ export class KeyedLoader<K extends string | number, V> {
     this.flights.set(key, { token, controller, promise });
     const previous = this.states.get(key);
     this.update(key, {
-      status: "loading",
+      status: 'loading',
       data: previous?.data,
       error: undefined,
       attempts: previous?.attempts ?? 0,
@@ -189,11 +189,11 @@ export class KeyedLoader<K extends string | number, V> {
           });
           if (!this.isCurrent(key, token)) {
             this.stats.staleDiscards += 1;
-            throw new GridEngineError("STALE", "A newer load replaced this one.");
+            throw new GridEngineError('STALE', 'A newer load replaced this one.');
           }
           this.flights.delete(key);
           this.update(key, {
-            status: "success",
+            status: 'success',
             data,
             error: undefined,
             attempts: attempt,
@@ -214,7 +214,7 @@ export class KeyedLoader<K extends string | number, V> {
         if (!controller.signal.aborted && !isAbortLike(error)) {
           this.stats.failures += 1;
           this.update(key, {
-            status: "error",
+            status: 'error',
             data: this.states.get(key)?.data,
             error,
             attempts: attempt,
@@ -278,7 +278,7 @@ export class KeyedLoader<K extends string | number, V> {
     if (max === undefined || this.states.size <= max) return;
     for (const [key, state] of this.states) {
       if (this.states.size <= max) break;
-      if (state.status === "loading") continue;
+      if (state.status === 'loading') continue;
       this.states.delete(key);
       this.fns.delete(key);
       this.emit(key, IDLE);
@@ -298,7 +298,7 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
     }
     const timer = setTimeout(resolve, ms);
     signal.addEventListener(
-      "abort",
+      'abort',
       () => {
         clearTimeout(timer);
         reject(signal.reason ?? cancelledError());

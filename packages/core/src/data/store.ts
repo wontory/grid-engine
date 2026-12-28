@@ -1,6 +1,6 @@
-import { GridEngineError } from "../errors";
-import type { RowId } from "../types";
-import type { RowRecord } from "./record";
+import { GridEngineError } from '../errors';
+import type { RowId } from '../types';
+import type { RowRecord } from './record';
 
 const COMPACT_MIN_HOLES = 1024;
 
@@ -47,7 +47,7 @@ export class RowStore<TData> {
   require(id: RowId): RowRecord<TData> {
     const record = this.records.get(id);
     if (record === undefined)
-      throw new GridEngineError("NOT_FOUND", `No row with id "${String(id)}".`);
+      throw new GridEngineError('NOT_FOUND', `No row with id "${String(id)}".`);
     return record;
   }
 

@@ -1,9 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from 'vitest';
 
-import { createGridEngine, isGridEngineError } from "../src";
-import { createInlineWorker } from "../src/worker";
-import type { Person } from "./helpers";
-import { makePeople, visibleIds, waitFor } from "./helpers";
+import { createGridEngine, isGridEngineError } from '../src';
+import { createInlineWorker } from '../src/worker';
+import type { Person } from './helpers';
+import { makePeople, visibleIds, waitFor } from './helpers';
 
 interface Sale {
   id: number;
@@ -35,39 +35,39 @@ async function atFirstYield<T>(run: () => Promise<T>, mutate: () => void): Promi
 }
 
 const sales = (): Sale[] => [
-  { id: 1, region: "A", status: "open", amount: 10 },
-  { id: 2, region: "A", status: "open", amount: 5 },
-  { id: 3, region: "B", status: "open", amount: 7 },
+  { id: 1, region: 'A', status: 'open', amount: 10 },
+  { id: 2, region: 'A', status: 'open', amount: 5 },
+  { id: 3, region: 'B', status: 'open', amount: 7 },
 ];
 
-describe("regressions", () => {
-  it("updates group sums when a row leaves the filter through a filter-only column", () => {
+describe('regressions', () => {
+  it('updates group sums when a row leaves the filter through a filter-only column', () => {
     const engine = createGridEngine<Sale>({
       data: sales(),
       query: {
-        filters: [{ columnId: "status", operator: "equals", value: "open" }],
-        grouping: ["region"],
-        aggregations: { amount: "sum" },
+        filters: [{ columnId: 'status', operator: 'equals', value: 'open' }],
+        grouping: ['region'],
+        aggregations: { amount: 'sum' },
       },
     });
-    engine.data.update(1, { status: "closed" });
-    const a = engine.access.rows.getRange(0, 2).find((row) => row.groupingValue === "A");
+    engine.data.update(1, { status: 'closed' });
+    const a = engine.access.rows.getRange(0, 2).find((row) => row.groupingValue === 'A');
     expect(a?.leafCount).toBe(1);
-    expect(a?.getValue("amount")).toBe(5);
-    engine.data.update(1, { status: "open" });
+    expect(a?.getValue('amount')).toBe(5);
+    engine.data.update(1, { status: 'open' });
     expect(
       engine.access.rows
         .getRange(0, 2)
-        .find((row) => row.groupingValue === "A")
-        ?.getValue("amount"),
+        .find((row) => row.groupingValue === 'A')
+        ?.getValue('amount'),
     ).toBe(15);
   });
 
-  it("does not apply changes made during a worker run twice to group sums", async () => {
+  it('does not apply changes made during a worker run twice to group sums', async () => {
     const data = Array.from({ length: 2000 }, (_, i) => ({
       id: i,
-      region: i % 2 ? "A" : "B",
-      status: "open",
+      region: i % 2 ? 'A' : 'B',
+      status: 'open',
       amount: 1,
     }));
     const engine = createGridEngine<Sale>({
@@ -75,21 +75,21 @@ describe("regressions", () => {
       execution: { worker: createInlineWorker, workerThreshold: 100 },
     });
     const pending = engine.query.execute({
-      sorting: [{ columnId: "id" }],
-      grouping: ["region"],
-      aggregations: { amount: "sum" },
+      sorting: [{ columnId: 'id' }],
+      grouping: ['region'],
+      aggregations: { amount: 'sum' },
     });
     engine.data.update(1, { amount: 101 });
     await pending;
-    const a = engine.access.rows.getRange(0, 2).find((row) => row.groupingValue === "A");
-    expect(a?.getValue("amount")).toBe(1000 - 1 + 101);
+    const a = engine.access.rows.getRange(0, 2).find((row) => row.groupingValue === 'A');
+    expect(a?.getValue('amount')).toBe(1000 - 1 + 101);
   });
 
-  it("does not apply changes made during a time-sliced run twice to group sums", async () => {
+  it('does not apply changes made during a time-sliced run twice to group sums', async () => {
     const data = Array.from({ length: 30_000 }, (_, i) => ({
       id: i,
-      region: i % 2 ? "A" : "B",
-      status: "open",
+      region: i % 2 ? 'A' : 'B',
+      status: 'open',
       amount: 1,
     }));
     const engine = createGridEngine<Sale>({
@@ -99,59 +99,59 @@ describe("regressions", () => {
     await atFirstYield(
       () =>
         engine.query.execute({
-          sorting: [{ columnId: "amount", desc: true }],
-          grouping: ["region"],
-          aggregations: { amount: "sum" },
+          sorting: [{ columnId: 'amount', desc: true }],
+          grouping: ['region'],
+          aggregations: { amount: 'sum' },
         }),
       () => {
         engine.data.update(1, { amount: 101 });
         engine.data.delete(3);
       },
     );
-    const a = engine.access.rows.getRange(0, 2).find((row) => row.groupingValue === "A");
-    expect(a?.getValue("amount")).toBe(15_000 - 2 + 101);
+    const a = engine.access.rows.getRange(0, 2).find((row) => row.groupingValue === 'A');
+    expect(a?.getValue('amount')).toBe(15_000 - 2 + 101);
     expect(a?.leafCount).toBe(14_999);
   });
 
-  it("answers a worker query on the main thread when the replica is reset meanwhile", async () => {
+  it('answers a worker query on the main thread when the replica is reset meanwhile', async () => {
     const data = makePeople(500, 3);
     const engine = createGridEngine<Person>({
       data,
       execution: { worker: createInlineWorker, workerThreshold: 10 },
     });
     const pending = engine.query.execute({
-      filters: [{ columnId: "age", operator: "lt", value: 25 }],
+      filters: [{ columnId: 'age', operator: 'lt', value: 25 }],
     });
     engine.data.replace([...data].reverse());
     const result = await pending;
-    expect(result.location).toBe("main");
-    expect(engine.query.getState().status).toBe("idle");
+    expect(result.location).toBe('main');
+    expect(engine.query.getState().status).toBe('idle');
     expect(visibleIds(engine).every((id) => (engine.data.get(id)?.age ?? 0) < 25)).toBe(true);
   });
 
-  it("serializes two filters on the same column for the worker", async () => {
+  it('serializes two filters on the same column for the worker', async () => {
     const data = makePeople(500, 4);
     const query = {
       filters: [
-        { columnId: "age", operator: "gte" as const, value: 30 },
-        { columnId: "age", operator: "lt" as const, value: 35 },
+        { columnId: 'age', operator: 'gte' as const, value: 30 },
+        { columnId: 'age', operator: 'lt' as const, value: 35 },
       ],
     };
     const worker = createGridEngine<Person>({
       data,
       execution: { worker: createInlineWorker, workerThreshold: 10 },
     });
-    const main = createGridEngine<Person>({ data, execution: { mode: "sync" } });
+    const main = createGridEngine<Person>({ data, execution: { mode: 'sync' } });
     await worker.query.execute(query);
     main.query.set(query);
     expect(visibleIds(worker).length).toBeGreaterThan(0);
     expect(visibleIds(worker)).toEqual(visibleIds(main));
   });
 
-  it("rolls back a failed replace without diff", () => {
+  it('rolls back a failed replace without diff', () => {
     const engine = createGridEngine<{ id: number }>({ data: [{ id: 1 }, { id: 2 }] });
     expect(() => engine.data.replace([{ id: 3 }, { id: 3 }], { diff: false })).toThrowError(
-      expect.toSatisfy((error) => isGridEngineError(error, "DUPLICATE_ID")),
+      expect.toSatisfy((error) => isGridEngineError(error, 'DUPLICATE_ID')),
     );
     expect(engine.data.size).toBe(2);
     expect(visibleIds(engine)).toEqual([1, 2]);
@@ -159,7 +159,7 @@ describe("regressions", () => {
     expect(visibleIds(engine)).toEqual([1, 2, 9]);
   });
 
-  it("ignores a remote response for a query that was left (A → B → A)", async () => {
+  it('ignores a remote response for a query that was left (A → B → A)', async () => {
     const resolvers = new Map<string, (rows: { id: number; v: string }[]) => void>();
     const engine = createGridEngine<{ id: number; v: string }>({
       remote: {
@@ -172,43 +172,43 @@ describe("regressions", () => {
         },
       },
     });
-    const a = { filters: [{ columnId: "v", operator: "equals" as const, value: "a" }] };
-    const b = { filters: [{ columnId: "v", operator: "equals" as const, value: "b" }] };
+    const a = { filters: [{ columnId: 'v', operator: 'equals' as const, value: 'a' }] };
+    const b = { filters: [{ columnId: 'v', operator: 'equals' as const, value: 'b' }] };
     engine.query.set(a);
-    await waitFor(() => resolvers.has("a"));
-    resolvers.get("a")?.([{ id: 1, v: "a" }]);
+    await waitFor(() => resolvers.has('a'));
+    resolvers.get('a')?.([{ id: 1, v: 'a' }]);
     await waitFor(() => visibleIds(engine).length === 1);
     engine.query.set(b);
     engine.query.set(a);
-    resolvers.get("b")?.([{ id: 2, v: "b" }]);
+    resolvers.get('b')?.([{ id: 2, v: 'b' }]);
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(visibleIds(engine)).toEqual([1]);
-    expect(engine.query.getState().status).toBe("idle");
+    expect(engine.query.getState().status).toBe('idle');
   });
 
-  it("survives rows deleted during a time-sliced sort", async () => {
+  it('survives rows deleted during a time-sliced sort', async () => {
     const engine = createGridEngine<Person>({
       data: makePeople(20_000, 5),
       execution: { asyncThreshold: 1000, scheduler: { sliceMs: 0 } },
     });
     await atFirstYield(
-      () => engine.query.execute({ sorting: [{ columnId: "score" }] }),
+      () => engine.query.execute({ sorting: [{ columnId: 'score' }] }),
       // Rows from the last chunk: their sort keys are read after the first yield.
       () => engine.data.delete([19_997, 19_998, 19_999]),
     );
-    expect(engine.query.getState().status).toBe("idle");
+    expect(engine.query.getState().status).toBe('idle');
     expect(engine.access.rows.getCount()).toBe(19_997);
   });
 
-  it("replaces rows without ids using the same running index as insert", () => {
+  it('replaces rows without ids using the same running index as insert', () => {
     const engine = createGridEngine<{ name: string }>({
-      data: [{ name: "a" }, { name: "b" }, { name: "c" }],
+      data: [{ name: 'a' }, { name: 'b' }, { name: 'c' }],
     });
-    engine.data.replace([{ name: "a" }, { name: "b" }, { name: "c" }]);
-    expect(engine.data.getRootData().map((row) => row.name)).toEqual(["a", "b", "c"]);
+    engine.data.replace([{ name: 'a' }, { name: 'b' }, { name: 'c' }]);
+    expect(engine.data.getRootData().map((row) => row.name)).toEqual(['a', 'b', 'c']);
   });
 
-  it("moves a row to its new parent on replace", () => {
+  it('moves a row to its new parent on replace', () => {
     type Node = { id: number; parentId: number | null };
     const engine = createGridEngine<Node>({
       data: [
@@ -227,60 +227,60 @@ describe("regressions", () => {
     expect(engine.data.getChildren(2).map((row) => row.id)).toEqual([3]);
   });
 
-  it("does not keep data read inside a rolled-back batch", () => {
+  it('does not keep data read inside a rolled-back batch', () => {
     const engine = createGridEngine<{ id: number }>({ data: [{ id: 1 }] });
     expect(() =>
       engine.data.batch(() => {
         engine.data.insert({ id: 2 });
         engine.data.getRootData();
-        throw new Error("abort");
+        throw new Error('abort');
       }),
-    ).toThrow("abort");
+    ).toThrow('abort');
     expect(engine.data.getRootData().map((row) => row.id)).toEqual([1]);
   });
 
-  it("rolls back a failing nested operation when the outer batch continues", () => {
+  it('rolls back a failing nested operation when the outer batch continues', () => {
     const engine = createGridEngine<{ id: number }>({ data: [{ id: 1 }, { id: 2 }, { id: 3 }] });
     engine.data.batch(() => {
       engine.data.insert({ id: 4 });
-      expect(() => engine.data.delete([1, 999])).toThrow("No row");
+      expect(() => engine.data.delete([1, 999])).toThrow('No row');
     });
     expect(engine.data.has(1)).toBe(true);
     expect(visibleIds(engine)).toEqual([1, 2, 3, 4]);
   });
 
-  it("recomputes a column filterFn when only another field of the row changes", () => {
+  it('recomputes a column filterFn when only another field of the row changes', () => {
     let calls = 0;
     const openOnly = (_value: unknown, _filter: unknown, row: Sale) => {
       calls += 1;
-      return row.status === "open";
+      return row.status === 'open';
     };
-    const query = { filters: [{ columnId: "region", value: true }] };
+    const query = { filters: [{ columnId: 'region', value: true }] };
     // Undeclared: the predicate depends on the whole row.
     const whole = createGridEngine<Sale>({
       data: sales(),
-      columns: [{ id: "region", filterFn: openOnly }],
+      columns: [{ id: 'region', filterFn: openOnly }],
       query,
     });
-    whole.data.update(2, { status: "closed" });
+    whole.data.update(2, { status: 'closed' });
     expect(visibleIds(whole)).toEqual([1, 3]);
     // Declared: the key's field plus `dependsOn`; other fields keep the cached outcome.
     const declared = createGridEngine<Sale>({
       data: sales(),
-      columns: [{ id: "region", filterFn: openOnly, dependsOn: ["status"] }],
+      columns: [{ id: 'region', filterFn: openOnly, dependsOn: ['status'] }],
       query,
     });
-    declared.data.update(2, { status: "closed" });
+    declared.data.update(2, { status: 'closed' });
     expect(visibleIds(declared)).toEqual([1, 3]);
     calls = 0;
     declared.data.update(1, { amount: 99 });
     expect(calls).toBe(0);
-    declared.data.update(1, { status: "closed" });
+    declared.data.update(1, { status: 'closed' });
     expect(calls).toBe(1);
     expect(visibleIds(declared)).toEqual([3]);
   });
 
-  it("keeps Date columns on the main thread", async () => {
+  it('keeps Date columns on the main thread', async () => {
     type Event = { id: number; at: Date };
     const data: Event[] = Array.from({ length: 200 }, (_, i) => ({
       id: i,
@@ -291,11 +291,11 @@ describe("regressions", () => {
       execution: { worker: createInlineWorker, workerThreshold: 10 },
     });
     const result = await engine.query.execute({
-      filters: [{ columnId: "at", operator: "contains", value: "2020" }],
+      filters: [{ columnId: 'at', operator: 'contains', value: '2020' }],
     });
-    expect(result.location).toBe("main");
+    expect(result.location).toBe('main');
     expect(engine.access.rows.getCount()).toBe(
-      data.filter((row) => String(row.at).includes("2020")).length,
+      data.filter((row) => String(row.at).includes('2020')).length,
     );
   });
 });

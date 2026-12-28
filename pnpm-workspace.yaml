@@ -6,8 +6,4 @@ packages:
 allowBuilds:
   esbuild: true
   lefthook: true
-  "@parcel/watcher": false
-
-minimumReleaseAgeExclude:
-  - "@tanstack/react-virtual@3.14.29"
-  - "@tanstack/virtual-core@3.19.14"
+  '@parcel/watcher': false

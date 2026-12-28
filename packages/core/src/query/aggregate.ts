@@ -1,17 +1,17 @@
-import type { AggregationFn, BuiltInAggregationFn } from "../types";
-import { isNil, normalizeKey, toComparableNumber } from "./compare";
+import type { AggregationFn, BuiltInAggregationFn } from '../types';
+import { isNil, normalizeKey, toComparableNumber } from './compare';
 
 /** Aggregations that can be updated with deltas (add/remove a value) instead of a full rescan. */
-export const INVERTIBLE: ReadonlySet<BuiltInAggregationFn> = new Set(["sum", "count", "mean"]);
+export const INVERTIBLE: ReadonlySet<BuiltInAggregationFn> = new Set(['sum', 'count', 'mean']);
 
-export type InvertibleAggregationFn = "sum" | "count" | "mean";
+export type InvertibleAggregationFn = 'sum' | 'count' | 'mean';
 
 export function isInvertible(fn: AggregationFn): fn is InvertibleAggregationFn {
-  return typeof fn === "string" && INVERTIBLE.has(fn);
+  return typeof fn === 'string' && INVERTIBLE.has(fn);
 }
 
 export function aggregationKey(fn: AggregationFn): string {
-  return typeof fn === "string" ? fn : `custom:${fn.key}`;
+  return typeof fn === 'string' ? fn : `custom:${fn.key}`;
 }
 
 /** Running state for invertible aggregations. */
@@ -30,14 +30,14 @@ export function emptySum(): SumState {
 export function addToSum(state: SumState, value: unknown, sign: 1 | -1): void {
   state.rows += sign;
   const n = toComparableNumber(value);
-  if (n === undefined || typeof value === "string") return;
+  if (n === undefined || typeof value === 'string') return;
   state.sum += sign * n;
   state.numeric += sign;
 }
 
 export function finishSum(fn: InvertibleAggregationFn, state: SumState): unknown {
-  if (fn === "count") return state.rows;
-  if (fn === "sum") return state.sum;
+  if (fn === 'count') return state.rows;
+  if (fn === 'sum') return state.sum;
   return state.numeric === 0 ? undefined : state.sum / state.numeric;
 }
 
@@ -50,13 +50,13 @@ export function aggregateRows<TRow extends object>(
   rows: readonly TRow[],
   read: (row: TRow) => unknown,
 ): unknown {
-  if (typeof fn !== "string") return fn.aggregate(rows.map(read));
+  if (typeof fn !== 'string') return fn.aggregate(rows.map(read));
   switch (fn) {
-    case "count":
+    case 'count':
       return rows.length;
-    case "min":
-    case "max":
-    case "extent": {
+    case 'min':
+    case 'max':
+    case 'extent': {
       let min: unknown;
       let max: unknown;
       let minN = Number.POSITIVE_INFINITY;
@@ -64,7 +64,7 @@ export function aggregateRows<TRow extends object>(
       for (const row of rows) {
         const value = read(row);
         const n =
-          typeof value === "number"
+          typeof value === 'number'
             ? value === value
               ? value
               : undefined
@@ -79,17 +79,17 @@ export function aggregateRows<TRow extends object>(
           max = value;
         }
       }
-      if (fn === "min") return min;
-      if (fn === "max") return max;
+      if (fn === 'min') return min;
+      if (fn === 'max') return max;
       return min === undefined ? undefined : [min, max];
     }
-    case "first":
+    case 'first':
       for (const row of rows) {
         const value = read(row);
         if (!isNil(value)) return value;
       }
       return undefined;
-    case "last":
+    case 'last':
       for (let i = rows.length - 1; i >= 0; i -= 1) {
         const row = rows[i];
         if (row === undefined) continue;
@@ -103,19 +103,19 @@ export function aggregateRows<TRow extends object>(
 }
 
 export function aggregate(fn: AggregationFn, values: readonly unknown[]): unknown {
-  if (typeof fn !== "string") return fn.aggregate(values.slice());
+  if (typeof fn !== 'string') return fn.aggregate(values.slice());
   switch (fn) {
-    case "count":
+    case 'count':
       return values.length;
-    case "sum":
-    case "mean": {
+    case 'sum':
+    case 'mean': {
       const state = emptySum();
       for (const value of values) addToSum(state, value, 1);
       return finishSum(fn, state);
     }
-    case "min":
-    case "max":
-    case "extent": {
+    case 'min':
+    case 'max':
+    case 'extent': {
       let min: unknown;
       let max: unknown;
       let minN = Number.POSITIVE_INFINITY;
@@ -132,11 +132,11 @@ export function aggregate(fn: AggregationFn, values: readonly unknown[]): unknow
           max = value;
         }
       }
-      if (fn === "min") return min;
-      if (fn === "max") return max;
+      if (fn === 'min') return min;
+      if (fn === 'max') return max;
       return min === undefined ? undefined : [min, max];
     }
-    case "median": {
+    case 'median': {
       const numbers = values
         .map(toComparableNumber)
         .filter((n): n is number => n !== undefined)
@@ -148,13 +148,13 @@ export function aggregate(fn: AggregationFn, values: readonly unknown[]): unknow
       const lower = numbers[mid - 1];
       return lower === undefined ? undefined : (lower + upper) / 2;
     }
-    case "unique":
+    case 'unique':
       return [...new Set(values.map(normalizeKey))];
-    case "uniqueCount":
+    case 'uniqueCount':
       return new Set(values.map(normalizeKey)).size;
-    case "first":
+    case 'first':
       return values.find((value) => !isNil(value));
-    case "last": {
+    case 'last': {
       for (let i = values.length - 1; i >= 0; i -= 1) if (!isNil(values[i])) return values[i];
       return undefined;
     }

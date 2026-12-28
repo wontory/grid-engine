@@ -1,4 +1,3 @@
-import type { CellData, RowData, TableFeatures } from "@tanstack/table-core";
 import type {
   AggregationFn,
   BuiltInAggregationFn,
@@ -7,10 +6,11 @@ import type {
   FilterOperator,
   GridEngine,
   IndexKind,
-} from "@grid-engine/core";
+} from '@grid-engine/core';
+import type { CellData, RowData, TableFeatures } from '@tanstack/table-core';
 
-import type { EngineRowData } from "./markers";
-import { engineViewOf, isEngineOriginal } from "./markers";
+import type { EngineRowData } from './markers';
+import { engineViewOf, isEngineOriginal } from './markers';
 
 /**
  * The column definition fields the adapter reads, for rows of type `TData`. TanStack v9 column
@@ -55,7 +55,7 @@ export interface EngineColumnMeta {
   filterOperator?: FilterOperator;
 }
 
-declare module "@tanstack/table-core" {
+declare module '@tanstack/table-core' {
   // Declaration merging: `columnDef.meta.engine` is typed for every table, no casts needed.
   interface ColumnMeta<
     in out TFeatures extends TableFeatures,
@@ -79,8 +79,8 @@ export interface TableOptionsLike<TData = unknown> {
 /** Column id exactly as TanStack derives it. */
 export function columnIdOf<TData>(def: ColumnDefLike<TData>): string | undefined {
   if (def.id !== undefined) return def.id;
-  if (def.accessorKey !== undefined) return String(def.accessorKey).replaceAll(".", "_");
-  return typeof def.header === "string" ? def.header : undefined;
+  if (def.accessorKey !== undefined) return String(def.accessorKey).replaceAll('.', '_');
+  return typeof def.header === 'string' ? def.header : undefined;
 }
 
 export function leafColumns<TData>(defs: readonly ColumnDefLike<TData>[]): ColumnDefLike<TData>[] {
@@ -121,37 +121,37 @@ export function resolvedLeafColumns<TData>(
 }
 
 export const SORTING_FNS: Record<string, BuiltInSortingFn> = {
-  auto: "auto",
-  basic: "basic",
-  text: "text",
-  textCaseSensitive: "basic",
-  alphanumeric: "alphanumeric",
-  alphanumericCaseSensitive: "alphanumeric",
-  datetime: "datetime",
+  auto: 'auto',
+  basic: 'basic',
+  text: 'text',
+  textCaseSensitive: 'basic',
+  alphanumeric: 'alphanumeric',
+  alphanumericCaseSensitive: 'alphanumeric',
+  datetime: 'datetime',
 };
 
 const AGGREGATION_FNS: Record<string, BuiltInAggregationFn> = {
-  sum: "sum",
-  min: "min",
-  max: "max",
-  extent: "extent",
-  mean: "mean",
-  median: "median",
-  unique: "unique",
-  uniqueCount: "uniqueCount",
-  count: "count",
-  first: "first",
-  last: "last",
+  sum: 'sum',
+  min: 'min',
+  max: 'max',
+  extent: 'extent',
+  mean: 'mean',
+  median: 'median',
+  unique: 'unique',
+  uniqueCount: 'uniqueCount',
+  count: 'count',
+  first: 'first',
+  last: 'last',
 };
 
 // Every field of `EngineColumnMeta` is optional, so any object is a (possibly empty) one.
 function isEngineColumnMeta(value: unknown): value is EngineColumnMeta {
-  return typeof value === "object" && value !== null;
+  return typeof value === 'object' && value !== null;
 }
 
 /** `meta.engine` of a column definition. */
 export function engineMeta(meta: unknown): EngineColumnMeta | undefined {
-  if (typeof meta !== "object" || meta === null || !("engine" in meta)) return undefined;
+  if (typeof meta !== 'object' || meta === null || !('engine' in meta)) return undefined;
   return isEngineColumnMeta(meta.engine) ? meta.engine : undefined;
 }
 
@@ -159,15 +159,15 @@ export function engineMeta(meta: unknown): EngineColumnMeta | undefined {
  * Engine nil placement for a TanStack `sortUndefined`. TanStack's default (`1`) places undefined
  * values like the highest values: last when ascending, first when descending.
  */
-function engineSortUndefined(value: unknown): EngineColumn["sortUndefined"] {
-  if (value === undefined || value === 1) return "high";
-  if (value === -1) return "low";
-  if (value === "first" || value === "last" || value === false) return value;
+function engineSortUndefined(value: unknown): EngineColumn['sortUndefined'] {
+  if (value === undefined || value === 1) return 'high';
+  if (value === -1) return 'low';
+  if (value === 'first' || value === 'last' || value === false) return value;
   return undefined;
 }
 
 export function rootField(key: string): string {
-  return key.split(".")[0] ?? key;
+  return key.split('.')[0] ?? key;
 }
 
 /**
@@ -192,14 +192,14 @@ export function toEngineColumns<TData>(
       column.accessorKey = String(def.accessorKey);
     }
     if (meta?.index) column.index = meta.index;
-    const sortingFn = typeof def.sortFn === "string" ? SORTING_FNS[def.sortFn] : undefined;
+    const sortingFn = typeof def.sortFn === 'string' ? SORTING_FNS[def.sortFn] : undefined;
     if (sortingFn) column.sortingFn = sortingFn;
     const sortUndefined = engineSortUndefined(def.sortUndefined);
-    if (sortUndefined !== undefined && sortUndefined !== "last")
+    if (sortUndefined !== undefined && sortUndefined !== 'last')
       column.sortUndefined = sortUndefined;
     const aggregationFn =
       meta?.aggregationFn ??
-      (typeof def.aggregationFn === "string" ? AGGREGATION_FNS[def.aggregationFn] : undefined);
+      (typeof def.aggregationFn === 'string' ? AGGREGATION_FNS[def.aggregationFn] : undefined);
     if (aggregationFn) column.aggregationFn = aggregationFn;
     if (def.enableGlobalFilter === false) column.globalFilter = false;
     if (def.size !== undefined) column.size = def.size;
@@ -245,7 +245,7 @@ export function withEngineAccessors<TData, TDef extends ColumnDefLike<TData>>(
     // TanStack's order: the column's `sortDescFirst`, then the table's, then the inferred one.
     if (engine && resolved.sortDescFirst === undefined && table.sortDescFirst === undefined) {
       const sample = firstValue(engine, (row) => read(row, -1), 10);
-      wrapped.sortDescFirst = typeof sample !== "string";
+      wrapped.sortDescFirst = typeof sample !== 'string';
     }
     return wrapped;
   });
@@ -279,7 +279,7 @@ function firstValue<TData>(
 }
 
 function readPath(key: string): (row: unknown) => unknown {
-  const parts = key.split(".");
+  const parts = key.split('.');
   return (row) => {
     let current: unknown = row;
     for (const part of parts) {

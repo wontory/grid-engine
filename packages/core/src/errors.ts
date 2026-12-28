@@ -1,25 +1,25 @@
 export type GridEngineErrorCode =
-  | "DESTROYED"
-  | "CANCELLED"
-  | "STALE"
-  | "BACKPRESSURE"
-  | "DATA_SOURCE"
-  | "QUERY"
-  | "WORKER"
-  | "LOAD"
-  | "MUTATION_CONFLICT"
-  | "NOT_FOUND"
-  | "DUPLICATE_ID"
-  | "MEMORY_LIMIT"
-  | "INVALID_ARGUMENT"
-  | "UNSUPPORTED";
+  | 'DESTROYED'
+  | 'CANCELLED'
+  | 'STALE'
+  | 'BACKPRESSURE'
+  | 'DATA_SOURCE'
+  | 'QUERY'
+  | 'WORKER'
+  | 'LOAD'
+  | 'MUTATION_CONFLICT'
+  | 'NOT_FOUND'
+  | 'DUPLICATE_ID'
+  | 'MEMORY_LIMIT'
+  | 'INVALID_ARGUMENT'
+  | 'UNSUPPORTED';
 
 export class GridEngineError extends Error {
   readonly code: GridEngineErrorCode;
 
   constructor(code: GridEngineErrorCode, message: string, options?: { cause?: unknown }) {
     super(message, options);
-    this.name = "GridEngineError";
+    this.name = 'GridEngineError';
     this.code = code;
   }
 }
@@ -34,12 +34,12 @@ export function isGridEngineError(
 /** True for cancellations and superseded work, which callers usually ignore. */
 export function isAbortLike(error: unknown): boolean {
   return (
-    isGridEngineError(error, "CANCELLED") ||
-    isGridEngineError(error, "STALE") ||
-    (error instanceof Error && error.name === "AbortError")
+    isGridEngineError(error, 'CANCELLED') ||
+    isGridEngineError(error, 'STALE') ||
+    (error instanceof Error && error.name === 'AbortError')
   );
 }
 
-export function cancelledError(message = "The operation was cancelled."): GridEngineError {
-  return new GridEngineError("CANCELLED", message);
+export function cancelledError(message = 'The operation was cancelled.'): GridEngineError {
+  return new GridEngineError('CANCELLED', message);
 }

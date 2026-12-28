@@ -9,9 +9,9 @@ import {
   rowExpandingFeature,
   rowSortingFeature,
   tableFeatures,
-} from "@tanstack/react-table";
+} from '@tanstack/react-table';
 
-import { filterFns, sortFns } from "./functions";
+import { filterFns, sortFns } from './functions';
 
 export const features = tableFeatures({
   columnFilteringFeature,

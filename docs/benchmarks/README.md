@@ -6,8 +6,7 @@ pnpm --filter @grid-engine/benchmarks bench:quick       # 10K / 100K
 NODE_OPTIONS="--expose-gc --max-old-space-size=12288" pnpm bench   # includes memory measurement
 ```
 
-Results are written to `benchmarks/results/latest.md` and `latest.json` (not committed).
-Times are medians of repeated runs on the main thread. Scenarios live in [`benchmarks/src/run.ts`](../../benchmarks/src/run.ts).
+Results are written to `benchmarks/results/latest.md` and `latest.json` (not committed). Times are medians of repeated runs on the main thread. Scenarios live in [`benchmarks/src/run.ts`](../../benchmarks/src/run.ts).
 
 - Raw results: [2026-11-30 full](2026-11-30-full.md)
 - Environment: Node 26.13.1, Intel i7-10700 (16 threads), 64 GB
@@ -15,18 +14,18 @@ Times are medians of repeated runs on the main thread. Scenarios live in [`bench
 
 ## Summary (100K rows)
 
-| Scenario                                |                      Compared to | Grid Engine | Notes                                                            |
-| --------------------------------------- | -------------------------------: | ----------: | ---------------------------------------------------------------- |
-| Filter + sort, first run                |                    native 7.9 ms |     15.6 ms | Engine is slower (row identity, cache writes, result flattening) |
-| Return to the same query                |                    native 7.9 ms |      1.6 ms | Cache hit                                                        |
-| Edit 1 row (filter/sort column)         |          native recompute 7.4 ms |      1.9 ms | Incremental merge                                                |
-| Edit 1 row (unrelated column)           |          native recompute 7.4 ms |     0.05 ms | Cache stays valid                                                |
-| Group + aggregate, first run            |                   native 12.4 ms |     46.5 ms | Engine is slower ([limitations](../guide.md#limitations))        |
-| Edit 1 row while grouped                |                                — |     0.43 ms | Partition reuse + delta                                          |
-| TanStack v9 sort change (100-row page)  |         default row model 251 ms |      8.3 ms | 30×                                                              |
-| TanStack v9 edit 1 row                  |         default row model 413 ms |     10.3 ms | 40×                                                              |
-| TanStack v8 sort change (all rows)      |         default row model 354 ms |     97.1 ms | 3.6×                                                             |
-| Read on-screen cells, 10K × 500 columns | rows-only virtualization 0.61 ms |  2D 0.03 ms | 21×                                                              |
+| Scenario | Compared to | Grid Engine | Notes |
+| --- | --: | --: | --- |
+| Filter + sort, first run | native 7.9 ms | 15.6 ms | Engine is slower (row identity, cache writes, result flattening) |
+| Return to the same query | native 7.9 ms | 1.6 ms | Cache hit |
+| Edit 1 row (filter/sort column) | native recompute 7.4 ms | 1.9 ms | Incremental merge |
+| Edit 1 row (unrelated column) | native recompute 7.4 ms | 0.05 ms | Cache stays valid |
+| Group + aggregate, first run | native 12.4 ms | 46.5 ms | Engine is slower ([limitations](../guide.md#limitations)) |
+| Edit 1 row while grouped | — | 0.43 ms | Partition reuse + delta |
+| TanStack v9 sort change (100-row page) | default row model 251 ms | 8.3 ms | 30× |
+| TanStack v9 edit 1 row | default row model 413 ms | 10.3 ms | 40× |
+| TanStack v8 sort change (all rows) | default row model 354 ms | 97.1 ms | 3.6× |
+| Read on-screen cells, 10K × 500 columns | rows-only virtualization 0.61 ms | 2D 0.03 ms | 21× |
 
 ## 1M rows
 
@@ -44,8 +43,7 @@ The v8 scenario that builds all rows was not measured at 1M because it exceeded 
 
 ## Playground scrolling (browser, 1M rows)
 
-Production build in headless Edge at 1600×1000 and a 75 Hz frame clock (13.3 ms budget). The playground
-before is the 2026-11-30 version; after renders rows in a viewport-sized layer (see `DataTable.tsx`).
+Production build in headless Edge at 1600×1000 and a 75 Hz frame clock (13.3 ms budget). The playground before is the 2026-11-30 version; after renders rows in a viewport-sized layer (see `DataTable.tsx`).
 
 | Scenario                                                     |           Before |       After |
 | ------------------------------------------------------------ | ---------------: | ----------: |
@@ -55,20 +53,11 @@ before is the 2026-11-30 version; after renders rows in a viewport-sized layer (
 | Data painted below row 460,000                               | No (pinned only) |         Yes |
 | Last reachable row                                           |    about 932,000 |     999,999 |
 
-Chrome stops painting ordinary content beyond 2^24 px and caps an element at about 33.5M px, while a
-million 36 px rows are 36M px tall. Rows are therefore placed in a sticky layer with small coordinates,
-and above 30M px the scrollbar maps proportionally onto the real offset. Because the browser can no
-longer scroll that layer ahead of rendering, rows are never missing during a fast scroll; under load
-the scroll stays complete and lowers its frame rate instead.
+Chrome stops painting ordinary content beyond 2^24 px and caps an element at about 33.5M px, while a million 36 px rows are 36M px tall. Rows are therefore placed in a sticky layer with small coordinates, and above 30M px the scrollbar maps proportionally onto the real offset. Because the browser can no longer scroll that layer ahead of rendering, rows are never missing during a fast scroll; under load the scroll stays complete and lowers its frame rate instead.
 
 ## Custom functions in engine mode (browser)
 
-Playground production build (`vite build` + preview) in headless Edge 158, 2026-12-01, same machine.
-Wall time from the table state change to the rendered result, in ms; "first" includes the worker
-copying the fields a function reads, "repeat" is a new filter value or direction afterwards (two
-runs, both shown). Registered functions are referenced by name and run in the worker
-(`startTableWorkerRuntime`); "main" is the same table without a worker (time-sliced main thread,
-the fallback path for inline functions).
+Playground production build (`vite build` + preview) in headless Edge 158, 2026-12-01, same machine. Wall time from the table state change to the rendered result, in ms; "first" includes the worker copying the fields a function reads, "repeat" is a new filter value or direction afterwards (two runs, both shown). Registered functions are referenced by name and run in the worker (`startTableWorkerRuntime`); "main" is the same table without a worker (time-sliced main thread, the fallback path for inline functions).
 
 | 1M rows                                         | worker first |  worker repeat | main repeat |
 | ----------------------------------------------- | -----------: | -------------: | ----------: |
@@ -93,13 +82,9 @@ the fallback path for inline functions).
 | Inline `filterFn` closure (trader starts with)  |            — |  40–45 (main) |           — |
 | Registered direction-aware sort (odd lots last) |      227–236 |       201–204 |     199–236 |
 
-- A registered function costs about 2–3× a built-in operator per row; in the worker it stays off
-  the main thread. The first query on a column also copies its fields to the worker.
-- Inline closures run on the main thread, time-sliced above 200K rows. A registered sort function
-  compares engine rows on every comparison (the odd-lots sort compares `getValue` numbers), so it
-  is the most expensive sort; in the worker it keeps the main thread free, not faster.
-- Built-in-only tables do not use any of this: the scenarios above in "Summary" and "1M rows"
-  were re-measured against 0.1.0 in the same session (two runs each) and stayed within noise.
+- A registered function costs about 2–3× a built-in operator per row; in the worker it stays off the main thread. The first query on a column also copies its fields to the worker.
+- Inline closures run on the main thread, time-sliced above 200K rows. A registered sort function compares engine rows on every comparison (the odd-lots sort compares `getValue` numbers), so it is the most expensive sort; in the worker it keeps the main thread free, not faster.
+- Built-in-only tables do not use any of this: the scenarios above in "Summary" and "1M rows" were re-measured against 0.1.0 in the same session (two runs each) and stayed within noise.
 
 ## Interpretation
 

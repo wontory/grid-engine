@@ -1,8 +1,8 @@
-import type { ChangeSet } from "../data/changes";
-import type { ColumnRegistry } from "../data/columns";
-import type { RowStore } from "../data/store";
-import type { Metrics } from "../engine/metrics";
-import type { ColumnId, RowId } from "../types";
+import type { ChangeSet } from '../data/changes';
+import type { ColumnRegistry } from '../data/columns';
+import type { RowStore } from '../data/store';
+import type { Metrics } from '../engine/metrics';
+import type { ColumnId, RowId } from '../types';
 
 type Listener = () => void;
 
@@ -61,7 +61,7 @@ export class SubscriptionHub<TData> {
   /** Notifies row and cell listeners affected by a commit. */
   notify(changes: ChangeSet<TData>): void {
     if (this.rows.size === 0 && this.cells.size === 0) return;
-    const fire = (listeners: Set<Listener> | undefined, kind: "rows" | "cells") => {
+    const fire = (listeners: Set<Listener> | undefined, kind: 'rows' | 'cells') => {
       if (!listeners) return;
       for (const listener of Array.from(listeners)) {
         this.metrics.data.notifications[kind] += 1;
@@ -70,9 +70,9 @@ export class SubscriptionHub<TData> {
     };
     const everything = changes.reset || changes.reordered;
     if (everything) {
-      for (const set of this.rows.values()) fire(set, "rows");
+      for (const set of this.rows.values()) fire(set, 'rows');
       for (const byColumn of this.cells.values())
-        for (const set of byColumn.values()) fire(set, "cells");
+        for (const set of byColumn.values()) fire(set, 'cells');
       return;
     }
     const affected = changes.affectedIds();
@@ -80,7 +80,7 @@ export class SubscriptionHub<TData> {
     const ids = small ? affected : new Set([...this.rows.keys(), ...this.cells.keys()]);
     for (const id of ids) {
       if (!affected.has(id)) continue;
-      fire(this.rows.get(id), "rows");
+      fire(this.rows.get(id), 'rows');
       const byColumn = this.cells.get(id);
       if (!byColumn) continue;
       const update = changes.updated.get(id);
@@ -92,7 +92,7 @@ export class SubscriptionHub<TData> {
           const after = this.columns.readValue(column, current.data);
           if (Object.is(before, after)) continue;
         }
-        fire(set, "cells");
+        fire(set, 'cells');
       }
     }
   }

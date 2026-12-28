@@ -19,13 +19,13 @@ A standalone data engine that cuts the cost of storing, processing, and querying
 
 ## Packages
 
-| Package                                                                        | Role                                                                                                                                |
-| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| [`@grid-engine/core`](packages/core)                                           | Storage, query pipeline, indexes, cache, execution (scheduler, worker), remote data, Tree/Detail extensions, Row/Column/Cell access |
-| [`@grid-engine/adapter-tanstack-table`](packages/adapter-tanstack-table)       | TanStack Table **v9** integration (+ `/react`)                                                                                      |
-| [`@grid-engine/adapter-tanstack-table-v8`](packages/adapter-tanstack-table-v8) | TanStack Table **v8** integration (+ `/react`)                                                                                      |
-| [`@grid-engine/adapter-tanstack-virtual`](packages/adapter-tanstack-virtual)   | TanStack Virtual integration: row, column, and 2D virtualization (+ `/react`)                                                       |
-| [`@grid-engine/react`](packages/react)                                         | React bindings (hooks built on `useSyncExternalStore`)                                                                              |
+| Package | Role |
+| --- | --- |
+| [`@grid-engine/core`](packages/core) | Storage, query pipeline, indexes, cache, execution (scheduler, worker), remote data, Tree/Detail extensions, Row/Column/Cell access |
+| [`@grid-engine/adapter-tanstack-table`](packages/adapter-tanstack-table) | TanStack Table **v9** integration (+ `/react`) |
+| [`@grid-engine/adapter-tanstack-table-v8`](packages/adapter-tanstack-table-v8) | TanStack Table **v8** integration (+ `/react`) |
+| [`@grid-engine/adapter-tanstack-virtual`](packages/adapter-tanstack-virtual) | TanStack Virtual integration: row, column, and 2D virtualization (+ `/react`) |
+| [`@grid-engine/react`](packages/react) | React bindings (hooks built on `useSyncExternalStore`) |
 
 ## Installation
 
@@ -33,14 +33,12 @@ A standalone data engine that cuts the cost of storing, processing, and querying
 pnpm add @grid-engine/core @grid-engine/adapter-tanstack-table @tanstack/react-table
 ```
 
-For TanStack Table v8 use `@grid-engine/adapter-tanstack-table-v8` instead. Add `@grid-engine/adapter-tanstack-virtual` for virtualization and `@grid-engine/react` for the React hooks.
-
 ## Quick start
 
 ```tsx
-import { createGridEngine } from "@grid-engine/core";
-import { useEngineTable } from "@grid-engine/adapter-tanstack-table/react";
-import { rowSortingFeature, tableFeatures } from "@tanstack/react-table";
+import { useEngineTable } from '@grid-engine/adapter-tanstack-table/react';
+import { createGridEngine } from '@grid-engine/core';
+import { rowSortingFeature, tableFeatures } from '@tanstack/react-table';
 
 const engine = createGridEngine<Person>({ data: people, getRowId: (row) => row.id });
 const features = tableFeatures({ rowSortingFeature });

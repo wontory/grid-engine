@@ -1,7 +1,7 @@
-import type { EngineRow } from "@grid-engine/adapter-tanstack-table/worker";
-import { getEngineContext } from "@grid-engine/adapter-tanstack-table/worker";
+import type { EngineRow } from '@grid-engine/adapter-tanstack-table/worker';
+import { getEngineContext } from '@grid-engine/adapter-tanstack-table/worker';
 
-import type { Trade } from "../data/trades";
+import type { Trade } from '../data/trades';
 
 /*
  * Registered filter and sort functions, shared by the table and the engine worker
@@ -23,12 +23,12 @@ export function inRange(row: EngineRow<Trade>, columnId: string, value: Range): 
 }
 inRange.resolveFilterValue = (value: unknown): Range => (isRange(value) ? value : [null, null]);
 
-const SIDE_ALIASES: Record<string, string> = { buy: "buy long", sell: "sell short" };
+const SIDE_ALIASES: Record<string, string> = { buy: 'buy long', sell: 'sell short' };
 
 /** Toolbar search: substring match; "long" / "short" also find buy / sell trades. */
 export function tradeSearch(row: EngineRow<Trade>, columnId: string, needle: string): boolean {
-  const value = String(row.getValue(columnId) ?? "");
-  const text = columnId === "side" ? (SIDE_ALIASES[value] ?? value) : value.toLowerCase();
+  const value = String(row.getValue(columnId) ?? '');
+  const text = columnId === 'side' ? (SIDE_ALIASES[value] ?? value) : value.toLowerCase();
   return text.includes(needle);
 }
 tradeSearch.resolveFilterValue = (value: unknown): string => String(value).trim().toLowerCase();
@@ -40,7 +40,7 @@ export interface TradeContext {
 }
 
 function isTradeContext(value: unknown): value is TradeContext {
-  return typeof value === "object" && value !== null && "deskOrder" in value;
+  return typeof value === 'object' && value !== null && 'deskOrder' in value;
 }
 
 /** Desks by the priority order in the context; unknown desks last. */

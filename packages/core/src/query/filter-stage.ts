@@ -1,18 +1,18 @@
-import type { ChangeSet } from "../data/changes";
-import type { ColumnRegistry, CompiledColumn } from "../data/columns";
-import { dependsOnAny } from "../data/columns";
-import type { RowRecord } from "../data/record";
-import type { EngineContext } from "../engine/context";
-import type { ColumnId, FilterOperator, RowId, WorkerFunctionSpec } from "../types";
-import { lowerBound, without } from "../utils/search";
-import type { NormalizedFilter, NormalizedQuery } from "./normalize";
-import type { PreparedFilter } from "./operators";
-import { inferOperator, matchGlobal, matchPrepared, prepareFilter } from "./operators";
+import type { ChangeSet } from '../data/changes';
+import type { ColumnRegistry, CompiledColumn } from '../data/columns';
+import { dependsOnAny } from '../data/columns';
+import type { RowRecord } from '../data/record';
+import type { EngineContext } from '../engine/context';
+import type { ColumnId, FilterOperator, RowId, WorkerFunctionSpec } from '../types';
+import { lowerBound, without } from '../utils/search';
+import type { NormalizedFilter, NormalizedQuery } from './normalize';
+import type { PreparedFilter } from './operators';
+import { inferOperator, matchGlobal, matchPrepared, prepareFilter } from './operators';
 
 export const CHUNK_SIZE = 8192;
 
 export interface FilterPart<TData> {
-  readonly kind: "column" | "global" | "custom";
+  readonly kind: 'column' | 'global' | 'custom';
   readonly label: string;
   /** Columns read by this part; `null` when unknown (custom filter without `dependsOn`). */
   readonly deps: readonly ColumnId[] | null;
@@ -58,7 +58,7 @@ export function compileFilter<TData>(
     const customFn = filter.operator === undefined ? column.def.filterFn : undefined;
     if (customFn) {
       parts.push({
-        kind: "column",
+        kind: 'column',
         label: `${filter.columnId}:filterFn`,
         deps: customFilterDeps(column, columns),
         serializable: false,
@@ -71,7 +71,7 @@ export function compileFilter<TData>(
     const operator = filter.operator ?? inferOperator(filter.value);
     const prepared = prepareFilter(operator, filter.value, filter.caseSensitive);
     parts.push({
-      kind: "column",
+      kind: 'column',
       label: `${filter.columnId}:${operator}`,
       deps: [column.id],
       serializable: column.keyed,
@@ -89,8 +89,8 @@ export function compileFilter<TData>(
     const targets = globalColumns(columns, query.globalFilter.columns);
     if (targets) {
       parts.push({
-        kind: "global",
-        label: "global",
+        kind: 'global',
+        label: 'global',
         deps: targets.map((column) => column.id),
         serializable: targets.every((column) => column.keyed),
         test: (record) =>
@@ -102,14 +102,14 @@ export function compileFilter<TData>(
       });
     } else {
       parts.push({
-        kind: "global",
-        label: "global:*",
+        kind: 'global',
+        label: 'global:*',
         deps: null,
         serializable: false,
         test: (record) => {
           const data = record.data;
           return matchGlobal(
-            data !== null && typeof data === "object" ? Object.values(data) : [data],
+            data !== null && typeof data === 'object' ? Object.values(data) : [data],
             needle,
             caseSensitive,
           );
@@ -120,7 +120,7 @@ export function compileFilter<TData>(
 
   for (const custom of query.customFilters) {
     const part: FilterPart<TData> = {
-      kind: "custom",
+      kind: 'custom',
       label: `custom:${custom.key}`,
       deps: custom.dependsOn ? [...custom.dependsOn] : null,
       serializable: custom.worker !== undefined,
@@ -193,10 +193,10 @@ export function filterTouched<TData>(
 // ---------------------------------------------------------------------------------------------
 
 export type AccessPath =
-  | { type: "scan" }
-  | { type: "hash"; columnId: ColumnId; estimate: number; candidates: () => RowId[] }
-  | { type: "sorted-range"; columnId: ColumnId; estimate: number; candidates: () => RowId[] }
-  | { type: "block"; columnId: ColumnId; estimate: number; candidates: () => RowId[] };
+  | { type: 'scan' }
+  | { type: 'hash'; columnId: ColumnId; estimate: number; candidates: () => RowId[] }
+  | { type: 'sorted-range'; columnId: ColumnId; estimate: number; candidates: () => RowId[] }
+  | { type: 'block'; columnId: ColumnId; estimate: number; candidates: () => RowId[] };
 
 /** Picks the cheapest access path among the available indexes. Flat (non-tree) data only. */
 export function planAccess<TData>(
@@ -204,25 +204,25 @@ export function planAccess<TData>(
   filter: CompiledFilter<TData>,
 ): AccessPath {
   const { store, indexes } = ctx;
-  if (filter.empty || store.hasTree) return { type: "scan" };
+  if (filter.empty || store.hasTree) return { type: 'scan' };
   const total = store.size;
-  let best: AccessPath = { type: "scan" };
+  let best: AccessPath = { type: 'scan' };
   // Index candidates must be put back in base order (k log k); a plain scan wins above ~1/8.
   let bestEstimate = total / 8;
 
   for (const part of filter.parts) {
-    if (part.kind !== "column" || !part.columnId || !part.operator || !part.prepared) continue;
+    if (part.kind !== 'column' || !part.columnId || !part.operator || !part.prepared) continue;
     const { columnId, operator, prepared } = part;
 
     const hash = indexes.hash(columnId);
-    if (hash && (operator === "equals" || operator === "in")) {
-      const values = operator === "in" && prepared.set ? [...prepared.set] : [prepared.value];
+    if (hash && (operator === 'equals' || operator === 'in')) {
+      const values = operator === 'in' && prepared.set ? [...prepared.set] : [prepared.value];
       let estimate = 0;
       for (const value of values) estimate += hash.lookup(value)?.size ?? 0;
       if (estimate < bestEstimate) {
         bestEstimate = estimate;
         best = {
-          type: "hash",
+          type: 'hash',
           columnId,
           estimate,
           candidates: () => {
@@ -249,7 +249,7 @@ export function planAccess<TData>(
         const ids = sorted.range(bounds.min, bounds.minInclusive, bounds.max, bounds.maxInclusive);
         if (ids.length < bestEstimate || ordered.length === 0) {
           bestEstimate = ids.length;
-          best = { type: "sorted-range", columnId, estimate: ids.length, candidates: () => ids };
+          best = { type: 'sorted-range', columnId, estimate: ids.length, candidates: () => ids };
         }
         continue;
       }
@@ -260,7 +260,7 @@ export function planAccess<TData>(
       const ids = block.candidates(bounds.min, bounds.max, true);
       if (ids.length < bestEstimate) {
         bestEstimate = ids.length;
-        best = { type: "block", columnId, estimate: ids.length, candidates: () => ids };
+        best = { type: 'block', columnId, estimate: ids.length, candidates: () => ids };
       }
     }
   }
@@ -279,23 +279,23 @@ function rangeBounds(
     }
   | undefined {
   switch (operator) {
-    case "gt":
+    case 'gt':
       return prepared.number === undefined
         ? undefined
         : { min: prepared.number, minInclusive: false, max: undefined, maxInclusive: true };
-    case "gte":
+    case 'gte':
       return prepared.number === undefined
         ? undefined
         : { min: prepared.number, minInclusive: true, max: undefined, maxInclusive: true };
-    case "lt":
+    case 'lt':
       return prepared.number === undefined
         ? undefined
         : { min: undefined, minInclusive: true, max: prepared.number, maxInclusive: false };
-    case "lte":
+    case 'lte':
       return prepared.number === undefined
         ? undefined
         : { min: undefined, minInclusive: true, max: prepared.number, maxInclusive: true };
-    case "between":
+    case 'between':
       return { min: prepared.min, minInclusive: true, max: prepared.max, maxInclusive: true };
     default:
       return undefined;
@@ -303,7 +303,7 @@ function rangeBounds(
 }
 
 export function describePath(path: AccessPath): string {
-  return path.type === "scan" ? "scan" : `${path.type}(${path.columnId})~${path.estimate}`;
+  return path.type === 'scan' ? 'scan' : `${path.type}(${path.columnId})~${path.estimate}`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -329,9 +329,9 @@ export function* runFilter<TData>(
 
   if (store.hasTree) return yield* runTreeFilter(ctx, query, filter);
 
-  if (path.type !== "scan") {
+  if (path.type !== 'scan') {
     let candidates = path.candidates();
-    if (path.type !== "block") {
+    if (path.type !== 'block') {
       // Candidates from hash/sorted indexes are not in base order.
       candidates = candidates.slice().sort((a, b) => store.position(a) - store.position(b));
     }
@@ -375,7 +375,7 @@ function* runTreeFilter<TData>(
     if (seen % CHUNK_SIZE === 0) yield;
   }
   let visible: Set<RowId>;
-  if (query.treeFilterMode === "matchedOnly") {
+  if (query.treeFilterMode === 'matchedOnly') {
     visible = matched;
   } else {
     // A row stays visible when it matches or any descendant matches: walk ancestors of matches.
@@ -482,7 +482,7 @@ export function isNarrowing<TData>(
     const a = previous.globalFilter;
     const b = next.globalFilter;
     if (
-      String(a.columns ?? "") !== String(b.columns ?? "") ||
+      String(a.columns ?? '') !== String(b.columns ?? '') ||
       (a.caseSensitive ?? false) !== (b.caseSensitive ?? false)
     )
       return false;
@@ -503,9 +503,9 @@ export function isNarrowing<TData>(
     const operator = filter.operator ?? inferOperator(filter.value);
     if (
       !replacement ||
-      operator !== "contains" ||
-      typeof filter.value !== "string" ||
-      typeof replacement.value !== "string" ||
+      operator !== 'contains' ||
+      typeof filter.value !== 'string' ||
+      typeof replacement.value !== 'string' ||
       !(filter.caseSensitive ? replacement.value : replacement.value.toLowerCase()).includes(
         filter.caseSensitive ? filter.value : filter.value.toLowerCase(),
       )

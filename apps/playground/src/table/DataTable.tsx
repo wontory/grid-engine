@@ -1,41 +1,41 @@
 import {
   engineCustomFilters,
   engineFunctions,
-} from "@grid-engine/adapter-tanstack-table/functions";
-import { useEngineTable } from "@grid-engine/adapter-tanstack-table/react";
-import { useEngineGrid } from "@grid-engine/adapter-tanstack-virtual/react";
-import type { RowId } from "@grid-engine/core";
-import { createGridEngine } from "@grid-engine/core";
-import { useGridEngine } from "@grid-engine/react";
-import type { ExpandedState } from "@tanstack/react-table";
-import { elementScroll, observeElementOffset } from "@tanstack/react-virtual";
-import type { ReactNode } from "react";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+} from '@grid-engine/adapter-tanstack-table/functions';
+import { useEngineTable } from '@grid-engine/adapter-tanstack-table/react';
+import { useEngineGrid } from '@grid-engine/adapter-tanstack-virtual/react';
+import type { RowId } from '@grid-engine/core';
+import { createGridEngine } from '@grid-engine/core';
+import { useGridEngine } from '@grid-engine/react';
+import type { ExpandedState } from '@tanstack/react-table';
+import { elementScroll, observeElementOffset } from '@tanstack/react-virtual';
+import type { ReactNode } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
-import { css, cx } from "../../styled-system/css/index.js";
-import type { Config } from "../App";
-import type { Trade } from "../data/trades";
-import { getTrades } from "../data/trades";
-import { Checkbox } from "../ui/checkbox";
-import { ColumnMenu } from "./column-menu";
-import { columns, initialPinning } from "./columns";
-import type { Features } from "./features";
-import { features } from "./features";
-import type { TradeContext } from "./functions";
-import type { Rules } from "./rules";
-import { NO_RULES, applyColumnRules, largeOrLoss } from "./rules";
-import { FilterCell } from "./filter-cell";
-import type { Drag, Region } from "./header-cell";
-import { BodyRow } from "./body-row";
-import { HeaderCell, reorderTo, startPointerTracking } from "./header-cell";
-import { Inspector } from "./inspector";
-import type { LaneLayout } from "./lanes";
-import { Lanes } from "./lanes";
-import { useLiveUpdates, useSize } from "./hooks";
-import { StatusBar } from "./status-bar";
-import { Toolbar } from "./toolbar";
-import type { Placed, Selection, Table } from "./types";
-import { shared } from "./styles";
+import { css, cx } from '../../styled-system/css/index.js';
+import type { Config } from '../App';
+import type { Trade } from '../data/trades';
+import { getTrades } from '../data/trades';
+import { Checkbox } from '../ui/checkbox';
+import { BodyRow } from './body-row';
+import { ColumnMenu } from './column-menu';
+import { columns, initialPinning } from './columns';
+import type { Features } from './features';
+import { features } from './features';
+import { FilterCell } from './filter-cell';
+import type { TradeContext } from './functions';
+import type { Drag, Region } from './header-cell';
+import { HeaderCell, reorderTo, startPointerTracking } from './header-cell';
+import { useLiveUpdates, useSize } from './hooks';
+import { Inspector } from './inspector';
+import type { LaneLayout } from './lanes';
+import { Lanes } from './lanes';
+import type { Rules } from './rules';
+import { NO_RULES, applyColumnRules, largeOrLoss } from './rules';
+import { StatusBar } from './status-bar';
+import { shared } from './styles';
+import { Toolbar } from './toolbar';
+import type { Placed, Selection, Table } from './types';
 import {
   FILTER_HEIGHT,
   GROUP_HEIGHT,
@@ -44,7 +44,7 @@ import {
   NO_SELECTION,
   ROW_HEIGHT,
   TOP,
-} from "./types";
+} from './types';
 
 /**
  * Height the rows may take in the document. Chrome caps an element at about 33.5M px and stops
@@ -56,90 +56,90 @@ const MAX_SCROLL_HEIGHT = 30_000_000;
 const BASE_STEP = 1 << 20;
 
 const s = {
-  layout: css({ flex: "1", display: "flex", minHeight: "0" }),
+  layout: css({ flex: '1', display: 'flex', minHeight: '0' }),
   frame: css({
-    flex: "1",
-    display: "flex",
-    flexDirection: "column",
-    minHeight: "0",
-    minWidth: "0",
-    bg: "bg.raised.default",
+    flex: '1',
+    display: 'flex',
+    flexDirection: 'column',
+    minHeight: '0',
+    minWidth: '0',
+    bg: 'bg.raised.default',
   }),
-  viewport: css({ flex: "1", overflow: "auto", position: "relative", contain: "strict" }),
+  viewport: css({ flex: '1', overflow: 'auto', position: 'relative', contain: 'strict' }),
   header: css({
-    position: "sticky",
-    top: "0",
-    zIndex: "3",
-    bg: "bg.neutral.subtle",
-    borderBlockEndWidth: "divider",
-    borderBlockEndStyle: "solid",
-    borderBlockEndColor: "border.neutral.default",
+    position: 'sticky',
+    top: '0',
+    zIndex: '3',
+    bg: 'bg.neutral.subtle',
+    borderBlockEndWidth: 'divider',
+    borderBlockEndStyle: 'solid',
+    borderBlockEndColor: 'border.neutral.default',
   }),
-  line: css({ display: "flex" }),
+  line: css({ display: 'flex' }),
   groupCell: css({
-    justifyContent: "center",
-    cursor: "grab",
-    userSelect: "none",
-    "&[data-dragging]": { bg: "bg.primary.subtle", color: "fg.neutral.default" },
-    fontWeight: "medium",
-    color: "fg.neutral.muted",
-    borderBlockEndWidth: "divider",
-    borderBlockEndStyle: "solid",
-    borderBlockEndColor: "border.neutral.muted",
+    justifyContent: 'center',
+    cursor: 'grab',
+    userSelect: 'none',
+    '&[data-dragging]': { bg: 'bg.primary.subtle', color: 'fg.neutral.default' },
+    fontWeight: 'medium',
+    color: 'fg.neutral.muted',
+    borderBlockEndWidth: 'divider',
+    borderBlockEndStyle: 'solid',
+    borderBlockEndColor: 'border.neutral.muted',
   }),
-  headerLine: css({ bg: "inherit" }),
+  headerLine: css({ bg: 'inherit' }),
   // Rows are drawn in a layer the size of the viewport that does not scroll with the document; React
   // moves its content. The browser cannot scroll ahead of rendering, so rows are never missing.
-  stage: css({ position: "sticky", overflowY: "clip" }),
-  rowsLayer: css({ position: "absolute", top: "0", left: "0", willChange: "transform" }),
+  stage: css({ position: 'sticky', overflowY: 'clip' }),
+  rowsLayer: css({ position: 'absolute', top: '0', left: '0', willChange: 'transform' }),
   // A zero-height layer stuck to the viewport's top left corner: pinned-lane dividers and edge
   // shadows are drawn once for the viewport instead of once per row.
   edges: css({
-    position: "sticky",
-    top: "0",
-    insetInlineStart: "0",
-    zIndex: "4",
-    height: "0",
+    position: 'sticky',
+    top: '0',
+    insetInlineStart: '0',
+    zIndex: '4',
+    height: '0',
   }),
-  // Marks a pinned lane even when nothing is scrolled underneath. Centred on the boundary, so it
+  // Marks a pinned lane even when nothing is scrolled underneath. Centered on the boundary, so it
   // is the same on both sides and does not shift the cells.
   divider: css({
-    position: "absolute",
-    top: "0",
-    width: "[2px]",
-    bg: "border.neutral.strong",
-    pointerEvents: "none",
+    position: 'absolute',
+    top: '0',
+    width: '[2px]',
+    bg: 'border.neutral.strong',
+    pointerEvents: 'none',
   }),
   edge: css({
-    position: "absolute",
-    top: "0",
-    width: "[8px]",
-    pointerEvents: "none",
-    opacity: "0",
-    transitionProperty: "opacity",
-    transitionDuration: "fast",
+    position: 'absolute',
+    top: '0',
+    width: '[8px]',
+    pointerEvents: 'none',
+    opacity: '0',
+    transitionProperty: 'opacity',
+    transitionDuration: 'fast',
   }),
   edgeLeft: css({
-    bgGradient: "to-r",
-    gradientFrom: "[rgb(0 0 0 / 0.12)]",
-    gradientTo: "transparent",
-    "[data-scrolled-left] &": { opacity: "1" },
+    bgGradient: 'to-r',
+    gradientFrom: '[rgb(0 0 0 / 0.12)]',
+    gradientTo: 'transparent',
+    '[data-scrolled-left] &': { opacity: '1' },
   }),
   edgeRight: css({
-    bgGradient: "to-l",
-    gradientFrom: "[rgb(0 0 0 / 0.12)]",
-    gradientTo: "transparent",
-    "[data-scrolled-right] &": { opacity: "1" },
+    bgGradient: 'to-l',
+    gradientFrom: '[rgb(0 0 0 / 0.12)]',
+    gradientTo: 'transparent',
+    '[data-scrolled-right] &': { opacity: '1' },
   }),
   filterLine: css({
-    borderBlockStartWidth: "divider",
-    borderBlockStartStyle: "solid",
-    borderBlockStartColor: "border.neutral.muted",
+    borderBlockStartWidth: 'divider',
+    borderBlockStartStyle: 'solid',
+    borderBlockStartColor: 'border.neutral.muted',
   }),
 };
 
 // Read by the registered desk sort through `getEngineContext(row)`; sent to the worker once.
-const TRADE_CONTEXT: TradeContext = { deskOrder: ["rates", "fx", "credit", "macro", "equities"] };
+const TRADE_CONTEXT: TradeContext = { deskOrder: ['rates', 'fx', 'credit', 'macro', 'equities'] };
 
 export function DataTable({
   config,
@@ -159,7 +159,7 @@ export function DataTable({
         execution: config.worker
           ? {
               worker: () =>
-                new Worker(new URL("./engine.worker.ts", import.meta.url), { type: "module" }),
+                new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module' }),
             }
           : {},
       }),
@@ -178,7 +178,7 @@ export function DataTable({
   const table = useEngineTable<Features, Trade>(engine, {
     features,
     columns: tableColumns,
-    globalFilterFn: "tradeSearch",
+    globalFilterFn: 'tradeSearch',
     extensions,
     initialState: { columnPinning: initialPinning },
   });
@@ -271,9 +271,9 @@ export function DataTable({
     [engine, selection],
   );
 
-  const leftWidth = engine.access.columns.getRegion("left").totalSize;
-  const rightWidth = engine.access.columns.getRegion("right").totalSize;
-  const centerWidth = engine.access.columns.getRegion("center").totalSize;
+  const leftWidth = engine.access.columns.getRegion('left').totalSize;
+  const rightWidth = engine.access.columns.getRegion('right').totalSize;
+  const centerWidth = engine.access.columns.getRegion('center').totalSize;
   const totalWidth = GUTTER + leftWidth + centerWidth + rightWidth;
 
   // Pinned columns live in `position: sticky` lanes: the browser keeps them in place while
@@ -285,8 +285,8 @@ export function DataTable({
   };
   const layout: LaneLayout = { ...lanes, leftWidth, centerWidth, rightWidth };
   const layoutKey = [lanes.left, lanes.center, lanes.right]
-    .map((lane) => lane.map(({ column, x }) => `${column.id}@${x}+${column.size}`).join(" "))
-    .join("|");
+    .map((lane) => lane.map(({ column, x }) => `${column.id}@${x}+${column.size}`).join(' '))
+    .join('|');
   const line = (
     gutter: ReactNode,
     render: (entries: Placed[], region: Region) => ReactNode,
@@ -299,8 +299,8 @@ export function DataTable({
   // widths come from layout state React already has: reading scrollWidth here would force a
   // synchronous layout on every scroll frame.
   const markEdges = (el: HTMLElement) => {
-    el.toggleAttribute("data-scrolled-left", el.scrollLeft > 0);
-    el.toggleAttribute("data-scrolled-right", el.scrollLeft + viewportWidth < totalWidth - 1);
+    el.toggleAttribute('data-scrolled-left', el.scrollLeft > 0);
+    el.toggleAttribute('data-scrolled-right', el.scrollLeft + viewportWidth < totalWidth - 1);
   };
   const onScroll = (event: React.UIEvent<HTMLDivElement>) => {
     markEdges(event.currentTarget);
@@ -310,8 +310,8 @@ export function DataTable({
     function syncEdges() {
       const el = scrollRef.current;
       if (!el) return;
-      el.toggleAttribute("data-scrolled-left", el.scrollLeft > 0);
-      el.toggleAttribute("data-scrolled-right", el.scrollLeft + viewportWidth < totalWidth - 1);
+      el.toggleAttribute('data-scrolled-left', el.scrollLeft > 0);
+      el.toggleAttribute('data-scrolled-right', el.scrollLeft + viewportWidth < totalWidth - 1);
     },
     [totalWidth, viewportWidth],
   );
@@ -344,22 +344,22 @@ export function DataTable({
           className={cx(shared.cell, s.groupCell)}
           style={{ left: span.x, width: span.width }}
           data-group-region={region}
-          data-leaves={span.leaves.join(",")}
+          data-leaves={span.leaves.join(',')}
           data-dragging={
-            dragging?.unit === "group" && dragging.ids[0] === span.leaves[0] ? "" : undefined
+            dragging?.unit === 'group' && dragging.ids[0] === span.leaves[0] ? '' : undefined
           }
           // Dragging a group header moves all of its columns in this region as one block.
           draggable
           onDragStart={(event) => {
             const rect = event.currentTarget.getBoundingClientRect();
-            event.dataTransfer.effectAllowed = "move";
+            event.dataTransfer.effectAllowed = 'move';
             event.dataTransfer.setDragImage(
               event.currentTarget,
               event.clientX - rect.left,
               event.clientY - rect.top,
             );
             startPointerTracking(event.clientX);
-            setDragging({ unit: "group", ids: span.leaves, region });
+            setDragging({ unit: 'group', ids: span.leaves, region });
           }}
           onDragEnd={() => setDragging(null)}
         >
@@ -371,7 +371,7 @@ export function DataTable({
   };
 
   const headerChecked =
-    selectedCount === 0 ? false : selectedCount === rootCount ? true : "indeterminate";
+    selectedCount === 0 ? false : selectedCount === rootCount ? true : 'indeterminate';
 
   return (
     <div className={s.layout}>
@@ -392,8 +392,8 @@ export function DataTable({
             style={{
               width: totalWidth,
               height: rowsHeight + TOP,
-              position: "relative",
-              overflow: "clip",
+              position: 'relative',
+              overflow: 'clip',
             }}
           >
             <div className={s.edges} style={{ width: Math.min(viewportWidth, totalWidth) }}>
@@ -492,9 +492,9 @@ export function DataTable({
                     width={totalWidth}
                     layout={layout}
                     layoutKey={layoutKey}
-                    selected={row.kind === "data" && isSelected(row.id)}
+                    selected={row.kind === 'data' && isSelected(row.id)}
                     editing={editing !== null && editing.rowId === row.id ? editing.columnId : null}
-                    dragged={dragging?.ids.join(",") ?? ""}
+                    dragged={dragging?.ids.join(',') ?? ''}
                     onToggleRow={toggleRow}
                     onEdit={startEditing}
                     onDone={stopEditing}
@@ -529,7 +529,7 @@ export function DataTable({
 
 /** The header checkbox; memoized because the table re-renders on every scroll frame. */
 const SelectAll = memo(function SelectAll(props: {
-  checked: boolean | "indeterminate";
+  checked: boolean | 'indeterminate';
   onChange: (selection: Selection) => void;
 }) {
   return (

@@ -20,7 +20,7 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: lts/*
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
@@ -28,5 +28,5 @@ jobs:
         with:
           version-script: pnpm version-packages
           publish-script: pnpm release
-          commit-message: "chore: version packages"
-          pr-title: "chore: version packages"
+          commit-message: 'chore: version packages'
+          pr-title: 'chore: version packages'

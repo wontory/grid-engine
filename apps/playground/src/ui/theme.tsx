@@ -1,23 +1,23 @@
-import type { ReactNode } from "react";
-import { useLayoutEffect, useState, useSyncExternalStore } from "react";
+import type { ReactNode } from 'react';
+import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
 
-export type Theme = "light" | "dark";
+export type Theme = 'light' | 'dark';
 
 // index.html reads the same key and media query to set the theme before the first paint.
-const STORAGE_KEY = "grid-engine-theme";
-const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+const STORAGE_KEY = 'grid-engine-theme';
+const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
 const subscribeToSystem = (onChange: () => void) => {
-  darkQuery.addEventListener("change", onChange);
-  return () => darkQuery.removeEventListener("change", onChange);
+  darkQuery.addEventListener('change', onChange);
+  return () => darkQuery.removeEventListener('change', onChange);
 };
-const systemTheme = (): Theme => (darkQuery.matches ? "dark" : "light");
+const systemTheme = (): Theme => (darkQuery.matches ? 'dark' : 'light');
 
 // Storage throws when the browser blocks it; the choice then lasts until a reload.
 const readChoice = (): Theme | null => {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
-    return stored === "light" || stored === "dark" ? stored : null;
+    return stored === 'light' || stored === 'dark' ? stored : null;
   } catch {
     return null;
   }

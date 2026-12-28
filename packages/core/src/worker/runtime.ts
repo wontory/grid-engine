@@ -5,12 +5,12 @@ import type {
   ToWorkerMessage,
   WorkerMessageEvent,
   WorkerScopeLike,
-} from "../execution/protocol";
-import { FIELD_PREFIX, isToWorkerMessage } from "../execution/protocol";
-import type { Comparator } from "../query/compare";
-import { compareAlphanumeric, compareBasic, compareDatetime, isNil } from "../query/compare";
-import type { NamedComparator, SortContext } from "../types";
-import { matchGlobal, matchPrepared, prepareFilter } from "../query/operators";
+} from '../execution/protocol';
+import { FIELD_PREFIX, isToWorkerMessage } from '../execution/protocol';
+import type { Comparator } from '../query/compare';
+import { compareAlphanumeric, compareBasic, compareDatetime, isNil } from '../query/compare';
+import { matchGlobal, matchPrepared, prepareFilter } from '../query/operators';
+import type { NamedComparator, SortContext } from '../types';
 
 /** Row data in the worker, rebuilt from the replicated fields. */
 export interface WorkerRows {
@@ -93,7 +93,7 @@ class Replica {
     this.records = [];
   }
 
-  reset(message: Extract<ToWorkerMessage, { type: "reset" }>): void {
+  reset(message: Extract<ToWorkerMessage, { type: 'reset' }>): void {
     this.epoch = message.epoch;
     this.slotCount = message.slotCount;
     this.alive = message.alive;
@@ -103,13 +103,13 @@ class Replica {
     this.fieldsChanged();
   }
 
-  addColumns(message: Extract<ToWorkerMessage, { type: "columns" }>): void {
+  addColumns(message: Extract<ToWorkerMessage, { type: 'columns' }>): void {
     if (message.epoch !== this.epoch) return;
     for (const column of message.columns) this.columns.set(column.id, column);
     if (message.columns.some((column) => column.id.startsWith(FIELD_PREFIX))) this.fieldsChanged();
   }
 
-  patch(message: Extract<ToWorkerMessage, { type: "patch" }>): void {
+  patch(message: Extract<ToWorkerMessage, { type: 'patch' }>): void {
     if (message.epoch !== this.epoch) return;
     if (message.slotCount > this.slotCount) this.grow(message.slotCount);
     for (const patch of message.patches) {
@@ -120,7 +120,7 @@ class Replica {
         const column = this.columns.get(id);
         if (!column) continue;
         if (column.numeric) {
-          column.values[patch.slot] = typeof value === "number" ? value : Number.NaN;
+          column.values[patch.slot] = typeof value === 'number' ? value : Number.NaN;
         } else {
           column.values[patch.slot] = value;
         }
@@ -138,7 +138,7 @@ class Replica {
     return column.values[slot];
   }
 
-  query(message: Extract<ToWorkerMessage, { type: "query" }>): {
+  query(message: Extract<ToWorkerMessage, { type: 'query' }>): {
     filtered: Int32Array;
     sorted: Int32Array;
   } {
@@ -196,7 +196,7 @@ class Replica {
           final: comparator.handlesDirection === true,
         };
       }
-      const nil = rule.nil === "none" ? () => false : isNil;
+      const nil = rule.nil === 'none' ? () => false : isNil;
       const named = rule.named ? this.comparators.get(rule.fn) : undefined;
       if (rule.named && !named)
         throw new Error(`Comparator '${rule.fn}' is not registered in the worker.`);
@@ -205,7 +205,7 @@ class Replica {
         const slot = slots[i];
         if (slot === undefined) continue;
         let value = this.value(rule.columnId, slot);
-        if (rule.fn === "text" && !rule.named) {
+        if (rule.fn === 'text' && !rule.named) {
           if (!isNil(value)) value = String(value).toLowerCase();
         } else if (toKey !== undefined && !nil(value)) {
           value = toKey(value);
@@ -252,7 +252,7 @@ class Replica {
   }
 
   private requireExtension(): WorkerExtension {
-    if (!this.extension) throw new Error("Custom stages need a worker runtime extension.");
+    if (!this.extension) throw new Error('Custom stages need a worker runtime extension.');
     return this.extension;
   }
 
@@ -287,9 +287,9 @@ interface SortKeys {
 
 function comparatorFor(fn: string): Comparator {
   switch (fn) {
-    case "alphanumeric":
+    case 'alphanumeric':
       return compareAlphanumeric;
-    case "datetime":
+    case 'datetime':
       return compareDatetime;
     default:
       return compareBasic;
@@ -299,19 +299,19 @@ function comparatorFor(fn: string): Comparator {
 function globalWorkerScope(): WorkerScopeLike {
   const global: unknown = globalThis;
   if (!isWorkerScope(global)) {
-    throw new Error("startWorkerRuntime() without a scope must run inside a Web Worker.");
+    throw new Error('startWorkerRuntime() without a scope must run inside a Web Worker.');
   }
   return global;
 }
 
 function isWorkerScope(scope: unknown): scope is WorkerScopeLike {
   return (
-    typeof scope === "object" &&
+    typeof scope === 'object' &&
     scope !== null &&
-    "postMessage" in scope &&
-    typeof scope.postMessage === "function" &&
-    "addEventListener" in scope &&
-    typeof scope.addEventListener === "function"
+    'postMessage' in scope &&
+    typeof scope.postMessage === 'function' &&
+    'addEventListener' in scope &&
+    typeof scope.addEventListener === 'function'
   );
 }
 
@@ -326,7 +326,7 @@ export function startWorkerRuntime(given?: WorkerScopeLike | WorkerRuntimeOption
   const scope = options.scope ?? globalWorkerScope();
   const replica = new Replica(options.extension, options.comparators);
   const cancelled = new Set<string>();
-  const queue: Extract<ToWorkerMessage, { type: "query" }>[] = [];
+  const queue: Extract<ToWorkerMessage, { type: 'query' }>[] = [];
   let scheduled = false;
 
   const post = (message: FromWorkerMessage, transfer?: Transferable[]) =>
@@ -336,12 +336,12 @@ export function startWorkerRuntime(given?: WorkerScopeLike | WorkerRuntimeOption
     scheduled = false;
     for (let message = queue.shift(); message !== undefined; message = queue.shift()) {
       if (cancelled.delete(message.id)) {
-        post({ type: "cancelled", id: message.id });
+        post({ type: 'cancelled', id: message.id });
         continue;
       }
       // Only the latest query matters; older ones still queued are superseded.
       if (queue.length > 0) {
-        post({ type: "cancelled", id: message.id });
+        post({ type: 'cancelled', id: message.id });
         continue;
       }
       try {
@@ -349,7 +349,7 @@ export function startWorkerRuntime(given?: WorkerScopeLike | WorkerRuntimeOption
         const { filtered, sorted } = replica.query(message);
         post(
           {
-            type: "result",
+            type: 'result',
             id: message.id,
             epoch: replica.epoch,
             filtered,
@@ -360,7 +360,7 @@ export function startWorkerRuntime(given?: WorkerScopeLike | WorkerRuntimeOption
         );
       } catch (error) {
         post({
-          type: "error",
+          type: 'error',
           id: message.id,
           message: error instanceof Error ? error.message : String(error),
         });
@@ -368,20 +368,20 @@ export function startWorkerRuntime(given?: WorkerScopeLike | WorkerRuntimeOption
     }
   };
 
-  scope.addEventListener("message", (event: WorkerMessageEvent) => {
+  scope.addEventListener('message', (event: WorkerMessageEvent) => {
     const message = event.data;
     if (!isToWorkerMessage(message)) return;
     switch (message.type) {
-      case "reset":
+      case 'reset':
         replica.reset(message);
         break;
-      case "columns":
+      case 'columns':
         replica.addColumns(message);
         break;
-      case "patch":
+      case 'patch':
         replica.patch(message);
         break;
-      case "query":
+      case 'query':
         queue.push(message);
         if (!scheduled) {
           scheduled = true;
@@ -389,10 +389,10 @@ export function startWorkerRuntime(given?: WorkerScopeLike | WorkerRuntimeOption
           setTimeout(drainQueue, 0);
         }
         break;
-      case "cancel":
+      case 'cancel':
         cancelled.add(message.id);
         break;
-      case "context":
+      case 'context':
         try {
           replica.setContext(message.value);
         } catch {

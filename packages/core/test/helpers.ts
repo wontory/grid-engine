@@ -1,4 +1,4 @@
-import type { GridEngine, RowId } from "../src";
+import type { GridEngine, RowId } from '../src';
 
 export interface Person {
   id: number;
@@ -9,13 +9,13 @@ export interface Person {
 }
 
 /** Returns `value`, failing the test when it is `undefined`. */
-export function defined<T>(value: T | undefined, label = "value"): T {
+export function defined<T>(value: T | undefined, label = 'value'): T {
   if (value === undefined) throw new Error(`Expected ${label} to be defined.`);
   return value;
 }
 
-const teams = ["red", "green", "blue", "gold"];
-const names = ["ada", "bob", "cy", "dee", "eve", "fay", "gus", "hal", "ivy", "jon"];
+const teams = ['red', 'green', 'blue', 'gold'];
+const names = ['ada', 'bob', 'cy', 'dee', 'eve', 'fay', 'gus', 'hal', 'ivy', 'jon'];
 
 /** Deterministic pseudo random generator (mulberry32). */
 export function random(seed: number): () => number {
@@ -39,7 +39,7 @@ export function makePerson(id: number, next: () => number): Person {
     id,
     name: `${names[Math.floor(next() * names.length)]}${Math.floor(next() * 100)}`,
     age: 18 + Math.floor(next() * 50),
-    team: defined(teams[Math.floor(next() * teams.length)], "team"),
+    team: defined(teams[Math.floor(next() * teams.length)], 'team'),
     score: next() < 0.1 ? null : Math.round(next() * 1000) / 10,
   };
 }
@@ -58,7 +58,7 @@ export function flush(): Promise<void> {
 export async function waitFor(check: () => boolean, timeout = 2000): Promise<void> {
   const started = Date.now();
   while (!check()) {
-    if (Date.now() - started > timeout) throw new Error("waitFor timed out");
+    if (Date.now() - started > timeout) throw new Error('waitFor timed out');
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
 }

@@ -43,7 +43,7 @@ export class Metrics {
       cacheMisses: 0,
       worker: 0,
       remote: 0,
-      lastStrategy: "none",
+      lastStrategy: 'none',
       lastTimings: emptyTimings(),
     },
     cache: { entries: 0, cost: 0, evictions: 0, invalidations: 0 },

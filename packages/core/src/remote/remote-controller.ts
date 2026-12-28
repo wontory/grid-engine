@@ -1,12 +1,12 @@
-import { LruCache } from "../cache/lru";
-import type { RowStore } from "../data/store";
-import { GridEngineError, cancelledError, isAbortLike } from "../errors";
-import type { Metrics } from "../engine/metrics";
-import type { NormalizedQuery } from "../query/normalize";
-import { normalizeQuery, toRemoteQuery } from "../query/normalize";
-import type { OutputEntry, PlaceholderNode, ResultView } from "../query/result";
-import type { ColumnId, EngineQuery, RemoteQuery, RemoteStage, RowId } from "../types";
-import { stableSignature } from "../utils/signature";
+import { LruCache } from '../cache/lru';
+import type { RowStore } from '../data/store';
+import type { Metrics } from '../engine/metrics';
+import { cancelledError, GridEngineError, isAbortLike } from '../errors';
+import type { NormalizedQuery } from '../query/normalize';
+import { normalizeQuery, toRemoteQuery } from '../query/normalize';
+import type { OutputEntry, PlaceholderNode, ResultView } from '../query/result';
+import type { ColumnId, EngineQuery, RemoteQuery, RemoteStage, RowId } from '../types';
+import { stableSignature } from '../utils/signature';
 
 export interface DataSourceCapabilities {
   filtering?: boolean;
@@ -40,12 +40,12 @@ export interface DataSource<TData> {
 
 export interface RemoteOptions<TData> {
   dataSource: DataSource<TData>;
-  /** `"all"` loads the whole remote result into the engine; `"range"` loads blocks on demand. */
-  mode?: "all" | "range";
+  /** `'all'` loads the whole remote result into the engine; `'range'` loads blocks on demand. */
+  mode?: 'all' | 'range';
   blockSize?: number;
   /** Blocks kept in range mode (LRU). */
   maxBlocks?: number;
-  /** Remote results kept in `"all"` mode (LRU). */
+  /** Remote results kept in `'all'` mode (LRU). */
   cacheSize?: number;
   /** How long a cached result is reused without refetching (ms). Default 30s. */
   staleTime?: number;
@@ -88,7 +88,7 @@ interface CachedResult<TData> {
  * cancellation and stale-response protection, and feeds results into the engine.
  */
 export class RemoteController<TData> {
-  readonly mode: "all" | "range";
+  readonly mode: 'all' | 'range';
   private readonly cache: LruCache<CachedResult<TData>>;
   private flight: Flight | undefined;
   private loadedKey: string | undefined;
@@ -109,7 +109,7 @@ export class RemoteController<TData> {
     private readonly host: RemoteHost<TData>,
     private readonly options: RemoteOptions<TData>,
   ) {
-    this.mode = options.mode ?? "all";
+    this.mode = options.mode ?? 'all';
     this.cache = new LruCache({ maxEntries: options.cacheSize ?? 20 });
   }
 
@@ -125,55 +125,55 @@ export class RemoteController<TData> {
   split(query: NormalizedQuery<TData>): QuerySplit<TData> {
     const caps = this.capabilities;
     const overrides = query.remoteOverrides;
-    const range = this.mode === "range";
+    const range = this.mode === 'range';
     const wants = (stage: RemoteStage, capable: boolean | undefined) =>
       overrides[stage] ?? (range ? true : Boolean(capable));
     const stages = new Set<RemoteStage>();
-    if (wants("filtering", caps.filtering) && query.filters.length > 0) stages.add("filtering");
-    if (wants("globalFilter", caps.globalFilter) && query.globalFilter) stages.add("globalFilter");
-    if (wants("sorting", caps.sorting) && query.sorting.length > 0) stages.add("sorting");
-    if (wants("aggregation", caps.aggregation) && query.grouping.length > 0)
-      stages.add("aggregation");
+    if (wants('filtering', caps.filtering) && query.filters.length > 0) stages.add('filtering');
+    if (wants('globalFilter', caps.globalFilter) && query.globalFilter) stages.add('globalFilter');
+    if (wants('sorting', caps.sorting) && query.sorting.length > 0) stages.add('sorting');
+    if (wants('aggregation', caps.aggregation) && query.grouping.length > 0)
+      stages.add('aggregation');
     // Remote pagination is only correct when nothing that changes membership or order runs locally.
     const localFilter =
-      (query.filters.length > 0 && !stages.has("filtering")) ||
-      (query.globalFilter && !stages.has("globalFilter")) ||
+      (query.filters.length > 0 && !stages.has('filtering')) ||
+      (query.globalFilter && !stages.has('globalFilter')) ||
       query.customFilters.length > 0;
-    const localSort = query.sorting.length > 0 && !stages.has("sorting");
+    const localSort = query.sorting.length > 0 && !stages.has('sorting');
     if (
       !range &&
       query.pagination &&
-      wants("pagination", caps.pagination) &&
+      wants('pagination', caps.pagination) &&
       !localFilter &&
       !localSort &&
       query.grouping.length === 0
     ) {
-      stages.add("pagination");
+      stages.add('pagination');
     }
 
     const full = toRemoteQuery(query);
     const remote: RemoteQuery = {
-      filters: stages.has("filtering") ? full.filters : [],
-      globalFilter: stages.has("globalFilter") ? full.globalFilter : undefined,
-      sorting: stages.has("sorting") ? full.sorting : [],
-      grouping: stages.has("aggregation") ? full.grouping : [],
-      pagination: stages.has("pagination") ? full.pagination : undefined,
+      filters: stages.has('filtering') ? full.filters : [],
+      globalFilter: stages.has('globalFilter') ? full.globalFilter : undefined,
+      sorting: stages.has('sorting') ? full.sorting : [],
+      grouping: stages.has('aggregation') ? full.grouping : [],
+      pagination: stages.has('pagination') ? full.pagination : undefined,
       projection: full.projection,
     };
     const raw = query.raw;
     const localRaw: EngineQuery<TData> = {
       ...raw,
-      filters: stages.has("filtering") ? [] : raw.filters,
-      globalFilter: stages.has("globalFilter") ? undefined : raw.globalFilter,
-      sorting: stages.has("sorting") ? [] : raw.sorting,
-      pagination: stages.has("pagination") ? undefined : raw.pagination,
+      filters: stages.has('filtering') ? [] : raw.filters,
+      globalFilter: stages.has('globalFilter') ? undefined : raw.globalFilter,
+      sorting: stages.has('sorting') ? [] : raw.sorting,
+      pagination: stages.has('pagination') ? undefined : raw.pagination,
     };
     return { remote, remoteKey: stableSignature(remote), local: normalizeQuery(localRaw), stages };
   }
 
-  /** `"all"` mode: makes sure the data for `split` is loaded. Returns true when data was applied synchronously. */
+  /** `'all'` mode: makes sure the data for `split` is loaded. Returns true when data was applied synchronously. */
   sync(split: QuerySplit<TData>): boolean {
-    if (this.mode === "range") {
+    if (this.mode === 'range') {
       this.syncRange(split);
       return false;
     }
@@ -224,7 +224,7 @@ export class RemoteController<TData> {
         this.host.onStatus(this.loading);
         if (!isAbortLike(error) && !controller.signal.aborted) {
           this.host.onError(
-            new GridEngineError("DATA_SOURCE", "The data source request failed.", { cause: error }),
+            new GridEngineError('DATA_SOURCE', 'The data source request failed.', { cause: error }),
           );
         }
       });
@@ -247,7 +247,7 @@ export class RemoteController<TData> {
   invalidate(): void {
     this.cache.clear();
     this.loadedKey = undefined;
-    if (this.mode === "range") this.resetBlocks();
+    if (this.mode === 'range') this.resetBlocks();
   }
 
   destroy(): void {
@@ -267,7 +267,7 @@ export class RemoteController<TData> {
 
   /** Loads the blocks covering `[start, end)`. */
   ensureRange(start: number, end: number): void {
-    if (this.mode !== "range" || !this.rangeQuery) return;
+    if (this.mode !== 'range' || !this.rangeQuery) return;
     const size = this.blockSize;
     const last = this.totalCount === undefined ? start : Math.min(end, this.totalCount) - 1;
     for (
@@ -292,7 +292,7 @@ export class RemoteController<TData> {
     if (record) return record;
     let placeholder = this.placeholders.get(index);
     if (!placeholder) {
-      placeholder = { kind: "placeholder", id: `__placeholder__:${index}`, index };
+      placeholder = { kind: 'placeholder', id: `__placeholder__:${index}`, index };
       this.placeholders.set(index, placeholder);
     }
     return placeholder;
@@ -373,7 +373,7 @@ export class RemoteController<TData> {
         this.host.onStatus(this.loading);
         if (!isAbortLike(error) && !controller.signal.aborted) {
           this.host.onError(
-            new GridEngineError("DATA_SOURCE", `Loading rows ${range.start}-${range.end} failed.`, {
+            new GridEngineError('DATA_SOURCE', `Loading rows ${range.start}-${range.end} failed.`, {
               cause: error,
             }),
           );

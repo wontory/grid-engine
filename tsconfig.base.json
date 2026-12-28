@@ -7,7 +7,6 @@
     "jsx": "react-jsx",
     "strict": true,
     "noUncheckedIndexedAccess": true,
-    "exactOptionalPropertyTypes": false,
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,
     "verbatimModuleSyntax": true,
@@ -15,6 +14,6 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "declaration": true,
-    "types": []
+    "noEmit": true
   }
 }

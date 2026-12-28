@@ -1,22 +1,22 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from 'vitest';
 
-import { createGridEngine, isGridEngineError } from "../src";
-import type { Person } from "./helpers";
-import { defined, makePeople, visibleIds } from "./helpers";
+import { createGridEngine, isGridEngineError } from '../src';
+import type { Person } from './helpers';
+import { defined, makePeople, visibleIds } from './helpers';
 
-describe("data management", () => {
-  it("keeps row identity independent from position", () => {
+describe('data management', () => {
+  it('keeps row identity independent from position', () => {
     const engine = createGridEngine<Person>({ data: makePeople(5) });
-    engine.query.set({ sorting: [{ columnId: "age", desc: true }] });
+    engine.query.set({ sorting: [{ columnId: 'age', desc: true }] });
     const first = defined(engine.access.rows.getByIndex(0));
     expect(engine.access.rows.getById(first.id)?.data).toBe(first.data);
     expect(engine.access.rows.getIndexById(first.id)).toBe(0);
   });
 
-  it("supports insert, update, delete and versions", () => {
+  it('supports insert, update, delete and versions', () => {
     const engine = createGridEngine<Person>({ data: makePeople(3) });
     const before = engine.getVersion();
-    engine.data.insert({ id: 10, name: "zed", age: 30, team: "red", score: 1 });
+    engine.data.insert({ id: 10, name: 'zed', age: 30, team: 'red', score: 1 });
     expect(engine.data.size).toBe(4);
     expect(engine.getVersion().structure).toBe(before.structure + 1);
 
@@ -30,14 +30,14 @@ describe("data management", () => {
     expect(visibleIds(engine)).toEqual([0, 1, 2]);
   });
 
-  it("skips no-op updates", () => {
+  it('skips no-op updates', () => {
     const engine = createGridEngine<Person>({ data: makePeople(2) });
     const version = engine.getVersion().data;
     engine.data.update(0, { age: defined(engine.data.get(0)).age });
     expect(engine.getVersion().data).toBe(version);
   });
 
-  it("commits a batch once and notifies once", () => {
+  it('commits a batch once and notifies once', () => {
     const engine = createGridEngine<Person>({ data: makePeople(5) });
     const listener = vi.fn<() => void>();
     engine.subscribe(listener);
@@ -50,7 +50,7 @@ describe("data management", () => {
     expect(engine.getMetrics().mutations.commits).toBe(2);
   });
 
-  it("rolls back a failing batch", () => {
+  it('rolls back a failing batch', () => {
     const engine = createGridEngine<Person>({ data: makePeople(4) });
     const snapshot = visibleIds(engine);
     const age = engine.data.get(0)?.age;
@@ -58,7 +58,7 @@ describe("data management", () => {
       engine.data.batch(() => {
         engine.data.update(0, { age: 1 });
         engine.data.delete(1);
-        engine.data.insert({ id: 50, name: "x", age: 1, team: "red", score: 1 });
+        engine.data.insert({ id: 50, name: 'x', age: 1, team: 'red', score: 1 });
         engine.data.update(999, { age: 1 });
       }),
     ).toThrowError(/No row/);
@@ -68,18 +68,18 @@ describe("data management", () => {
     expect(visibleIds(engine)).toEqual(snapshot);
   });
 
-  it("rejects duplicate ids and stale versions", () => {
+  it('rejects duplicate ids and stale versions', () => {
     const engine = createGridEngine<Person>({ data: makePeople(2) });
     expect(() =>
-      engine.data.insert({ id: 0, name: "dup", age: 1, team: "red", score: 1 }),
-    ).toThrowError(expect.toSatisfy((error) => isGridEngineError(error, "DUPLICATE_ID")));
+      engine.data.insert({ id: 0, name: 'dup', age: 1, team: 'red', score: 1 }),
+    ).toThrowError(expect.toSatisfy((error) => isGridEngineError(error, 'DUPLICATE_ID')));
     engine.data.update(0, { age: 5 });
     expect(() => engine.data.update(0, { age: 6 }, { expectedVersion: 1 })).toThrowError(
       /expected 1/,
     );
   });
 
-  it("replaces with a keyed diff and keeps unchanged identity", () => {
+  it('replaces with a keyed diff and keeps unchanged identity', () => {
     const people = makePeople(4);
     const engine = createGridEngine<Person>({ data: people });
     const kept = engine.access.rows.getById(1);
@@ -95,7 +95,7 @@ describe("data management", () => {
     expect(engine.data.has(2)).toBe(false);
   });
 
-  it("exposes stable root data for compatibility integrations", () => {
+  it('exposes stable root data for compatibility integrations', () => {
     const engine = createGridEngine<Person>({ data: makePeople(3) });
     const a = engine.data.getRootData();
     expect(engine.data.getRootData()).toBe(a);
@@ -103,14 +103,14 @@ describe("data management", () => {
     expect(engine.data.getRootData()).not.toBe(a);
   });
 
-  it("enforces the row limit", () => {
+  it('enforces the row limit', () => {
     const engine = createGridEngine<Person>({ data: makePeople(3), memory: { maxRows: 4 } });
     expect(() =>
       engine.data.insert(makePeople(2, 9).map((p, i) => ({ ...p, id: 100 + i }))),
     ).toThrowError(/maxRows/);
   });
 
-  it("throws after destroy", () => {
+  it('throws after destroy', () => {
     const engine = createGridEngine<Person>({ data: makePeople(1) });
     engine.destroy();
     expect(engine.isDestroyed).toBe(true);

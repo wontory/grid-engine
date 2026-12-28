@@ -1,7 +1,6 @@
 # @grid-engine/adapter-tanstack-virtual
 
-TanStack Virtual integration for Grid Engine: row, column and two-dimensional virtualization with
-pinned columns.
+TanStack Virtual integration for Grid Engine: row, column and two-dimensional virtualization with pinned columns.
 
 Part of [Grid Engine](https://github.com/wontory/grid-engine): a data engine that cuts the cost of storing, processing and querying data in large data grids, under TanStack Table and TanStack Virtual.
 
@@ -10,7 +9,7 @@ pnpm add @grid-engine/core @grid-engine/adapter-tanstack-virtual @tanstack/react
 ```
 
 ```tsx
-import { useEngineGrid } from "@grid-engine/adapter-tanstack-virtual/react";
+import { useEngineGrid } from '@grid-engine/adapter-tanstack-virtual/react';
 
 function Grid() {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -25,8 +24,7 @@ function Grid() {
 - Row keys are row ids, so measured heights follow rows across sorting and expansion.
 - The center region is virtualized horizontally; pinned widths become `paddingStart/End`.
 - In remote range mode the visible range loads rows (`engine.access.rows.ensureRange`).
-- Framework-free: `rowVirtualizerOptions`, `columnVirtualizerOptions`, `bindVirtualizer`,
-  `getGridWindow`.
+- Framework-free: `rowVirtualizerOptions`, `columnVirtualizerOptions`, `bindVirtualizer`, `getGridWindow`.
 
 Documentation, examples and the demo: https://github.com/wontory/grid-engine
 

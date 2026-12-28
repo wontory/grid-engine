@@ -42,17 +42,17 @@ Layers share only `EngineContext` (store, columns, indexes, metrics, versions).
 normalize → filter → sort → group/aggregate → flatten(expansion, detail rows) → paginate
 ```
 
-| Stage    | Full execution                                                                               | Incremental execution (on data change)                                      |
-| -------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| filter   | Pick an access path (index or scan). For trees, include ancestors                            | Re-evaluate only affected rows and merge by position                        |
-| sort     | Extract keys once, then sort an index permutation with a comparator specialized per key type | Remove only the changed rows and reinsert them (binary search / merge)      |
-| group    | Partition, then aggregate. Parent aggregates combine child results                           | Reuse partitions and recompute only dirty groups. sum/count/mean use deltas |
-| flatten  | Flatten according to expansion state                                                         | If the order is unchanged, replace only the changed records                 |
-| paginate | A window (offset, end) over the result array                                                 | No array copy                                                               |
+| Stage | Full execution | Incremental execution (on data change) |
+| --- | --- | --- |
+| filter | Pick an access path (index or scan). For trees, include ancestors | Re-evaluate only affected rows and merge by position |
+| sort | Extract keys once, then sort an index permutation with a comparator specialized per key type | Remove only the changed rows and reinsert them (binary search / merge) |
+| group | Partition, then aggregate. Parent aggregates combine child results | Reuse partitions and recompute only dirty groups. sum/count/mean use deltas |
+| flatten | Flatten according to expansion state | If the order is unchanged, replace only the changed records |
+| paginate | A window (offset, end) over the result array | No array copy |
 
 - Reuse also applies when only the query changes.
   - If only expansion or pagination changes, the result is re-flattened or the page range is re-sliced.
-  - If a filter becomes narrower (`contains "ab"` → `"abc"`), only the previous result is re-filtered.
+  - If a filter becomes narrower (`contains 'ab'` → `'abc'`), only the previous result is re-filtered.
 - **Cache**: `f:<filterKey>` and `s:<sortKey>` entries are stored with the column versions they read and the structure version.
   - Entries with matching versions are valid. Changing an unrelated column leaves the cache in use.
   - Entries of the active query are stored again with the incrementally updated result, so returning to that query hits immediately.
@@ -84,8 +84,8 @@ normalize → filter → sort → group/aggregate → flatten(expansion, detail 
 
 - `DataSource.capabilities` and the query `execution.remote` decide, per stage, what runs remotely and what runs locally (hybrid).
   - Remote pagination is used only when no local stage changes order or membership.
-- `"all"` mode applies remote results to the store with a keyed diff. Unchanged rows keep their identity and cache.
-- `"range"` mode fetches only the blocks of the visible range. Rows not yet loaded stay as placeholders, and a block LRU bounds memory.
+- `'all'` mode applies remote results to the store with a keyed diff. Unchanged rows keep their identity and cache.
+- `'range'` mode fetches only the blocks of the visible range. Rows not yet loaded stay as placeholders, and a block LRU bounds memory.
 - Supports request dedup, result caching (staleTime), cancellation (`AbortSignal` + `cancel`), and generation-based stale-response handling.
 
 ## Access Layer and consistency
@@ -98,10 +98,10 @@ normalize → filter → sort → group/aggregate → flatten(expansion, detail 
 
 ## State ownership
 
-| State                                                                                               | Owner            |
-| --------------------------------------------------------------------------------------------------- | ---------------- |
+| State | Owner |
+| --- | --- |
 | sorting, filters, grouping, expanded, pagination, selection, column order/visibility/sizing/pinning | Table / Consumer |
-| data, versions, query execution state, loading state, cache, indexes                                | Engine           |
+| data, versions, query execution state, loading state, cache, indexes | Engine |
 
 The adapter only maps table state to the engine query and column layout. It does not reimplement table features.
 

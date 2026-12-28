@@ -1,8 +1,8 @@
-import { css } from "../../styled-system/css/index.js";
+import { css } from '../../styled-system/css/index.js';
 
-const logo = css({ alignSelf: "center", flexShrink: 0, width: "[20px]", height: "[20px]" });
+const logo = css({ alignSelf: 'center', flexShrink: 0, width: '[20px]', height: '[20px]' });
 
-/** The logo mark, coloured by the app theme. Keep in sync with public/logo.svg (favicon, README). */
+/** The logo mark, colored by the app theme. Keep in sync with public/logo.svg (favicon, README). */
 export function Logo() {
   return (
     <svg className={logo} viewBox="0 0 32 32" aria-hidden="true">

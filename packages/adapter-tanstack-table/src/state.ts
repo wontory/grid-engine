@@ -4,11 +4,11 @@ import type {
   ExpandedState,
   FilterOperator,
   GridEngine,
-} from "@grid-engine/core";
+} from '@grid-engine/core';
 
-import type { ColumnDefLike, TableOptionsLike } from "./columns";
-import { columnIdOf, engineMeta, hasAccessor, resolvedLeafColumns } from "./columns";
-import type { EngineExtensionHooks } from "./extension";
+import type { ColumnDefLike, TableOptionsLike } from './columns';
+import { columnIdOf, engineMeta, hasAccessor, resolvedLeafColumns } from './columns';
+import type { EngineExtensionHooks } from './extension';
 
 /** Structural subset of TanStack table state (identical in v8 and v9). */
 export interface TableStateLike {
@@ -41,24 +41,24 @@ export const FILTER_OPERATORS: Record<
   string,
   { operator: FilterOperator; caseSensitive?: boolean }
 > = {
-  includesString: { operator: "contains" },
-  includesStringSensitive: { operator: "contains", caseSensitive: true },
-  equalsString: { operator: "equals" },
-  equalsStringSensitive: { operator: "equals", caseSensitive: true },
-  equals: { operator: "equals" },
-  weakEquals: { operator: "equals" },
-  arrIncludes: { operator: "arrIncludes" },
-  inNumberRange: { operator: "between" },
-  between: { operator: "between" },
-  betweenInclusive: { operator: "between" },
-  greaterThan: { operator: "gt" },
-  greaterThanOrEqualTo: { operator: "gte" },
-  lessThan: { operator: "lt" },
-  lessThanOrEqualTo: { operator: "lte" },
-  startsWith: { operator: "startsWith" },
-  endsWith: { operator: "endsWith" },
-  empty: { operator: "isEmpty" },
-  notEmpty: { operator: "isNotEmpty" },
+  includesString: { operator: 'contains' },
+  includesStringSensitive: { operator: 'contains', caseSensitive: true },
+  equalsString: { operator: 'equals' },
+  equalsStringSensitive: { operator: 'equals', caseSensitive: true },
+  equals: { operator: 'equals' },
+  weakEquals: { operator: 'equals' },
+  arrIncludes: { operator: 'arrIncludes' },
+  inNumberRange: { operator: 'between' },
+  between: { operator: 'between' },
+  betweenInclusive: { operator: 'between' },
+  greaterThan: { operator: 'gt' },
+  greaterThanOrEqualTo: { operator: 'gte' },
+  lessThan: { operator: 'lt' },
+  lessThanOrEqualTo: { operator: 'lte' },
+  startsWith: { operator: 'startsWith' },
+  endsWith: { operator: 'endsWith' },
+  empty: { operator: 'isEmpty' },
+  notEmpty: { operator: 'isNotEmpty' },
 };
 
 export function filterFor(
@@ -68,7 +68,7 @@ export function filterFor(
 ): ColumnFilter {
   const meta = engineMeta(def?.meta);
   if (meta?.filterOperator) return { columnId: id, operator: meta.filterOperator, value };
-  const mapped = typeof def?.filterFn === "string" ? FILTER_OPERATORS[def.filterFn] : undefined;
+  const mapped = typeof def?.filterFn === 'string' ? FILTER_OPERATORS[def.filterFn] : undefined;
   if (!mapped) return { columnId: id, value };
   return {
     columnId: id,
@@ -127,7 +127,7 @@ export function toEngineQuery<TData>(
     query.filters = (state.columnFilters ?? [])
       .filter((filter) => canFilter(filter.id))
       .map((filter) => filterFor(defs.get(filter.id), filter.id, filter.value));
-    if (typeof state.globalFilter === "string" && state.globalFilter !== "") {
+    if (typeof state.globalFilter === 'string' && state.globalFilter !== '') {
       if (!known) {
         query.globalFilter = state.globalFilter;
       } else if ((table.enableGlobalFilter ?? true) && (table.enableFilters ?? true)) {

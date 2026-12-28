@@ -1,18 +1,18 @@
-import type { ReactNode } from "react";
+import type { ReactNode } from 'react';
 
-import { css, cx } from "../../styled-system/css/index.js";
+import { css, cx } from '../../styled-system/css/index.js';
 
 const s = {
-  root: css({ display: "flex", flexDirection: "column", gap: "gap.related" }),
+  root: css({ display: 'flex', flexDirection: 'column', gap: 'gap.related' }),
   header: css({
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: "gap.related",
-    minHeight: "control.xs",
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 'gap.related',
+    minHeight: 'control.xs',
   }),
-  title: css({ margin: "padding.none", textStyle: "title.s", color: "fg.neutral.default" }),
-  hint: css({ margin: "padding.none", textStyle: "body.s", color: "fg.neutral.subtle" }),
+  title: css({ margin: 'padding.none', textStyle: 'title.s', color: 'fg.neutral.default' }),
+  hint: css({ margin: 'padding.none', textStyle: 'body.s', color: 'fg.neutral.subtle' }),
 };
 
 export interface SectionProps {
@@ -38,5 +38,5 @@ export function Section({ title, action, children, className }: SectionProps) {
 
 /** Secondary text under a control. */
 export function Hint({ children }: { children: ReactNode }) {
-  return <p className={cx("hint", s.hint)}>{children}</p>;
+  return <p className={cx('hint', s.hint)}>{children}</p>;
 }

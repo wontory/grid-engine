@@ -1,4 +1,4 @@
-import type { NamedComparator, SortingFn } from "../types";
+import type { NamedComparator, SortingFn } from '../types';
 
 export type Comparator = (a: unknown, b: unknown) => number;
 
@@ -13,14 +13,14 @@ export function normalizeKey(value: unknown): {} | null | undefined {
 }
 
 export function toComparableNumber(value: unknown): number | undefined {
-  if (typeof value === "number") return Number.isNaN(value) ? undefined : value;
+  if (typeof value === 'number') return Number.isNaN(value) ? undefined : value;
   if (value instanceof Date) return value.getTime();
-  if (typeof value === "bigint") return Number(value);
-  if (typeof value === "string" && value.trim() !== "") {
+  if (typeof value === 'bigint') return Number(value);
+  if (typeof value === 'string' && value.trim() !== '') {
     const parsed = Number(value);
     return Number.isNaN(parsed) ? undefined : parsed;
   }
-  if (typeof value === "boolean") return value ? 1 : 0;
+  if (typeof value === 'boolean') return value ? 1 : 0;
   return undefined;
 }
 
@@ -42,9 +42,9 @@ export const compareText: Comparator = (a, b) => {
 
 export const compareDatetime: Comparator = (a, b) => {
   const x =
-    a instanceof Date ? a.getTime() : new Date(typeof a === "string" ? a : Number(a)).getTime();
+    a instanceof Date ? a.getTime() : new Date(typeof a === 'string' ? a : Number(a)).getTime();
   const y =
-    b instanceof Date ? b.getTime() : new Date(typeof b === "string" ? b : Number(b)).getTime();
+    b instanceof Date ? b.getTime() : new Date(typeof b === 'string' ? b : Number(b)).getTime();
   if (x === y) return 0;
   return x > y ? 1 : -1;
 };
@@ -68,9 +68,9 @@ export const compareAlphanumeric: Comparator = (a, b) => {
   return x.length - y.length;
 };
 
-/** Picks a comparator from a sample value (TanStack's `"auto"` behaves the same way). */
+/** Picks a comparator from a sample value (TanStack's `'auto'` behaves the same way). */
 export function inferComparator(sample: unknown): Comparator {
-  if (typeof sample === "string") {
+  if (typeof sample === 'string') {
     return /\d/.test(sample) && Number.isNaN(Number(sample)) ? compareAlphanumeric : compareText;
   }
   if (sample instanceof Date) return compareDatetime;
@@ -97,18 +97,18 @@ export function resolveComparator(
   sortingFn: SortingFn | undefined,
   sample: () => unknown,
 ): Comparator {
-  if (typeof sortingFn === "function") return sortingFn;
-  if (typeof sortingFn === "object") return namedComparator(sortingFn);
+  if (typeof sortingFn === 'function') return sortingFn;
+  if (typeof sortingFn === 'object') return namedComparator(sortingFn);
   switch (sortingFn) {
-    case "basic":
+    case 'basic':
       return compareBasic;
-    case "text":
+    case 'text':
       return compareText;
-    case "alphanumeric":
+    case 'alphanumeric':
       return compareAlphanumeric;
-    case "datetime":
+    case 'datetime':
       return compareDatetime;
-    case "auto":
+    case 'auto':
     case undefined:
       return inferComparator(sample());
   }

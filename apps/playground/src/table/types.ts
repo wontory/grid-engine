@@ -1,8 +1,8 @@
-import type { useEngineTable } from "@grid-engine/adapter-tanstack-table/react";
-import type { ColumnView, RowId } from "@grid-engine/core";
+import type { useEngineTable } from '@grid-engine/adapter-tanstack-table/react';
+import type { ColumnView, RowId } from '@grid-engine/core';
 
-import type { Trade } from "../data/trades";
-import type { Features } from "./features";
+import type { Trade } from '../data/trades';
+import type { Features } from './features';
 
 export const ROW_HEIGHT = 36;
 export const GROUP_HEIGHT = 32;
@@ -13,7 +13,7 @@ export const GUTTER = 44;
 
 export type Table = ReturnType<typeof useEngineTable<Features, Trade>>;
 
-export type TableState = Table["store"]["state"];
+export type TableState = Table['store']['state'];
 
 /** "All rows of the current result except `ids`" or "only `ids`". */
 export interface Selection {

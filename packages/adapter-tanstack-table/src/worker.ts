@@ -3,18 +3,18 @@ import type {
   WorkerExtension,
   WorkerRows,
   WorkerScopeLike,
-} from "@grid-engine/core/worker";
-import { startWorkerRuntime } from "@grid-engine/core/worker";
+} from '@grid-engine/core/worker';
+import { startWorkerRuntime } from '@grid-engine/core/worker';
 
-import type { ColumnDefLike } from "./columns";
-import { columnIdOf, leafColumns } from "./columns";
-import type { EngineRow, EngineRowSource } from "./engine-row";
-import { createEngineRow, createEngineRowSource } from "./engine-row";
-import type { FilterFnLike, SortFnLike } from "./fns";
-import { isFilterFnLike, isSortFnLike } from "./fns";
+import type { ColumnDefLike } from './columns';
+import { columnIdOf, leafColumns } from './columns';
+import type { EngineRow, EngineRowSource } from './engine-row';
+import { createEngineRow, createEngineRowSource } from './engine-row';
+import type { FilterFnLike, SortFnLike } from './fns';
+import { isFilterFnLike, isSortFnLike } from './fns';
 
-export { getEngineContext } from "./engine-row";
-export type { EngineRow } from "./engine-row";
+export { getEngineContext } from './engine-row';
+export type { EngineRow } from './engine-row';
 
 /**
  * The table pieces the worker needs to run registered functions. Import them from the module the
@@ -37,7 +37,7 @@ export interface TableWorkerOptions<TData> {
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
+  return typeof value === 'object' && value !== null;
 }
 
 function fieldOf(spec: unknown, key: string): unknown {
@@ -46,7 +46,7 @@ function fieldOf(spec: unknown, key: string): unknown {
 
 function stringList(value: unknown): string[] {
   return Array.isArray(value)
-    ? value.filter((item): item is string => typeof item === "string")
+    ? value.filter((item): item is string => typeof item === 'string')
     : [];
 }
 
@@ -69,7 +69,7 @@ export function createTableWorkerExtension<TData>(
     const record = rows.record(slot);
     let row = rowsByRecord.get(record);
     if (row === undefined) {
-      if (!isRowData<TData>(record)) throw new Error("Unreachable.");
+      if (!isRowData<TData>(record)) throw new Error('Unreachable.');
       const id = options.getRowId ? options.getRowId(record) : String(slot);
       row = createEngineRow<TData>(id, slot, record, source);
       rowsByRecord.set(record, row);
@@ -89,33 +89,33 @@ export function createTableWorkerExtension<TData>(
       source.context = context;
     },
     filter: (spec, rows) => {
-      const value = fieldOf(spec, "value");
-      if (fieldOf(spec, "kind") === "global") {
+      const value = fieldOf(spec, 'value');
+      if (fieldOf(spec, 'kind') === 'global') {
         const fn = filterFn(options.globalFilterFn);
         const resolved = fn.resolveFilterValue?.(value) ?? value;
-        const columns = stringList(fieldOf(spec, "columns"));
+        const columns = stringList(fieldOf(spec, 'columns'));
         return (slot) => {
           const row = rowAt(rows, slot);
           for (const id of columns) if (fn(row, id, resolved, noop)) return true;
           return false;
         };
       }
-      const columnId = String(fieldOf(spec, "columnId"));
+      const columnId = String(fieldOf(spec, 'columnId'));
       // The spec names the function; the worker's columns only provide accessors.
-      const fn = filterFn(fieldOf(spec, "name") ?? defs.get(columnId)?.filterFn);
+      const fn = filterFn(fieldOf(spec, 'name') ?? defs.get(columnId)?.filterFn);
       const resolved = fn.resolveFilterValue?.(value) ?? value;
       return (slot) => fn(rowAt(rows, slot), columnId, resolved, noop) !== false;
     },
     sort: (spec, rows, context): WorkerComparator => {
-      const columnId = String(fieldOf(spec, "columnId"));
+      const columnId = String(fieldOf(spec, 'columnId'));
       const fn: unknown = registered(
         options.sortFns,
-        fieldOf(spec, "name") ?? defs.get(columnId)?.sortFn,
+        fieldOf(spec, 'name') ?? defs.get(columnId)?.sortFn,
       );
       if (!isSortFnLike(fn))
         throw new Error(`sortFn for column '${columnId}' is not registered in the worker.`);
       const sortFn: SortFnLike = fn;
-      const nil = fieldOf(spec, "nil") === true;
+      const nil = fieldOf(spec, 'nil') === true;
       return {
         key: (slot) => {
           const row = rowAt(rows, slot);
@@ -144,7 +144,7 @@ function registered(
   registry: Readonly<Record<string, unknown>> | undefined,
   name: unknown,
 ): unknown {
-  return typeof name === "string" && registry ? registry[name] : undefined;
+  return typeof name === 'string' && registry ? registry[name] : undefined;
 }
 
 /**

@@ -1,11 +1,11 @@
-import type { GridEngine } from "@grid-engine/core";
+import type { GridEngine } from '@grid-engine/core';
 
-import type { ColumnDefLike } from "./columns";
-import { columnIdOf, leafColumns, sourceDefOf } from "./columns";
-import type { EngineRow, EngineRowSource } from "./engine-row";
-import { createEngineRow, createEngineRowSource } from "./engine-row";
-import type { FilterFnLike, SortFnLike } from "./fns";
-import { isFilterFnLike, isSortFnLike } from "./fns";
+import type { ColumnDefLike } from './columns';
+import { columnIdOf, leafColumns, sourceDefOf } from './columns';
+import type { EngineRow, EngineRowSource } from './engine-row';
+import { createEngineRow, createEngineRowSource } from './engine-row';
+import type { FilterFnLike, SortFnLike } from './fns';
+import { isFilterFnLike, isSortFnLike } from './fns';
 
 /**
  * What custom engine stages need from a table: engine rows for data objects and the filter and
@@ -47,13 +47,13 @@ export interface TableFunctionResolver {
 }
 
 function registered(registry: unknown, name: string): unknown {
-  return typeof registry === "object" && registry !== null
+  return typeof registry === 'object' && registry !== null
     ? Reflect.get(registry, name)
     : undefined;
 }
 
 function resolve(option: unknown, registry: () => unknown): unknown {
-  return typeof option === "string" ? registered(registry(), option) : option;
+  return typeof option === 'string' ? registered(registry(), option) : option;
 }
 
 export function createTableFunctions<TData>(
@@ -74,7 +74,7 @@ export function createTableFunctions<TData>(
   };
   return {
     row: (original) => {
-      if (typeof original !== "object" || original === null) return create(original);
+      if (typeof original !== 'object' || original === null) return create(original);
       let row = rows.get(original);
       if (row === undefined) {
         row = create(original);

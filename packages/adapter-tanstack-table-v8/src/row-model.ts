@@ -1,7 +1,7 @@
-import type { GridEngine, RowView } from "@grid-engine/core";
+import type { GridEngine, RowView } from '@grid-engine/core';
 
-import type { EngineRowData } from "./markers";
-import { createEngineOriginal } from "./markers";
+import type { EngineRowData } from './markers';
+import { createEngineOriginal } from './markers';
 
 /** The row fields the builder reads or writes; TanStack rows of v8 and v9 both satisfy it. */
 export interface RowLike {
@@ -47,7 +47,7 @@ export function createEngineRowModelBuilder<TData, TRow extends RowLike>(
 ): () => RowModelLike<TRow> {
   let cache = new WeakMap<object, CachedRow<TRow>>();
   let groupCache = new Map<string, CachedRow<TRow> & { view: RowView<TData> }>();
-  let lastVersion = "";
+  let lastVersion = '';
   let model: RowModelLike<TRow> = { rows: [], flatRows: [], rowsById: {} };
   let columnsVersion = -1;
 
@@ -81,7 +81,7 @@ export function createEngineRowModelBuilder<TData, TRow extends RowLike>(
       while (parents.length > depth) parents.pop();
       const parentId = parents[parents.length - 1]?.id;
       let row: TRow;
-      if (view.kind === "data" && typeof data === "object" && data !== null) {
+      if (view.kind === 'data' && typeof data === 'object' && data !== null) {
         const cached = cache.get(data);
         if (cached && cached.depth === depth && cached.parentId === parentId) {
           row = cached.row;
@@ -89,7 +89,7 @@ export function createEngineRowModelBuilder<TData, TRow extends RowLike>(
           row = createRow(id, data, i, depth, parentId);
           cache.set(data, { row, depth, parentId });
         }
-      } else if (view.kind === "group") {
+      } else if (view.kind === 'group') {
         const cached = groupCache.get(id);
         if (cached && cached.view === view && cached.depth === depth) {
           row = cached.row;
@@ -102,7 +102,7 @@ export function createEngineRowModelBuilder<TData, TRow extends RowLike>(
         nextGroups.set(id, { row, depth, parentId, view });
       } else {
         const original =
-          view.kind === "data" && data !== undefined ? data : createEngineOriginal(view);
+          view.kind === 'data' && data !== undefined ? data : createEngineOriginal(view);
         row = createRow(id, original, i, depth, parentId);
       }
       rows[i] = row;

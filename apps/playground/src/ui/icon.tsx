@@ -1,4 +1,4 @@
-import type { IconNode } from "lucide";
+import type { IconNode } from 'lucide';
 import {
   ArrowDown,
   ArrowUp,
@@ -13,8 +13,8 @@ import {
   Play,
   Sun,
   Trash2,
-} from "lucide";
-import { createElement } from "react";
+} from 'lucide';
+import { createElement } from 'react';
 
 export const icons = {
   check: Check,
@@ -32,7 +32,7 @@ export const icons = {
   dark: Moon,
 };
 
-/** A lucide icon, sized by the surrounding text (1em) and coloured by `currentColor`. */
+/** A lucide icon, sized by the surrounding text (1em) and colored by `currentColor`. */
 export function Icon({ icon, className }: { icon: IconNode; className?: string }) {
   return (
     <svg

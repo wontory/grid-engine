@@ -1,8 +1,8 @@
-import type { RowStore } from "../data/store";
-import { isAbortLike } from "../errors";
-import type { ExpandedState, LoadState, RowId } from "../types";
-import type { LoadContext, LoaderOptions } from "./loader";
-import { KeyedLoader } from "./loader";
+import type { RowStore } from '../data/store';
+import { isAbortLike } from '../errors';
+import type { ExpandedState, LoadState, RowId } from '../types';
+import type { LoadContext, LoaderOptions } from './loader';
+import { KeyedLoader } from './loader';
 
 export interface ChildDataSource<TData> {
   getChildren(parentId: RowId, context: LoadContext): Promise<readonly TData[]>;
@@ -21,8 +21,8 @@ export interface TreeOptions<TData> {
   getRowCanExpand?: (row: TData) => boolean;
   /** Loads children on demand. */
   childDataSource?: ChildDataSource<TData>;
-  /** `"lazy"` loads children when a row is expanded; `"eager"` loads all after rows arrive. */
-  loading?: "lazy" | "eager";
+  /** `'lazy'` loads children when a row is expanded; `'eager'` loads all after rows arrive. */
+  loading?: 'lazy' | 'eager';
   /** Deepest level loaded eagerly. Default: unlimited. */
   eagerDepth?: number;
   loader?: LoaderOptions;
@@ -35,7 +35,7 @@ export interface DetailOptions<TData, TDetail> {
   detailDataSource?: DetailDataSource<TDetail>;
   /** Which rows have a detail panel. Default: every row. */
   getRowHasDetail?: (row: TData) => boolean;
-  loading?: "lazy" | "eager";
+  loading?: 'lazy' | 'eager';
   loader?: LoaderOptions;
 }
 
@@ -89,7 +89,7 @@ export class ExpansionController<TData, TDetail = unknown> {
     const record = store.get(id);
     if (!record) return false;
     const state = this.children.get(id);
-    if (state.status === "success") return false;
+    if (state.status === 'success') return false;
     return Boolean(this.tree.childDataSource && this.tree.getRowCanExpand?.(record.data));
   }
 
@@ -171,7 +171,7 @@ export class ExpansionController<TData, TDetail = unknown> {
       if (
         this.tree.childDataSource &&
         !store.hasChildren(id) &&
-        this.children.get(id).status === "idle" &&
+        this.children.get(id).status === 'idle' &&
         this.tree.getRowCanExpand?.(record.data)
       ) {
         void this.loadChildren(id);
@@ -179,7 +179,7 @@ export class ExpansionController<TData, TDetail = unknown> {
       if (
         this.detail?.detailDataSource &&
         this.hasDetail(id) &&
-        this.details.get(id).status === "idle"
+        this.details.get(id).status === 'idle'
       ) {
         void this.loadDetail(id);
       }
@@ -193,14 +193,14 @@ export class ExpansionController<TData, TDetail = unknown> {
       const record = store.get(id);
       if (!record) continue;
       if (
-        this.tree.loading === "eager" &&
+        this.tree.loading === 'eager' &&
         this.tree.childDataSource &&
         record.depth < (this.tree.eagerDepth ?? Number.POSITIVE_INFINITY) &&
         (this.tree.getRowCanExpand?.(record.data) ?? true)
       ) {
         void this.loadChildren(id);
       }
-      if (this.detail?.loading === "eager" && this.detail.detailDataSource && this.hasDetail(id)) {
+      if (this.detail?.loading === 'eager' && this.detail.detailDataSource && this.hasDetail(id)) {
         void this.loadDetail(id);
       }
     }
@@ -233,15 +233,15 @@ export class ExpansionController<TData, TDetail = unknown> {
   }
 
   get stats(): {
-    children: KeyedLoader<RowId, number>["stats"];
-    details: KeyedLoader<RowId, TDetail>["stats"];
+    children: KeyedLoader<RowId, number>['stats'];
+    details: KeyedLoader<RowId, TDetail>['stats'];
   } {
     return { children: this.children.stats, details: this.details.stats };
   }
 }
 
 function successState<T>(data: T): LoadState<T> {
-  return { status: "success", data, error: undefined, attempts: 0, updatedAt: 0 };
+  return { status: 'success', data, error: undefined, attempts: 0, updatedAt: 0 };
 }
 
 /** Expanded state keys are strings; row ids may be numbers. */

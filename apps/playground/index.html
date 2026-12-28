@@ -10,10 +10,10 @@
       (() => {
         let theme = null;
         try {
-          theme = localStorage.getItem("grid-engine-theme");
+          theme = localStorage.getItem('grid-engine-theme');
         } catch {}
-        if (theme !== "light" && theme !== "dark") {
-          theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        if (theme !== 'light' && theme !== 'dark') {
+          theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         }
         document.documentElement.dataset.pandaTheme = theme;
         document.documentElement.style.colorScheme = theme;

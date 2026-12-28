@@ -4,31 +4,31 @@ import type {
   EngineColumn,
   EngineQuery,
   NamedComparator,
-} from "@grid-engine/core";
+} from '@grid-engine/core';
 
-import type { ColumnDefLike } from "./columns";
+import type { ColumnDefLike } from './columns';
 import {
-  SORTING_FNS,
   acceptAll,
   columnIdOf,
   engineMeta,
   hasAccessor,
   leafColumns,
   rootField,
-} from "./columns";
-import type { EngineExtension, EngineExtensionContext } from "./extension";
-import type { FilterFnLike } from "./fns";
-import { identityKey, isFilterFnLike, isSortFnLike, valueKey, warnOnce } from "./fns";
-import type { TableStateLike } from "./state";
-import { FILTER_OPERATORS } from "./state";
-import type { TableFunctions } from "./table-functions";
-import { createTableFunctions } from "./table-functions";
+  SORTING_FNS,
+} from './columns';
+import type { EngineExtension, EngineExtensionContext } from './extension';
+import type { FilterFnLike } from './fns';
+import { identityKey, isFilterFnLike, isSortFnLike, valueKey, warnOnce } from './fns';
+import type { TableStateLike } from './state';
+import { FILTER_OPERATORS } from './state';
+import type { TableFunctions } from './table-functions';
+import { createTableFunctions } from './table-functions';
 
-export { getEngineContext } from "./engine-row";
-export type { EngineRow, EngineSortFn } from "./engine-row";
+export { getEngineContext } from './engine-row';
+export type { EngineRow, EngineSortFn } from './engine-row';
 
 /** Prefix of the hidden engine columns that sort with a custom `sortFn`. */
-export const SORT_COLUMN_PREFIX = "__sort:";
+export const SORT_COLUMN_PREFIX = '__sort:';
 
 /** Id of the hidden engine column that sorts `columnId` with its custom `sortFn`. */
 export function sortColumnId(columnId: string): string {
@@ -36,16 +36,16 @@ export function sortColumnId(columnId: string): string {
 }
 
 /** Prefix of the hidden engine columns that carry the fields a column's functions read. */
-const FIELDS_COLUMN_PREFIX = "__fields:";
+const FIELDS_COLUMN_PREFIX = '__fields:';
 
 function isCustomSortFn(sortFn: unknown): boolean {
-  return isSortFnLike(sortFn) || (typeof sortFn === "string" && !(sortFn in SORTING_FNS));
+  return isSortFnLike(sortFn) || (typeof sortFn === 'string' && !(sortFn in SORTING_FNS));
 }
 
 function isCustomFilterFn(filterFn: unknown): boolean {
   return (
     (isFilterFnLike(filterFn) && filterFn !== acceptAll) ||
-    (typeof filterFn === "string" && filterFn !== "auto" && !(filterFn in FILTER_OPERATORS))
+    (typeof filterFn === 'string' && filterFn !== 'auto' && !(filterFn in FILTER_OPERATORS))
   );
 }
 
@@ -105,7 +105,7 @@ function readNothing(): undefined {
 function noop(): void {}
 
 function fnName(option: unknown, fn: object): string {
-  return typeof option === "string" ? option : `fn#${identityKey(fn)}`;
+  return typeof option === 'string' ? option : `fn#${identityKey(fn)}`;
 }
 
 function fallback(
@@ -129,7 +129,7 @@ function customSortColumn<TData>(
   id: string,
 ): EngineColumn<TData> {
   const fields = functionFields(def);
-  const registered = typeof def.sortFn === "string";
+  const registered = typeof def.sortFn === 'string';
   const placesNil = def.sortUndefined !== false;
   const resolved = functions.sortFn(id);
   const handlesDirection = resolved?.handlesDirection === true;
@@ -158,12 +158,12 @@ function customSortColumn<TData>(
   };
   if (fields) column.dependsOn = fields;
   const sortUndefined = def.sortUndefined;
-  if (sortUndefined === false || sortUndefined === "first") column.sortUndefined = sortUndefined;
-  else if (sortUndefined === -1) column.sortUndefined = "low";
-  else if (sortUndefined !== "last") column.sortUndefined = "high";
+  if (sortUndefined === false || sortUndefined === 'first') column.sortUndefined = sortUndefined;
+  else if (sortUndefined === -1) column.sortUndefined = 'low';
+  else if (sortUndefined !== 'last') column.sortUndefined = 'high';
   if (registered && fields) {
     column.workerSort = {
-      spec: { kind: "sort", columnId: id, name: def.sortFn, nil: placesNil },
+      spec: { kind: 'sort', columnId: id, name: def.sortFn, nil: placesNil },
       fields,
     };
   } else {
@@ -189,9 +189,9 @@ function columnFunctionFilter<TData>(
   const deps = functionDeps(def, id);
   if (deps) filter.dependsOn = deps;
   const fields = functionFields(def);
-  const registered = typeof def.filterFn === "string";
+  const registered = typeof def.filterFn === 'string';
   if (registered && fields) {
-    filter.worker = { spec: { kind: "filter", columnId: id, name: def.filterFn, value }, fields };
+    filter.worker = { spec: { kind: 'filter', columnId: id, name: def.filterFn, value }, fields };
   } else {
     fallback(functions, `filter:${id}`, registered, `Filtering column "${id}"`);
   }
@@ -225,7 +225,7 @@ function globalFunctionFilter<TData>(
   if (columns.length === 0) return undefined;
   const resolved = filterFn.resolveFilterValue?.(value) ?? value;
   const filter: CustomFilter<TData> = {
-    key: `global:${fnName(option, filterFn)}:${valueKey(value)}:${columns.join(",")}`,
+    key: `global:${fnName(option, filterFn)}:${valueKey(value)}:${columns.join(',')}`,
     predicate: (original) => {
       const row = functions.row(original);
       for (const id of columns) if (filterFn(row, id, resolved, noop)) return true;
@@ -233,17 +233,17 @@ function globalFunctionFilter<TData>(
     },
   };
   if (fieldsKnown) filter.dependsOn = deps;
-  const registered = typeof option === "string";
+  const registered = typeof option === 'string';
   if (registered && fieldsKnown) {
-    filter.worker = { spec: { kind: "global", value, columns }, fields: [...fields] };
+    filter.worker = { spec: { kind: 'global', value, columns }, fields: [...fields] };
   } else {
-    fallback(functions, "global", registered, "The global filter");
+    fallback(functions, 'global', registered, 'The global filter');
   }
   return filter;
 }
 
 function contextKey(context: unknown): string {
-  return typeof context === "object" && context !== null
+  return typeof context === 'object' && context !== null
     ? `ref#${identityKey(context)}`
     : `value:${valueKey(context)}`;
 }
@@ -259,13 +259,13 @@ export interface EngineFunctionsOptions {
 }
 
 function registryOf(table: object | undefined, name: string): unknown {
-  const fns: unknown = table ? Reflect.get(table, "_rowModelFns") : undefined;
-  return typeof fns === "object" && fns !== null ? Reflect.get(fns, name) : undefined;
+  const fns: unknown = table ? Reflect.get(table, '_rowModelFns') : undefined;
+  return typeof fns === 'object' && fns !== null ? Reflect.get(fns, name) : undefined;
 }
 
 function optionOf(table: object | undefined, name: string): unknown {
-  const options: unknown = table ? Reflect.get(table, "options") : undefined;
-  return typeof options === "object" && options !== null ? Reflect.get(options, name) : undefined;
+  const options: unknown = table ? Reflect.get(table, 'options') : undefined;
+  return typeof options === 'object' && options !== null ? Reflect.get(options, name) : undefined;
 }
 
 function functionsFor<TData>(
@@ -273,12 +273,12 @@ function functionsFor<TData>(
   options: EngineFunctionsOptions,
 ): TableFunctions<TData> {
   return createTableFunctions(context.engine, context.columns, {
-    filterFns: () => registryOf(context.table(), "filterFns"),
-    sortFns: () => registryOf(context.table(), "sortFns"),
-    globalFilterFn: () => optionOf(context.table(), "globalFilterFn"),
+    filterFns: () => registryOf(context.table(), 'filterFns'),
+    sortFns: () => registryOf(context.table(), 'sortFns'),
+    globalFilterFn: () => optionOf(context.table(), 'globalFilterFn'),
     globalFilterEnabled: () =>
-      optionOf(context.table(), "enableGlobalFilter") !== false &&
-      optionOf(context.table(), "enableFilters") !== false,
+      optionOf(context.table(), 'enableGlobalFilter') !== false &&
+      optionOf(context.table(), 'enableFilters') !== false,
     ...(options.getColumnCanGlobalFilter
       ? { canGlobalFilter: options.getColumnCanGlobalFilter }
       : {}),

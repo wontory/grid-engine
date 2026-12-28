@@ -1,12 +1,12 @@
-import type { ChangeSet } from "../data/changes";
-import type { ColumnRegistry, CompiledColumn } from "../data/columns";
-import { dependsOnAny } from "../data/columns";
-import type { RowRecord } from "../data/record";
-import type { RowStore } from "../data/store";
-import type { Comparator } from "../query/compare";
-import { isNil, normalizeKey, resolveComparator, toComparableNumber } from "../query/compare";
-import type { ColumnId, IndexKind, RowId } from "../types";
-import { lowerBound, mergeSorted, without } from "../utils/search";
+import type { ChangeSet } from '../data/changes';
+import type { ColumnRegistry, CompiledColumn } from '../data/columns';
+import { dependsOnAny } from '../data/columns';
+import type { RowRecord } from '../data/record';
+import type { RowStore } from '../data/store';
+import type { Comparator } from '../query/compare';
+import { isNil, normalizeKey, resolveComparator, toComparableNumber } from '../query/compare';
+import type { ColumnId, IndexKind, RowId } from '../types';
+import { lowerBound, mergeSorted, without } from '../utils/search';
 
 interface IndexContext<TData> {
   store: RowStore<TData>;
@@ -23,7 +23,7 @@ function valueOf<TData>(
 
 /** Value → row ids. Maintained eagerly on every commit. Answers `equals` / `in` filters. */
 export class HashIndex<TData> {
-  readonly kind = "hash" as const;
+  readonly kind = 'hash' as const;
   private buckets = new Map<unknown, Set<RowId>>();
 
   constructor(
@@ -90,7 +90,7 @@ export class HashIndex<TData> {
  * and folded in on the next use, with a full rebuild when too many rows changed.
  */
 export class SortedIndex<TData> {
-  readonly kind = "sorted" as const;
+  readonly kind = 'sorted' as const;
   private ids: RowId[] = [];
   private readonly pending = new Set<RowId>();
   private stale = true;
@@ -204,7 +204,7 @@ export class SortedIndex<TData> {
       const value = valueOf(this.ctx, this.column, store.require(id));
       if (isNil(value)) continue;
       if (sample === undefined) sample = value;
-      if (typeof value !== "number" && !(value instanceof Date)) {
+      if (typeof value !== 'number' && !(value instanceof Date)) {
         numeric = false;
         break;
       }
@@ -226,7 +226,7 @@ export const BLOCK_SIZE = 1024;
  * that cannot match and still produce ids in base order, without sorting.
  */
 export class BlockIndex<TData> {
-  readonly kind = "block" as const;
+  readonly kind = 'block' as const;
   private mins = new Float64Array(0);
   private maxs = new Float64Array(0);
   private hasValues = new Uint8Array(0);
@@ -345,7 +345,7 @@ export class IndexManager<TData> {
     for (const byKind of this.indexes.values()) {
       for (const index of byKind.values()) {
         if (changes.reset) {
-          if (index.kind === "hash") index.rebuild();
+          if (index.kind === 'hash') index.rebuild();
           else index.invalidate();
         } else {
           index.apply(changes);
@@ -357,25 +357,25 @@ export class IndexManager<TData> {
   rebuildAll(): void {
     for (const byKind of this.indexes.values()) {
       for (const index of byKind.values()) {
-        if (index.kind === "hash") index.rebuild();
+        if (index.kind === 'hash') index.rebuild();
         else index.invalidate();
       }
     }
   }
 
   hash(columnId: ColumnId): HashIndex<TData> | undefined {
-    const index = this.indexes.get(columnId)?.get("hash");
-    return index?.kind === "hash" ? index : undefined;
+    const index = this.indexes.get(columnId)?.get('hash');
+    return index?.kind === 'hash' ? index : undefined;
   }
 
   sorted(columnId: ColumnId): SortedIndex<TData> | undefined {
-    const index = this.indexes.get(columnId)?.get("sorted");
-    return index?.kind === "sorted" ? index : undefined;
+    const index = this.indexes.get(columnId)?.get('sorted');
+    return index?.kind === 'sorted' ? index : undefined;
   }
 
   block(columnId: ColumnId): BlockIndex<TData> | undefined {
-    const index = this.indexes.get(columnId)?.get("block");
-    return index?.kind === "block" ? index : undefined;
+    const index = this.indexes.get(columnId)?.get('block');
+    return index?.kind === 'block' ? index : undefined;
   }
 
   describe(): Array<{ columnId: ColumnId; kind: IndexKind }> {
@@ -387,11 +387,11 @@ export class IndexManager<TData> {
 
   private create(kind: IndexKind, column: CompiledColumn<TData>): AnyIndex<TData> {
     switch (kind) {
-      case "hash":
+      case 'hash':
         return new HashIndex(this.ctx, column);
-      case "sorted":
+      case 'sorted':
         return new SortedIndex(this.ctx, column);
-      case "block":
+      case 'block':
         return new BlockIndex(this.ctx, column);
     }
   }

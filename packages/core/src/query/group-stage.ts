@@ -1,12 +1,12 @@
-import type { ChangeSet } from "../data/changes";
-import type { CompiledColumn } from "../data/columns";
-import { dependsOnAny } from "../data/columns";
-import type { RowRecord } from "../data/record";
-import type { EngineContext } from "../engine/context";
-import { GridEngineError } from "../errors";
-import type { AggregationFn, ColumnId, RowId } from "../types";
-import { stableSignature } from "../utils/signature";
-import type { SumState } from "./aggregate";
+import type { ChangeSet } from '../data/changes';
+import type { CompiledColumn } from '../data/columns';
+import { dependsOnAny } from '../data/columns';
+import type { RowRecord } from '../data/record';
+import type { EngineContext } from '../engine/context';
+import { GridEngineError } from '../errors';
+import type { AggregationFn, ColumnId, RowId } from '../types';
+import { stableSignature } from '../utils/signature';
+import type { SumState } from './aggregate';
 import {
   addToSum,
   aggregate,
@@ -15,14 +15,14 @@ import {
   emptySum,
   finishSum,
   isInvertible,
-} from "./aggregate";
-import { normalizeKey, toComparableNumber } from "./compare";
-import type { NormalizedQuery } from "./normalize";
-import type { CompiledSort } from "./sort-stage";
-import { compareWithNil } from "./sort-stage";
+} from './aggregate';
+import { normalizeKey, toComparableNumber } from './compare';
+import type { NormalizedQuery } from './normalize';
+import type { CompiledSort } from './sort-stage';
+import { compareWithNil } from './sort-stage';
 
 export interface GroupNode {
-  readonly kind: "group";
+  readonly kind: 'group';
   /** TanStack-compatible id: `column:value`, nested levels joined with `>`. */
   readonly id: string;
   readonly columnId: ColumnId;
@@ -50,7 +50,7 @@ export interface GroupResult {
     reused: number;
     delta: number;
     recomputed: number;
-    structure: "rebuilt" | "reused";
+    structure: 'rebuilt' | 'reused';
   };
 }
 
@@ -104,11 +104,11 @@ function* leafGroupsOf(nodes: readonly GroupNode[]): Generator<GroupNode> {
   }
 }
 
-type MergeableAggregationFn = "min" | "max" | "extent";
+type MergeableAggregationFn = 'min' | 'max' | 'extent';
 
 /** Aggregations a parent can compute from its children's results instead of all its leaves. */
 function isMergeable(fn: AggregationFn): fn is MergeableAggregationFn {
-  return fn === "min" || fn === "max" || fn === "extent";
+  return fn === 'min' || fn === 'max' || fn === 'extent';
 }
 
 /** True when `leafGroupId` is `groupId` or nested inside it. */
@@ -145,7 +145,7 @@ export function* groupStage<TData>(input: GroupInput<TData>): Generator<void, Gr
     a: [...aggregations].map(([id, fn]) => [id, aggregationKey(fn)]),
   })}`;
   const previous = input.previous?.signature === signature ? input.previous : undefined;
-  const stats: GroupResult["stats"] = { reused: 0, delta: 0, recomputed: 0, structure: "rebuilt" };
+  const stats: GroupResult['stats'] = { reused: 0, delta: 0, recomputed: 0, structure: 'rebuilt' };
 
   // Rows whose contribution to a group may have changed.
   const affected = new Set<RowId>();
@@ -193,7 +193,7 @@ export function* groupStage<TData>(input: GroupInput<TData>): Generator<void, Gr
   if (reuseStructure) {
     roots = previous.roots;
     rowGroup = previous.rowGroup;
-    stats.structure = "reused";
+    stats.structure = 'reused';
   } else {
     // Records are looked up once; partitions work on positions into these arrays.
     const records = new Array<RowRecord<TData>>(ids.length);
@@ -228,7 +228,7 @@ export function* groupStage<TData>(input: GroupInput<TData>): Generator<void, Gr
       const last = level === query.grouping.length - 1;
       const nodes: GroupNode[] = [];
       for (const bucket of buckets.values()) {
-        const id = `${parentId === null ? "" : `${parentId}>`}${columnId}:${String(bucket.value)}`;
+        const id = `${parentId === null ? '' : `${parentId}>`}${columnId}:${String(bucket.value)}`;
         const count = bucket.rows.length;
         const leafIds = new Array<RowId>(count);
         let k = 0;
@@ -250,7 +250,7 @@ export function* groupStage<TData>(input: GroupInput<TData>): Generator<void, Gr
           leafRecords.set(id, leaves);
         }
         nodes.push({
-          kind: "group",
+          kind: 'group',
           id,
           columnId,
           value: bucket.value,
@@ -295,7 +295,7 @@ export function* groupStage<TData>(input: GroupInput<TData>): Generator<void, Gr
     for (const [columnId, fn] of aggregations) {
       const column = aggColumns.get(columnId);
       if (column === undefined) {
-        throw new GridEngineError("QUERY", `Aggregated column "${columnId}" is not compiled.`);
+        throw new GridEngineError('QUERY', `Aggregated column "${columnId}" is not compiled.`);
       }
       if (isInvertible(fn)) {
         const prevState = prevSums?.get(columnId);
@@ -412,7 +412,7 @@ function copySums(
 }
 
 function mergeFromChildren(fn: MergeableAggregationFn, values: readonly unknown[]): unknown {
-  if (fn === "extent") {
+  if (fn === 'extent') {
     let min: unknown;
     let max: unknown;
     for (const value of values) {
@@ -435,7 +435,7 @@ function isBelow(a: unknown, b: unknown): boolean {
 }
 
 function missingPosition(position: number): GridEngineError {
-  return new GridEngineError("QUERY", `Group input position ${position} is out of range.`);
+  return new GridEngineError('QUERY', `Group input position ${position} is out of range.`);
 }
 
 /** Orders sibling groups by the sort rules: grouping value or aggregated value. */

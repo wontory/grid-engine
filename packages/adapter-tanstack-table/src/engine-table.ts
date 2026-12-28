@@ -1,27 +1,27 @@
-import type { ColumnLayout, GridEngine, RowId } from "@grid-engine/core";
-import type { Row, RowData, RowModel, Table, TableFeatures } from "@tanstack/table-core";
-import { constructRow } from "@tanstack/table-core";
+import type { ColumnLayout, GridEngine, RowId } from '@grid-engine/core';
+import type { Row, RowData, RowModel, Table, TableFeatures } from '@tanstack/table-core';
+import { constructRow } from '@tanstack/table-core';
 
-import type { ColumnDefLike } from "./columns";
-import { resolvedLeafColumns } from "./columns";
-import type { EngineExtension } from "./extension";
-import { setupExtensions } from "./extension";
-import type { EngineRowData } from "./markers";
-import { getEngineRowView } from "./markers";
-import { createEngineRowModelBuilder } from "./row-model";
-import type { EngineProcessing, TableStateLike, ToEngineQueryOptions } from "./state";
-import { ENGINE_OWNS_ALL, createQuerySync } from "./state";
+import type { ColumnDefLike } from './columns';
+import { resolvedLeafColumns } from './columns';
+import type { EngineExtension } from './extension';
+import { setupExtensions } from './extension';
+import type { EngineRowData } from './markers';
+import { getEngineRowView } from './markers';
+import { createEngineRowModelBuilder } from './row-model';
+import type { EngineProcessing, TableStateLike, ToEngineQueryOptions } from './state';
+import { createQuerySync, ENGINE_OWNS_ALL } from './state';
 
 /**
  * How the table and the engine split the work.
  *
- * - `"engine"` (Optimized Row Model Path): the engine filters, sorts, groups, expands and
+ * - `'engine'` (Optimized Row Model Path): the engine filters, sorts, groups, expands and
  *   paginates; the table receives the final rows through a custom core row model and its own
  *   processing stages are switched off with the `manual*` options.
- * - `"compatibility"`: the table keeps its regular row models and processing; the engine provides
+ * - `'compatibility'`: the table keeps its regular row models and processing; the engine provides
  *   the data, row identity, child rows (lazy loading included) and mutations.
  */
-export type EngineTableMode = "engine" | "compatibility";
+export type EngineTableMode = 'engine' | 'compatibility';
 
 const EMPTY: never[] = [];
 
@@ -81,7 +81,7 @@ export function createEngineTableOptions<TFeatures extends TableFeatures, TData 
   rowCount?: number;
 } {
   const getRowId = (row: TData, index: number) => String(engine.getRowId(row, index));
-  if ((input.mode ?? "engine") === "compatibility") {
+  if ((input.mode ?? 'engine') === 'compatibility') {
     return {
       data: engine.data.getRootData(),
       getRowId,
@@ -137,8 +137,8 @@ export function createTableStateSync<TData>(
   const syncQuery = createQuerySync(engine);
   let lastExpanded: unknown;
   return (state, options = {}) => {
-    const mode = options.mode ?? "engine";
-    if (mode === "engine") {
+    const mode = options.mode ?? 'engine';
+    if (mode === 'engine') {
       syncQuery(state, { ...options, processing: { ...ENGINE_OWNS_ALL, ...options.processing } });
     } else if (state.expanded !== undefined && state.expanded !== lastExpanded) {
       lastExpanded = state.expanded;
@@ -203,14 +203,14 @@ export function connectTableToEngine<TFeatures extends TableFeatures, TData exte
   let scheduled = false;
   let active = true;
   const offEngine = engine.subscribe(() => {
-    if ((options.mode ?? "engine") !== "engine" || scheduled) return;
+    if ((options.mode ?? 'engine') !== 'engine' || scheduled) return;
     scheduled = true;
     queueMicrotask(() => {
       scheduled = false;
       if (!active) return;
       const rowCount = engine.access.rows.getTotalCount();
       const { options: current } = table;
-      if (!("rowCount" in current) || current.rowCount !== rowCount) {
+      if (!('rowCount' in current) || current.rowCount !== rowCount) {
         table.setOptions((previous) => ({ ...previous, rowCount }));
       }
     });

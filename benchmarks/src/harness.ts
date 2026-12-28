@@ -1,4 +1,4 @@
-import { performance } from "node:perf_hooks";
+import { performance } from 'node:perf_hooks';
 
 export interface Measurement {
   group: string;
@@ -77,7 +77,7 @@ export function record(group: string, name: string, value: number, note?: string
     ...(note ? { note } : {}),
   };
   results.push(result);
-  console.log(`${group.padEnd(44)} ${name.padEnd(52)} ${String(value).padStart(10)} ${note ?? ""}`);
+  console.log(`${group.padEnd(44)} ${name.padEnd(52)} ${String(value).padStart(10)} ${note ?? ''}`);
 }
 
 export function allResults(): readonly Measurement[] {
@@ -92,26 +92,26 @@ export function format(ms: number): string {
 
 export function toMarkdown(environment: Record<string, string>): string {
   const lines: string[] = [];
-  lines.push("# Benchmark results", "");
+  lines.push('# Benchmark results', '');
   for (const [key, value] of Object.entries(environment)) lines.push(`- ${key}: ${value}`);
-  lines.push("");
+  lines.push('');
   const groups = [...new Set(results.map((result) => result.group))];
   for (const group of groups) {
     lines.push(
       `## ${group}`,
-      "",
-      "| Case | Median | p95 | Samples | Note |",
-      "| --- | ---: | ---: | ---: | --- |",
+      '',
+      '| Case | Median | p95 | Samples | Note |',
+      '| --- | ---: | ---: | ---: | --- |',
     );
     for (const result of results.filter((entry) => entry.group === group)) {
-      const isTime = result.samples > 1 || !result.note?.startsWith("value:");
+      const isTime = result.samples > 1 || !result.note?.startsWith('value:');
       const median = isTime ? format(result.median) : String(result.median);
-      const p95 = isTime ? format(result.p95) : "";
+      const p95 = isTime ? format(result.p95) : '';
       lines.push(
-        `| ${result.name} | ${median} | ${p95} | ${result.samples} | ${result.note ?? ""} |`,
+        `| ${result.name} | ${median} | ${p95} | ${result.samples} | ${result.note ?? ''} |`,
       );
     }
-    lines.push("");
+    lines.push('');
   }
-  return lines.join("\n");
+  return lines.join('\n');
 }

@@ -1,27 +1,27 @@
-import type { GridEngine } from "@grid-engine/core";
-import type { Virtualizer, VirtualizerOptions } from "@tanstack/react-virtual";
-import { useVirtualizer } from "@tanstack/react-virtual";
-import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
+import type { GridEngine } from '@grid-engine/core';
+import type { Virtualizer, VirtualizerOptions } from '@tanstack/react-virtual';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
 
-import type { ColumnVirtualizerInput, GridWindow, RowVirtualizerInput } from "../index";
-import { columnVirtualizerOptions, getGridWindow, rowVirtualizerOptions } from "../index";
+import type { ColumnVirtualizerInput, GridWindow, RowVirtualizerInput } from '../index';
+import { columnVirtualizerOptions, getGridWindow, rowVirtualizerOptions } from '../index';
 
-const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 type BaseOptions<TScrollElement extends Element> = Omit<
   VirtualizerOptions<TScrollElement, Element>,
-  | "count"
-  | "estimateSize"
-  | "getItemKey"
-  | "horizontal"
-  | "observeElementRect"
-  | "observeElementOffset"
-  | "scrollToFn"
+  | 'count'
+  | 'estimateSize'
+  | 'getItemKey'
+  | 'horizontal'
+  | 'observeElementRect'
+  | 'observeElementOffset'
+  | 'scrollToFn'
 > &
   Partial<
     Pick<
       VirtualizerOptions<TScrollElement, Element>,
-      "observeElementRect" | "observeElementOffset" | "scrollToFn"
+      'observeElementRect' | 'observeElementOffset' | 'scrollToFn'
     >
   >;
 
@@ -32,7 +32,7 @@ function useEngineVersion<TData>(engine: GridEngine<TData>): string {
       const version = engine.getVersion();
       return `${version.result}:${version.columns}`;
     },
-    () => "0:0",
+    () => '0:0',
   );
 }
 
@@ -76,8 +76,8 @@ export function useEngineColumnVirtualizer<TData, TScrollElement extends Element
 
 export interface UseEngineGridOptions<TData, TScrollElement extends Element> {
   getScrollElement: () => TScrollElement | null;
-  rows?: Omit<BaseOptions<TScrollElement>, "getScrollElement"> & RowVirtualizerInput<TData>;
-  columns?: Omit<BaseOptions<TScrollElement>, "getScrollElement"> & ColumnVirtualizerInput;
+  rows?: Omit<BaseOptions<TScrollElement>, 'getScrollElement'> & RowVirtualizerInput<TData>;
+  columns?: Omit<BaseOptions<TScrollElement>, 'getScrollElement'> & ColumnVirtualizerInput;
   /** Set to false to render every center column (row virtualization only). Default true. */
   virtualizeColumns?: boolean;
 }

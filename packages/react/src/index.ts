@@ -8,8 +8,8 @@ import type {
   QueryState,
   RowId,
   RowView,
-} from "@grid-engine/core";
-import type { ReactNode } from "react";
+} from '@grid-engine/core';
+import type { ReactNode } from 'react';
 import {
   createContext,
   createElement,
@@ -19,9 +19,9 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-} from "react";
+} from 'react';
 
-const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 /**
  * Creates an engine once for the component's lifetime. Unmounting does not destroy it unless
@@ -69,7 +69,7 @@ export function createGridEngineContext<TData, TDetail = unknown>(): GridEngineC
     useGridEngineContext: () => {
       const engine = useContext(EngineContext);
       if (!engine)
-        throw new Error("useGridEngineContext must be used inside <GridEngineProvider>.");
+        throw new Error('useGridEngineContext must be used inside <GridEngineProvider>.');
       return engine;
     },
   };
@@ -142,7 +142,7 @@ export function useEngineQuery<TData>(engine: GridEngine<TData>, query: EngineQu
   const last = useRef<string | null>(null);
   useIsomorphicLayoutEffect(() => {
     const key = JSON.stringify(query, (_key, value: unknown) =>
-      typeof value === "function" ? `fn:${String(value)}` : value,
+      typeof value === 'function' ? `fn:${String(value)}` : value,
     );
     if (key === last.current) return;
     last.current = key;

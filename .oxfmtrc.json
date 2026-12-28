@@ -2,13 +2,20 @@
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
   "printWidth": 100,
   "semi": true,
-  "singleQuote": false,
+  "singleQuote": true,
+  "jsxSingleQuote": false,
   "trailingComma": "all",
+  "proseWrap": "never",
+  "sortImports": {
+    "groups": ["builtin", "external", "subpath", "internal", ["parent", "sibling", "index"]],
+    "internalPattern": ["@/"]
+  },
   "ignorePatterns": [
-    "pnpm-lock.yaml",
-    "dist/**",
-    "coverage/**",
-    "benchmarks/results/**",
-    "apps/playground/styled-system/**"
+    "**/dist",
+    "**/node_modules",
+    "**/.turbo",
+    "**/styled-system",
+    "**/CHANGELOG.md",
+    "benchmarks/results"
   ]
 }

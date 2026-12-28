@@ -10,13 +10,13 @@ export interface BenchRow {
   [key: string]: number | string;
 }
 
-const teams = ["red", "green", "blue", "gold", "black", "white", "pink", "gray"];
-const statuses = ["active", "pending", "closed", "archived"];
-const words = ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india"];
+const teams = ['red', 'green', 'blue', 'gold', 'black', 'white', 'pink', 'gray'];
+const statuses = ['active', 'pending', 'closed', 'archived'];
+const words = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf', 'hotel', 'india'];
 
 function pick<T>(items: readonly T[], next: () => number): T {
   const item = items[Math.floor(next() * items.length)];
-  if (item === undefined) throw new RangeError("Random index out of range.");
+  if (item === undefined) throw new RangeError('Random index out of range.');
   return item;
 }
 
@@ -53,11 +53,11 @@ export function makeRows(count: number, extraColumns = 0, seed = 1): BenchRow[] 
 }
 
 export const baseColumns = [
-  { id: "name", accessorKey: "name" },
-  { id: "team", accessorKey: "team" },
-  { id: "status", accessorKey: "status" },
-  { id: "age", accessorKey: "age" },
-  { id: "score", accessorKey: "score" },
-  { id: "amount", accessorKey: "amount" },
-  { id: "created", accessorKey: "created" },
+  { id: 'name', accessorKey: 'name' },
+  { id: 'team', accessorKey: 'team' },
+  { id: 'status', accessorKey: 'status' },
+  { id: 'age', accessorKey: 'age' },
+  { id: 'score', accessorKey: 'score' },
+  { id: 'amount', accessorKey: 'amount' },
+  { id: 'created', accessorKey: 'created' },
 ];

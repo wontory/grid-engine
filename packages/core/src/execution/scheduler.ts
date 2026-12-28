@@ -1,10 +1,10 @@
-import { GridEngineError, cancelledError } from "../errors";
-import { now, yieldToMain } from "../utils/yield";
+import { cancelledError, GridEngineError } from '../errors';
+import { now, yieldToMain } from '../utils/yield';
 
-export type TaskPriority = "user-blocking" | "normal" | "background";
+export type TaskPriority = 'user-blocking' | 'normal' | 'background';
 
 const PRIORITY_ORDER: Record<TaskPriority, number> = {
-  "user-blocking": 0,
+  'user-blocking': 0,
   normal: 1,
   background: 2,
 };
@@ -89,10 +89,10 @@ export class Scheduler {
   ): ScheduledTask<T> {
     if (this.destroyed) {
       const promise = Promise.reject(
-        new GridEngineError("DESTROYED", "The scheduler was destroyed."),
+        new GridEngineError('DESTROYED', 'The scheduler was destroyed.'),
       );
       promise.catch(() => undefined);
-      return { id: "destroyed", promise, cancel: () => undefined };
+      return { id: 'destroyed', promise, cancel: () => undefined };
     }
     this.seq += 1;
     const id = `task-${this.seq}`;
@@ -100,7 +100,7 @@ export class Scheduler {
     const entry: Entry<T> = {
       id,
       key: options.key,
-      priority: PRIORITY_ORDER[options.priority ?? "normal"],
+      priority: PRIORITY_ORDER[options.priority ?? 'normal'],
       seq: this.seq,
       controller,
       run,
@@ -114,12 +114,12 @@ export class Scheduler {
     });
     if (options.signal) {
       if (options.signal.aborted) controller.abort(options.signal.reason);
-      else options.signal.addEventListener("abort", () => this.cancelEntry(entry), { once: true });
+      else options.signal.addEventListener('abort', () => this.cancelEntry(entry), { once: true });
     }
     if (options.key !== undefined) {
       const superseded = this.byKey.get(options.key);
       if (superseded)
-        this.cancelEntry(superseded, new GridEngineError("STALE", "Superseded by a newer task."));
+        this.cancelEntry(superseded, new GridEngineError('STALE', 'Superseded by a newer task.'));
       this.byKey.set(options.key, entry);
     }
     this.stats.scheduled += 1;
@@ -149,7 +149,7 @@ export class Scheduler {
   }
 
   destroy(): void {
-    this.cancelAll(new GridEngineError("DESTROYED", "The engine was destroyed."));
+    this.cancelAll(new GridEngineError('DESTROYED', 'The engine was destroyed.'));
     this.destroyed = true;
   }
 
@@ -175,7 +175,7 @@ export class Scheduler {
         }
       }
       this.stats.rejected += 1;
-      this.cancelEntry(victim, new GridEngineError("BACKPRESSURE", "The task queue is full."));
+      this.cancelEntry(victim, new GridEngineError('BACKPRESSURE', 'The task queue is full.'));
     }
   }
 
@@ -186,7 +186,7 @@ export class Scheduler {
       this.byKey.delete(entry.key);
     if (!entry.controller.signal.aborted) {
       entry.controller.abort(error);
-      if (!(error instanceof GridEngineError && error.code === "BACKPRESSURE"))
+      if (!(error instanceof GridEngineError && error.code === 'BACKPRESSURE'))
         this.stats.cancelled += 1;
     }
     entry.reject(error);
