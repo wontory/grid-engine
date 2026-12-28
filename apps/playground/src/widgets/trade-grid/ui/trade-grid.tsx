@@ -247,11 +247,11 @@ export function TradeGrid({
 
   // Header groups span runs of adjacent columns per lane, so pinning or reordering a column out
   // of its group splits the group label instead of stretching it over foreign columns.
-  const groupLine = (t: Table) => {
+  const groupLine = () => {
     const spans = (entries: Placed[], region: Region) => {
       const out: { id: string; label: string; x: number; width: number; leaves: string[] }[] = [];
       for (const { column, x } of entries) {
-        const parent = t.getColumn(column.id)?.parent;
+        const parent = table.getColumn(column.id)?.parent;
         const last = out.at(-1);
         if (!parent) continue;
         if (last !== undefined && last.id === parent.id && last.x + last.width === x) {
@@ -354,7 +354,7 @@ export function TradeGrid({
             onDrop={(event) => event.preventDefault()}
           >
             <div className={cx(s.line, s.headerLine)} style={{ height: GROUP_HEIGHT }}>
-              {groupLine(table)}
+              {groupLine()}
             </div>
             <div className={cx(s.line, s.headerLine)} style={{ height: HEADER_HEIGHT }}>
               {line(
