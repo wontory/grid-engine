@@ -443,10 +443,10 @@ function mergeByPosition(
 ): RowId[] {
   if (items.length <= 32) {
     for (const item of items) {
-      const p = position(item);
+      const itemPosition = position(item);
       const at = lowerBound(0, target.length, (index) => {
         const id = target[index];
-        return id !== undefined && position(id) > p;
+        return id !== undefined && position(id) > itemPosition;
       });
       target.splice(at, 0, item);
     }

@@ -85,7 +85,7 @@ describe('TanStack Table v8 adapter', () => {
     expect(groups[0]?.getValue('score')).toBe(
       items
         .filter((item) => item.team === groups[0]?.groupingValue)
-        .reduce((s, i) => s + i.score, 0),
+        .reduce((sum, item) => sum + item.score, 0),
     );
     groups[0]?.toggleExpanded();
     refresh();

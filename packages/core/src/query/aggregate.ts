@@ -29,9 +29,9 @@ export function emptySum(): SumState {
 
 export function addToSum(state: SumState, value: unknown, sign: 1 | -1): void {
   state.rows += sign;
-  const n = toComparableNumber(value);
-  if (n === undefined || typeof value === 'string') return;
-  state.sum += sign * n;
+  const numeric = toComparableNumber(value);
+  if (numeric === undefined || typeof value === 'string') return;
+  state.sum += sign * numeric;
   state.numeric += sign;
 }
 
@@ -63,19 +63,19 @@ export function aggregateRows<TRow extends object>(
       let maxN = Number.NEGATIVE_INFINITY;
       for (const row of rows) {
         const value = read(row);
-        const n =
+        const numeric =
           typeof value === 'number'
             ? value === value
               ? value
               : undefined
             : toComparableNumber(value);
-        if (n === undefined) continue;
-        if (n < minN) {
-          minN = n;
+        if (numeric === undefined) continue;
+        if (numeric < minN) {
+          minN = numeric;
           min = value;
         }
-        if (n > maxN) {
-          maxN = n;
+        if (numeric > maxN) {
+          maxN = numeric;
           max = value;
         }
       }
@@ -121,14 +121,14 @@ export function aggregate(fn: AggregationFn, values: readonly unknown[]): unknow
       let minN = Number.POSITIVE_INFINITY;
       let maxN = Number.NEGATIVE_INFINITY;
       for (const value of values) {
-        const n = toComparableNumber(value);
-        if (n === undefined) continue;
-        if (n < minN) {
-          minN = n;
+        const numeric = toComparableNumber(value);
+        if (numeric === undefined) continue;
+        if (numeric < minN) {
+          minN = numeric;
           min = value;
         }
-        if (n > maxN) {
-          maxN = n;
+        if (numeric > maxN) {
+          maxN = numeric;
           max = value;
         }
       }
@@ -139,7 +139,7 @@ export function aggregate(fn: AggregationFn, values: readonly unknown[]): unknow
     case 'median': {
       const numbers = values
         .map(toComparableNumber)
-        .filter((n): n is number => n !== undefined)
+        .filter((numeric): numeric is number => numeric !== undefined)
         .sort((a, b) => a - b);
       const mid = numbers.length >> 1;
       const upper = numbers[mid];

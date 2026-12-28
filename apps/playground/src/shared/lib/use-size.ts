@@ -5,12 +5,12 @@ import type { RefObject } from 'react';
 export function useSize(ref: RefObject<HTMLElement | null>): { width: number; height: number } {
   const [size, setSize] = useState({ width: 0, height: 0 });
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
+    const element = ref.current;
+    if (!element) return;
     const observer = new ResizeObserver(() =>
-      setSize({ width: el.clientWidth, height: el.clientHeight }),
+      setSize({ width: element.clientWidth, height: element.clientHeight }),
     );
-    observer.observe(el);
+    observer.observe(element);
     return () => observer.disconnect();
   }, [ref]);
   return size;

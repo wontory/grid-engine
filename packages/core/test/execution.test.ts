@@ -53,7 +53,7 @@ const contextQuery = (limit: number) => ({
   customFilters: [
     {
       key: 'min-age',
-      predicate: (p: Person) => p.age >= Math.max(30, limit),
+      predicate: (person: Person) => person.age >= Math.max(30, limit),
       dependsOn: ['age'],
       worker: { spec: { min: 30 }, fields: ['age'] },
     },
@@ -110,7 +110,7 @@ describe('worker and async execution', () => {
       columns,
       execution: { worker: createInlineWorker, workerThreshold: 1000 },
     });
-    const even = { key: 'even', predicate: (p: Person) => p.id % 2 === 0, dependsOn: [] };
+    const even = { key: 'even', predicate: (person: Person) => person.id % 2 === 0, dependsOn: [] };
     const cases = [
       // Custom predicate on main, filter and sort in the worker.
       {
@@ -283,7 +283,7 @@ describe('worker and async execution', () => {
       customFilters: [
         {
           key: 'young',
-          predicate: (p) => p.age < 30,
+          predicate: (person) => person.age < 30,
           worker: { spec: { name: 'young' }, fields: ['age'] },
         },
       ],

@@ -37,13 +37,13 @@ export function measure(
   const iterations = options.iterations ?? 20;
   const warmup = options.warmup ?? 2;
   const budget = options.budgetMs ?? 3000;
-  for (let i = 0; i < warmup; i += 1) {
+  for (let i = 0; i < warmup; i++) {
     options.setup?.();
     fn();
   }
   const times: number[] = [];
   let spent = 0;
-  for (let i = 0; i < iterations && (spent < budget || times.length < 3); i += 1) {
+  for (let i = 0; i < iterations && (spent < budget || times.length < 3); i++) {
     options.setup?.();
     const started = performance.now();
     fn();

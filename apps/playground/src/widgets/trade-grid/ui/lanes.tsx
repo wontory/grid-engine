@@ -52,22 +52,21 @@ export interface LanesProps {
  * One line of the grid split into its three lanes. Pinned lanes are `position: sticky`, so the
  * browser keeps them in place while scrolling instead of React re-positioning them a frame late.
  */
-export function Lanes(props: LanesProps) {
-  const { layout, height } = props;
+export function Lanes({ layout, height, gutter, render }: LanesProps) {
   return (
     <>
       <div className={cx(s.lane, s.laneLeft)} style={{ width: GUTTER + layout.leftWidth, height }}>
         <div className={s.gutter} style={{ width: GUTTER }}>
-          {props.gutter}
+          {gutter}
         </div>
-        {props.render(layout.left, 'left')}
+        {render(layout.left, 'left')}
       </div>
       <div className={s.lane} style={{ width: layout.centerWidth, height }}>
-        {props.render(layout.center, 'center')}
+        {render(layout.center, 'center')}
       </div>
       {layout.rightWidth > 0 && (
         <div className={cx(s.lane, s.laneRight)} style={{ width: layout.rightWidth, height }}>
-          {props.render(layout.right, 'right')}
+          {render(layout.right, 'right')}
         </div>
       )}
     </>

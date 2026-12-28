@@ -51,31 +51,45 @@ export interface BodyRowProps {
   onToggleExpanded: (id: string) => void;
 }
 
-function BodyRowView(props: BodyRowProps) {
-  const { row, engine } = props;
+function BodyRowView({
+  engine,
+  row,
+  index,
+  start,
+  width,
+  layout,
+  selected,
+  expanded,
+  editing,
+  dragged,
+  onToggleRow,
+  onEdit,
+  onDone,
+  onToggleExpanded,
+}: BodyRowProps) {
   const id = String(row.id);
-  const dragged = props.dragged === '' ? [] : props.dragged.split(',');
+  const draggedIds = dragged === '' ? [] : dragged.split(',');
   return (
     <div
       className={cx(s.row, s.line)}
       data-kind={row.kind}
-      data-stripe={props.index % 2 === 1 ? '' : undefined}
-      data-selected={props.selected ? '' : undefined}
+      data-stripe={index % 2 === 1 ? '' : undefined}
+      data-selected={selected ? '' : undefined}
       style={{
-        transform: `translateY(${props.start}px)`,
-        width: props.width,
+        transform: `translateY(${start}px)`,
+        width,
         height: ROW_HEIGHT,
       }}
     >
       <Lanes
-        layout={props.layout}
+        layout={layout}
         height={ROW_HEIGHT}
         gutter={
           row.kind === 'data' ? (
             <RowCheckbox
               aria-label={`Select row ${id}`}
-              checked={props.selected}
-              onChange={() => props.onToggleRow(row.id)}
+              checked={selected}
+              onChange={() => onToggleRow(row.id)}
             />
           ) : null
         }
@@ -89,12 +103,12 @@ function BodyRowView(props: BodyRowProps) {
               info={columnInfo(column.id)}
               x={x}
               first={column.pinned === 'left' && column.regionIndex === 0}
-              editing={props.editing === column.id}
-              onEdit={props.onEdit}
-              onDone={props.onDone}
-              onToggle={props.onToggleExpanded}
-              expanded={props.expanded}
-              dragged={dragged.includes(column.id)}
+              editing={editing === column.id}
+              onEdit={onEdit}
+              onDone={onDone}
+              onToggle={onToggleExpanded}
+              expanded={expanded}
+              dragged={draggedIds.includes(column.id)}
             />
           ))
         }

@@ -26,7 +26,7 @@ const s = {
   spacer: css({ flex: '1' }),
 };
 
-interface ToolbarProps {
+export interface ToolbarProps {
   table: Table;
   state: TableState;
   live: boolean;
@@ -37,8 +37,15 @@ interface ToolbarProps {
   onDeleteSelection: (() => void) | undefined;
 }
 
-function ToolbarView(props: ToolbarProps) {
-  const { table, state } = props;
+function ToolbarView({
+  table,
+  state,
+  live,
+  onLive,
+  selected,
+  onClearSelection,
+  onDeleteSelection,
+}: ToolbarProps) {
   const hidden = Object.values(state.columnVisibility).filter((visible) => !visible).length;
   const viewChanged =
     state.sorting.length > 0 ||
@@ -62,28 +69,28 @@ function ToolbarView(props: ToolbarProps) {
         />
       </div>
       <Separator orientation="vertical" />
-      {props.live ? (
-        <Button tone="warning" onClick={() => props.onLive(false)}>
+      {live ? (
+        <Button tone="warning" onClick={() => onLive(false)}>
           <Icon name="pause" />
           Pause live updates
         </Button>
       ) : (
-        <Button variant="solid" tone="primary" onClick={() => props.onLive(true)}>
+        <Button variant="solid" tone="primary" onClick={() => onLive(true)}>
           <Icon name="play" />
           Start live updates
         </Button>
       )}
       <span className={s.spacer} />
-      {props.selected > 0 && (
+      {selected > 0 && (
         <>
           <Badge tone="info" size="sm">
-            {props.selected.toLocaleString()} selected
+            {selected.toLocaleString()} selected
           </Badge>
-          <Button variant="ghost" tone="primary" onClick={props.onClearSelection}>
+          <Button variant="ghost" tone="primary" onClick={onClearSelection}>
             Clear selection
           </Button>
-          {props.onDeleteSelection && (
-            <Button tone="danger" onClick={props.onDeleteSelection}>
+          {onDeleteSelection && (
+            <Button tone="danger" onClick={onDeleteSelection}>
               <Icon name="remove" />
               Delete
             </Button>

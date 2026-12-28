@@ -48,7 +48,8 @@ import { allResults, measure, record, toMarkdown } from './harness';
 
 const quick = process.argv.includes('--quick');
 const sizes = quick ? [10_000, 100_000] : [10_000, 100_000, 1_000_000];
-const label = (n: number) => (n >= 1_000_000 ? `${n / 1_000_000}M` : `${n / 1000}K`);
+const label = (count: number) =>
+  count >= 1_000_000 ? `${count / 1_000_000}M` : `${count / 1000}K`;
 
 const query: EngineQuery<BenchRow> = {
   filters: [
@@ -74,10 +75,10 @@ function rowAt(rows: readonly BenchRow[], index: number): BenchRow {
 // 1. Query processing
 // ---------------------------------------------------------------------------------------------
 
-function queryBenchmarks(n: number): void {
-  const group = `Query: filter + sort, ${label(n)} rows`;
-  const rows = makeRows(n);
-  const iterations = n >= 1_000_000 ? 5 : 15;
+function queryBenchmarks(count: number): void {
+  const group = `Query: filter + sort, ${label(count)} rows`;
+  const rows = makeRows(count);
+  const iterations = count >= 1_000_000 ? 5 : 15;
 
   measure(group, 'native Array filter + sort', () => nativeQuery(rows), { iterations });
 
@@ -133,8 +134,8 @@ function queryBenchmarks(n: number): void {
     group,
     'update 1 row, filter+sort columns (incremental)',
     () => {
-      toggle += 1;
-      live.data.update(toggle % n, { score: toggle % 100, age: 30 + (toggle % 40) });
+      toggle++;
+      live.data.update(toggle % count, { score: toggle % 100, age: 30 + (toggle % 40) });
     },
     { iterations: 200 },
   );
@@ -142,8 +143,8 @@ function queryBenchmarks(n: number): void {
     group,
     'update 1 row, unrelated column (incremental)',
     () => {
-      toggle += 1;
-      live.data.update(toggle % n, { amount: toggle });
+      toggle++;
+      live.data.update(toggle % count, { amount: toggle });
     },
     { iterations: 200 },
   );
@@ -154,10 +155,10 @@ function queryBenchmarks(n: number): void {
     'update 1% of rows in one batch',
     () => {
       live.data.batch(() => {
-        for (let i = 0; i < n / 100; i += 1)
-          live.data.update((i * 97) % n, { score: (i + toggle) % 100 });
+        for (let i = 0; i < count / 100; i++)
+          live.data.update((i * 97) % count, { score: (i + toggle) % 100 });
       });
-      toggle += 1;
+      toggle++;
     },
     { iterations: Math.max(3, iterations / 3) },
   );
@@ -167,9 +168,9 @@ function queryBenchmarks(n: number): void {
   cached.destroy();
 }
 
-function groupBenchmarks(n: number): void {
-  const group = `Group + aggregate (sum, mean, max), ${label(n)} rows`;
-  const rows = makeRows(n);
+function groupBenchmarks(count: number): void {
+  const group = `Group + aggregate (sum, mean, max), ${label(count)} rows`;
+  const rows = makeRows(count);
   const columns = baseColumns.map((column) =>
     column.id === 'amount'
       ? { ...column, aggregationFn: 'sum' as const }
@@ -179,7 +180,7 @@ function groupBenchmarks(n: number): void {
           ? { ...column, aggregationFn: 'max' as const }
           : column,
   );
-  const iterations = n >= 1_000_000 ? 5 : 15;
+  const iterations = count >= 1_000_000 ? 5 : 15;
   const grouped: EngineQuery<BenchRow> = { grouping: ['team', 'status'] };
 
   measure(
@@ -195,7 +196,7 @@ function groupBenchmarks(n: number): void {
         const entry = groups.get(key) ?? { sum: 0, scoreSum: 0, count: 0, max: -Infinity };
         entry.sum += row.amount;
         entry.scoreSum += row.score;
-        entry.count += 1;
+        entry.count++;
         entry.max = Math.max(entry.max, row.age);
         groups.set(key, entry);
       }
@@ -222,8 +223,8 @@ function groupBenchmarks(n: number): void {
     group,
     'update 1 row amount (delta for sum/mean, max per group)',
     () => {
-      toggle += 1;
-      live.data.update(toggle % n, { amount: toggle });
+      toggle++;
+      live.data.update(toggle % count, { amount: toggle });
     },
     { iterations: 100 },
   );
@@ -235,14 +236,14 @@ function groupBenchmarks(n: number): void {
 // 2. Row model: TanStack default vs engine (Optimized Row Model Path)
 // ---------------------------------------------------------------------------------------------
 
-function rowModelBenchmarks(n: number): void {
-  const group = `TanStack Table row model, ${label(n)} rows`;
+function rowModelBenchmarks(count: number): void {
+  const group = `TanStack Table row model, ${label(count)} rows`;
   const columns = baseColumns.map(({ id, accessorKey }) => ({ id, accessorKey }));
-  const iterations = n >= 1_000_000 ? 3 : 10;
+  const iterations = count >= 1_000_000 ? 3 : 10;
 
   // v9 client-side row models
   {
-    let data = makeRows(n);
+    let data = makeRows(count);
     const features = tableFeatures({
       coreReactivityFeature: storeReactivityBindings(),
       columnFilteringFeature,
@@ -295,7 +296,7 @@ function rowModelBenchmarks(n: number): void {
   // v9 + engine
   {
     const engine = createGridEngine<BenchRow>({
-      data: makeRows(n),
+      data: makeRows(count),
       columns: baseColumns,
       execution: { mode: 'sync' },
     });
@@ -331,7 +332,7 @@ function rowModelBenchmarks(n: number): void {
       group,
       'v9 + engine: 1 row edited (engine.data.update)',
       () => {
-        toggle += 1;
+        toggle++;
         engine.data.update(5, { score: toggle });
         return table.getRowModel().rows.length;
       },
@@ -342,9 +343,9 @@ function rowModelBenchmarks(n: number): void {
 
   // v8 client-side row models vs v8 + engine, no pagination (every row materialized).
   // Skipped at 1M: materializing every row twice exhausts a 12 GB heap (v8 default alone: ~6.4 s).
-  if (n > 100_000) return;
+  if (count > 100_000) return;
   {
-    const data = makeRows(n);
+    const data = makeRows(count);
     let state: Partial<TableStateV8> = {};
     const options = () => ({
       columns,
@@ -378,7 +379,7 @@ function rowModelBenchmarks(n: number): void {
   }
   {
     const engine = createGridEngine<BenchRow>({
-      data: makeRows(n),
+      data: makeRows(count),
       columns: baseColumns,
       execution: { mode: 'sync' },
     });
@@ -446,9 +447,9 @@ function accessBenchmarks(rowsCount: number, extraColumns: number): void {
   const rows = makeRows(rowsCount, extraColumns);
   const columns = [
     ...baseColumns,
-    ...Array.from({ length: extraColumns }, (_, c) => ({
-      id: `c${c}`,
-      accessorKey: `c${c}`,
+    ...Array.from({ length: extraColumns }, (_, index) => ({
+      id: `c${index}`,
+      accessorKey: `c${index}`,
       size: 100,
     })),
   ];
@@ -463,9 +464,9 @@ function accessBenchmarks(rowsCount: number, extraColumns: number): void {
   // Virtualizers are created once; only reading the visible data is timed.
   const rowV = headless(rowVirtualizerOptions(engine), offset);
   const colV = headless(columnVirtualizerOptions(engine), 100 * Math.floor(extraColumns / 2));
-  const allColumns = Array.from({ length: engine.access.columns.getCount() }, (_, c) => {
-    const column = engine.access.columns.getByIndex(c);
-    if (!column) throw new RangeError(`No column at index ${c}.`);
+  const allColumns = Array.from({ length: engine.access.columns.getCount() }, (_, index) => {
+    const column = engine.access.columns.getByIndex(index);
+    if (!column) throw new RangeError(`No column at index ${index}.`);
     return column;
   });
 
@@ -509,7 +510,7 @@ function accessBenchmarks(rowsCount: number, extraColumns: number): void {
     '10,000 random getByIndex + getValue',
     () => {
       let sum = 0;
-      for (let k = 0; k < 10_000; k += 1) {
+      for (let k = 0; k < 10_000; k++) {
         i = (i * 1103515245 + 12345) % rowsCount;
         const value = engine.access.rows.getByIndex(i)?.getValue('amount');
         if (typeof value === 'number') sum += value;
@@ -533,9 +534,9 @@ function heapUsed(): number {
   return process.memoryUsage().heapUsed;
 }
 
-function memoryBenchmarks(n: number): void {
-  const group = `Memory (heap delta), ${label(n)} rows`;
-  const rows = makeRows(n);
+function memoryBenchmarks(count: number): void {
+  const group = `Memory (heap delta), ${label(count)} rows`;
+  const rows = makeRows(count);
   const base = heapUsed();
   const engine = createGridEngine<BenchRow>({
     data: rows,
@@ -571,10 +572,10 @@ function memoryBenchmarks(n: number): void {
 // ---------------------------------------------------------------------------------------------
 
 const started = Date.now();
-for (const n of sizes) queryBenchmarks(n);
-for (const n of sizes) groupBenchmarks(n);
-for (const n of sizes.filter((size) => size <= (quick ? 100_000 : 1_000_000)))
-  rowModelBenchmarks(n);
+for (const count of sizes) queryBenchmarks(count);
+for (const count of sizes) groupBenchmarks(count);
+for (const count of sizes.filter((size) => size <= (quick ? 100_000 : 1_000_000)))
+  rowModelBenchmarks(count);
 accessBenchmarks(100_000, 43);
 accessBenchmarks(quick ? 2_000 : 10_000, 493);
 memoryBenchmarks(quick ? 100_000 : 1_000_000);

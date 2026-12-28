@@ -140,7 +140,7 @@ describe('tree expansion', () => {
       data: [{ id: 'p', name: 'parent', size: 1 }],
       tree: {
         getRowCanExpand: () => true,
-        childDataSource: { getChildren: () => new Promise<Node[]>((r) => (resolve = r)) },
+        childDataSource: { getChildren: () => new Promise<Node[]>((settle) => (resolve = settle)) },
       },
     });
     const load = engine.expansion.loadChildren('p');

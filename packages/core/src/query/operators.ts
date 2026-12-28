@@ -81,18 +81,18 @@ export function matchPrepared(filter: PreparedFilter, cell: unknown): boolean {
     case 'gte':
     case 'lt':
     case 'lte': {
-      const n = toComparableNumber(cell);
-      if (n === undefined || filter.number === undefined) return false;
-      if (filter.operator === 'gt') return n > filter.number;
-      if (filter.operator === 'gte') return n >= filter.number;
-      if (filter.operator === 'lt') return n < filter.number;
-      return n <= filter.number;
+      const numeric = toComparableNumber(cell);
+      if (numeric === undefined || filter.number === undefined) return false;
+      if (filter.operator === 'gt') return numeric > filter.number;
+      if (filter.operator === 'gte') return numeric >= filter.number;
+      if (filter.operator === 'lt') return numeric < filter.number;
+      return numeric <= filter.number;
     }
     case 'between': {
-      const n = toComparableNumber(cell);
-      if (n === undefined) return false;
-      if (filter.min !== undefined && n < filter.min) return false;
-      if (filter.max !== undefined && n > filter.max) return false;
+      const numeric = toComparableNumber(cell);
+      if (numeric === undefined) return false;
+      if (filter.min !== undefined && numeric < filter.min) return false;
+      if (filter.max !== undefined && numeric > filter.max) return false;
       return true;
     }
     case 'in':

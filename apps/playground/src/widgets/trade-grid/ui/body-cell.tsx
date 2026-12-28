@@ -54,7 +54,7 @@ function format(value: unknown): string {
 const signClass = (info: ColumnInfo | undefined, value: unknown) =>
   info?.signed && typeof value === 'number' && value !== 0 && (value > 0 ? s.gain : s.loss);
 
-interface BodyCellProps {
+export interface BodyCellProps {
   engine: GridEngine<Trade>;
   row: RowView<Trade>;
   column: ColumnView<Trade>;
@@ -69,24 +69,36 @@ interface BodyCellProps {
   dragged: boolean;
 }
 
-function BodyCellView(props: BodyCellProps) {
-  const { row, column, info } = props;
-  const style: CSSProperties = { left: props.x, width: column.size };
-  const className = cx(shared.cell, info?.numeric && s.numeric, props.dragged && s.dragged);
+function BodyCellView({
+  engine,
+  row,
+  column,
+  info,
+  x,
+  first,
+  editing,
+  onEdit,
+  onDone,
+  onToggle,
+  expanded,
+  dragged,
+}: BodyCellProps) {
+  const style: CSSProperties = { left: x, width: column.size };
+  const className = cx(shared.cell, info?.numeric && s.numeric, dragged && s.dragged);
 
   if (row.kind === 'placeholder') return <div className={className} style={style} />;
 
   if (row.kind === 'group') {
-    if (props.first) {
+    if (first) {
       return (
         <div className={shared.cell} style={{ ...style, paddingInlineStart: 8 + row.depth * 16 }}>
           <button
             type="button"
             className={s.groupToggle}
-            aria-expanded={props.expanded}
-            onClick={() => props.onToggle(String(row.id))}
+            aria-expanded={expanded}
+            onClick={() => onToggle(String(row.id))}
           >
-            <span className={s.chevron} data-open={props.expanded ? '' : undefined}>
+            <span className={s.chevron} data-open={expanded ? '' : undefined}>
               <Icon name="chevronRight" />
             </span>
             <span>{String(row.groupingValue)}</span>
@@ -104,7 +116,7 @@ function BodyCellView(props: BodyCellProps) {
   }
 
   const value = row.getValue(column.id);
-  if (props.editing) {
+  if (editing) {
     return (
       <div className={cx(shared.cell, shared.filter)} style={style}>
         <TextInput
@@ -113,18 +125,18 @@ function BodyCellView(props: BodyCellProps) {
           autoFocus
           aria-label={`Edit ${column.id}`}
           defaultValue={String(value ?? '')}
-          onBlur={props.onDone}
+          onBlur={onDone}
           onKeyDown={(event) => {
-            if (event.key === 'Escape') props.onDone();
+            if (event.key === 'Escape') onDone();
             if (event.key !== 'Enter') return;
             const text = event.currentTarget.value;
             if (isNumericField(column.id)) {
               const next = Number(text);
-              if (!Number.isNaN(next)) props.engine.data.setField(row.id, column.id, next);
+              if (!Number.isNaN(next)) engine.data.setField(row.id, column.id, next);
             } else if (column.id === 'trader') {
-              props.engine.data.setField(row.id, 'trader', text);
+              engine.data.setField(row.id, 'trader', text);
             }
-            props.onDone();
+            onDone();
           }}
         />
       </div>
@@ -133,8 +145,8 @@ function BodyCellView(props: BodyCellProps) {
   return (
     <div
       className={cx(className, info?.editable && s.editable, signClass(info, value))}
-      style={props.first ? { ...style, paddingInlineStart: 8 + row.depth * 16 } : style}
-      onDoubleClick={info?.editable ? () => props.onEdit(row.id, column.id) : undefined}
+      style={first ? { ...style, paddingInlineStart: 8 + row.depth * 16 } : style}
+      onDoubleClick={info?.editable ? () => onEdit(row.id, column.id) : undefined}
     >
       {info?.tones ? (
         <Badge size="xs" tone={info.tones[String(value)] ?? 'neutral'}>

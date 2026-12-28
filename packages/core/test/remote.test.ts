@@ -29,7 +29,7 @@ function server(
       if (context.signal.aborted) throw new DOMException('aborted', 'AbortError');
       let rows = people.slice();
       for (const filter of query.filters)
-        rows = rows.filter((p) => fieldOf(p, filter.columnId) === filter.value);
+        rows = rows.filter((person) => fieldOf(person, filter.columnId) === filter.value);
       for (const rule of [...query.sorting].reverse()) {
         rows.sort(
           (a, b) =>

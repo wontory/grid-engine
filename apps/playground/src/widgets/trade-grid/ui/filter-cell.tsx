@@ -39,28 +39,27 @@ function parseBound(text: string): number | null {
   return text.trim() === '' || Number.isNaN(Number(text)) ? null : Number(text);
 }
 
-interface FilterCellProps {
+export interface FilterCellProps {
   table: Table;
   state: TableState;
   column: ColumnView<Trade>;
   x: number;
 }
 
-function FilterCellView(props: FilterCellProps) {
-  const { table, state, column } = props;
+function FilterCellView({ table, state, column, x }: FilterCellProps) {
   const label = String(table.getColumn(column.id)?.columnDef.header ?? column.id);
   const info = infoOf(table.getColumn(column.id)?.columnDef.meta);
   const current = state.columnFilters.find((filter) => filter.id === column.id)?.value;
   const set = (value: unknown) =>
-    table.setColumnFilters((old: { id: string; value: unknown }[]) => {
-      const rest = old.filter((filter) => filter.id !== column.id);
+    table.setColumnFilters((previous: { id: string; value: unknown }[]) => {
+      const rest = previous.filter((filter) => filter.id !== column.id);
       const empty =
         value === undefined ||
         value === '' ||
         (Array.isArray(value) && value.every((part) => part === null));
       return empty ? rest : [...rest, { id: column.id, value }];
     });
-  const style: CSSProperties = { left: props.x, width: column.size };
+  const style: CSSProperties = { left: x, width: column.size };
   const className = cx(shared.cell, shared.filter);
 
   if (info?.filter === 'enum' && info.options) {

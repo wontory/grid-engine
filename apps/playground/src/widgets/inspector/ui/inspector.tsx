@@ -1,6 +1,6 @@
 import type { GridEngine } from '@grid-engine/core';
 import { useEngineQueryState, useEngineVersion } from '@grid-engine/react';
-import { Fragment, memo } from 'react';
+import { memo } from 'react';
 import type { ReactNode } from 'react';
 
 import { css } from '#styled-system/css/index.js';
@@ -8,7 +8,7 @@ import { css } from '#styled-system/css/index.js';
 import { infoOf } from '@/entities/trade';
 import type { EngineConfig, Rules, Table, TableState, Trade } from '@/entities/trade';
 import { memoIgnoringTable } from '@/shared/lib';
-import { Badge, Button, Checkbox, Hint, Section, Separator, Switch, Tabs } from '@/shared/ui';
+import { Badge, Button, Checkbox, Hint, Section, Sections, Switch, Tabs } from '@/shared/ui';
 
 const s = {
   side: css({
@@ -50,17 +50,7 @@ const s = {
   }),
 };
 
-/** Sections of one tab, divided by rules. */
-function stack(nodes: Record<string, ReactNode>) {
-  return Object.entries(nodes).map(([key, node], index) => (
-    <Fragment key={key}>
-      {index > 0 && <Separator />}
-      {node}
-    </Fragment>
-  ));
-}
-
-interface InspectorProps {
+export interface InspectorProps {
   engine: GridEngine<Trade>;
   table: Table;
   state: TableState;
@@ -72,8 +62,17 @@ interface InspectorProps {
   onTab: (tab: string) => void;
 }
 
-function InspectorView(props: InspectorProps) {
-  const { table, state, rules, config } = props;
+function InspectorView({
+  engine,
+  table,
+  state,
+  rules,
+  onRules,
+  config,
+  onConfig,
+  tab,
+  onTab,
+}: InspectorProps) {
   // In definition order: `getAllLeafColumns` moves grouped columns first, and the checkboxes would
   // jump around as they are clicked.
   const leafColumns = table.getAllFlatColumns().filter((column) => column.columns.length === 0);
@@ -83,8 +82,8 @@ function InspectorView(props: InspectorProps) {
   const metrics = leafColumns.filter((column) => column.parent?.id === 'metrics');
   const activeRules = Object.values(rules).filter(Boolean).length;
 
-  const view = stack({
-    group: (
+  const viewTab = (
+    <Sections>
       <Section
         title="Group rows"
         action={
@@ -124,8 +123,6 @@ function InspectorView(props: InspectorProps) {
         </div>
         <Hint>Groups nest in the order you pick them.</Hint>
       </Section>
-    ),
-    columns: (
       <Section
         title="Columns"
         action={
@@ -147,8 +144,8 @@ function InspectorView(props: InspectorProps) {
             tone="neutral"
             disabled={metrics.every((column) => state.columnVisibility[column.id] === false)}
             onClick={() =>
-              table.setColumnVisibility((old: Record<string, boolean>) => ({
-                ...old,
+              table.setColumnVisibility((previous: Record<string, boolean>) => ({
+                ...previous,
                 ...Object.fromEntries(metrics.map((column) => [column.id, false])),
               }))
             }
@@ -162,8 +159,8 @@ function InspectorView(props: InspectorProps) {
               key={column.id}
               checked={state.columnVisibility[column.id] !== false}
               onCheckedChange={(checked) =>
-                table.setColumnVisibility((old: Record<string, boolean>) => ({
-                  ...old,
+                table.setColumnVisibility((previous: Record<string, boolean>) => ({
+                  ...previous,
                   [column.id]: checked,
                 }))
               }
@@ -173,8 +170,8 @@ function InspectorView(props: InspectorProps) {
           ))}
         </div>
       </Section>
-    ),
-  });
+    </Sections>
+  );
 
   const rulesTab = (
     <Section
@@ -190,7 +187,7 @@ function InspectorView(props: InspectorProps) {
       <div className={s.list}>
         <Checkbox
           checked={rules.largeOrLoss}
-          onCheckedChange={(checked) => props.onRules({ ...rules, largeOrLoss: checked })}
+          onCheckedChange={(checked) => onRules({ ...rules, largeOrLoss: checked })}
         >
           Large or loss{' '}
           <Badge size="xs" tone="warning">
@@ -200,7 +197,7 @@ function InspectorView(props: InspectorProps) {
         <Hint>Qty ≥ 4,500 or PnL ≤ −9,000. A closure, which cannot be sent to a worker.</Hint>
         <Checkbox
           checked={rules.oddLotsLast}
-          onCheckedChange={(checked) => props.onRules({ ...rules, oddLotsLast: checked })}
+          onCheckedChange={(checked) => onRules({ ...rules, oddLotsLast: checked })}
         >
           Odd lots last{' '}
           <Badge size="xs" tone="success">
@@ -210,7 +207,7 @@ function InspectorView(props: InspectorProps) {
         <Hint>When sorting Qty. A registered function, which the worker calls by name.</Hint>
         <Checkbox
           checked={rules.inlineTrader}
-          onCheckedChange={(checked) => props.onRules({ ...rules, inlineTrader: checked })}
+          onCheckedChange={(checked) => onRules({ ...rules, inlineTrader: checked })}
         >
           Trader starts with{' '}
           <Badge size="xs" tone="warning">
@@ -222,8 +219,8 @@ function InspectorView(props: InspectorProps) {
     </Section>
   );
 
-  const engineTab = stack({
-    execution: (
+  const engineTab = (
+    <Sections>
       <Section
         title="Execution"
         action={
@@ -235,29 +232,27 @@ function InspectorView(props: InspectorProps) {
         <Switch
           size="sm"
           checked={config.worker}
-          onCheckedChange={(worker) => props.onConfig({ ...config, worker })}
+          onCheckedChange={(worker) => onConfig({ ...config, worker })}
         >
           Web Worker
         </Switch>
         <Hint>Filters, sorts and groups off the main thread. Switching restarts the grid.</Hint>
       </Section>
-    ),
-    performance: (
       <Section title="Performance">
-        <Stats engine={props.engine} />
+        <Stats engine={engine} />
       </Section>
-    ),
-  });
+    </Sections>
+  );
 
   return (
     <aside className={s.side}>
       <Tabs
         className={s.tabs}
         label="Inspector"
-        value={props.tab}
-        onValueChange={props.onTab}
+        value={tab}
+        onValueChange={onTab}
         items={[
-          { value: 'view', label: 'View', content: view },
+          { value: 'view', label: 'View', content: viewTab },
           { value: 'rules', label: 'Rules', content: rulesTab },
           { value: 'engine', label: 'Engine', content: engineTab },
         ]}

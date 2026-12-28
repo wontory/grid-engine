@@ -161,8 +161,8 @@ describe('regressions', () => {
   });
 
   it('ignores a remote response for a query that was left (A → B → A)', async () => {
-    const resolvers = new Map<string, (rows: { id: number; v: string }[]) => void>();
-    const engine = createGridEngine<{ id: number; v: string }>({
+    const resolvers = new Map<string, (rows: { id: number; value: string }[]) => void>();
+    const engine = createGridEngine<{ id: number; value: string }>({
       remote: {
         dataSource: {
           capabilities: { filtering: true },
@@ -177,11 +177,11 @@ describe('regressions', () => {
     const b = { filters: [{ columnId: 'v', operator: 'equals' as const, value: 'b' }] };
     engine.query.set(a);
     await waitFor(() => resolvers.has('a'));
-    resolvers.get('a')?.([{ id: 1, v: 'a' }]);
+    resolvers.get('a')?.([{ id: 1, value: 'a' }]);
     await waitFor(() => visibleIds(engine).length === 1);
     engine.query.set(b);
     engine.query.set(a);
-    resolvers.get('b')?.([{ id: 2, v: 'b' }]);
+    resolvers.get('b')?.([{ id: 2, value: 'b' }]);
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(visibleIds(engine)).toEqual([1]);
     expect(engine.query.getState().status).toBe('idle');

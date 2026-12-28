@@ -1,6 +1,6 @@
 import type { ColumnView } from '@grid-engine/core';
 import { useRef, useState } from 'react';
-import type { PointerEvent as ReactPointerEvent } from 'react';
+import type { DragEvent, PointerEvent } from 'react';
 
 import { css, cx } from '#styled-system/css/index.js';
 
@@ -117,7 +117,12 @@ export function startPointerTracking(x: number): void {
  * back while the pointer is still over it. Blocks stay in their own pinned region; a single column
  * may leave its group, which then splits.
  */
-export function reorderTo(table: Table, state: TableState, drag: Drag, event: React.DragEvent) {
+export function reorderTo(
+  table: Table,
+  state: TableState,
+  drag: Drag,
+  event: DragEvent<HTMLElement>,
+) {
   if (!(event.currentTarget instanceof HTMLElement)) return;
   const x = event.clientX;
   const direction = lastPointerX === undefined ? 0 : Math.sign(x - lastPointerX);
@@ -162,7 +167,7 @@ export function reorderTo(table: Table, state: TableState, drag: Drag, event: Re
   if (next) table.setColumnPinning({ ...state.columnPinning, [side]: next });
 }
 
-interface HeaderCellProps {
+export interface HeaderCellProps {
   table: Table;
   state: TableState;
   column: ColumnView<Trade>;
@@ -172,8 +177,15 @@ interface HeaderCellProps {
   onMenu: (columnId: string, rect: DOMRect) => void;
 }
 
-function HeaderCellView(props: HeaderCellProps) {
-  const { table, state, column, dragging } = props;
+function HeaderCellView({
+  table,
+  state,
+  column,
+  x,
+  dragging,
+  onDragging,
+  onMenu,
+}: HeaderCellProps) {
   const tableColumn = table.getColumn(column.id);
   const label = String(tableColumn?.columnDef.header ?? column.id);
   const sorted = tableColumn?.getIsSorted();
@@ -186,7 +198,7 @@ function HeaderCellView(props: HeaderCellProps) {
       data-dragging={dragging ? '' : undefined}
       aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined}
       className={cx(shared.cell, s.head)}
-      style={{ left: props.x, width: column.size }}
+      style={{ left: x, width: column.size }}
     >
       {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a pointer shortcut: the column menu sorts from the keyboard */}
       <span
@@ -205,9 +217,9 @@ function HeaderCellView(props: HeaderCellProps) {
             event.clientY - rect.top,
           );
           startPointerTracking(event.clientX);
-          props.onDragging({ unit: 'column', ids: [column.id], region: column.pinned || 'center' });
+          onDragging({ unit: 'column', ids: [column.id], region: column.pinned || 'center' });
         }}
-        onDragEnd={() => props.onDragging(null)}
+        onDragEnd={() => onDragging(null)}
         onClick={tableColumn?.getToggleSortingHandler()}
         title="Click to sort · Shift+click to add · drag to reorder"
       >
@@ -220,7 +232,7 @@ function HeaderCellView(props: HeaderCellProps) {
         tone={sorted || column.pinned ? 'primary' : 'neutral'}
         size="xs"
         aria-label={`${label} column menu`}
-        onClick={(event) => props.onMenu(column.id, event.currentTarget.getBoundingClientRect())}
+        onClick={(event) => onMenu(column.id, event.currentTarget.getBoundingClientRect())}
       >
         <Icon name="more" />
       </Button>
@@ -232,16 +244,16 @@ function HeaderCellView(props: HeaderCellProps) {
 function Resizer({ table, id, size }: { table: Table; id: string; size: number }) {
   const start = useRef<{ x: number; size: number } | null>(null);
   const [active, setActive] = useState(false);
-  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
     start.current = { x: event.clientX, size };
     setActive(true);
   };
-  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     if (!start.current) return;
     const next = Math.max(64, Math.round(start.current.size + event.clientX - start.current.x));
-    table.setColumnSizing((old: Record<string, number>) => ({ ...old, [id]: next }));
+    table.setColumnSizing((previous: Record<string, number>) => ({ ...previous, [id]: next }));
   };
   return (
     <div

@@ -113,7 +113,7 @@ describe('TanStack Table v9 adapter — engine mode', () => {
     expect(red?.getIsGrouped()).toBe(true);
     expect(getEngineRowKind(red?.original)).toBe('group');
     expect(red?.getValue('score')).toBe(
-      items.filter((item) => item.team === 'red').reduce((s, i) => s + i.score, 0),
+      items.filter((item) => item.team === 'red').reduce((sum, entry) => sum + entry.score, 0),
     );
     expect(red?.getCanExpand()).toBe(true);
     red?.toggleExpanded();

@@ -148,10 +148,10 @@ export class ColumnAccessorImpl<TData> implements ColumnAccessor<TData> {
     const visibleById = new Map(visible.map((column) => [column.id, column]));
     const leftCols = left
       .map((id) => visibleById.get(id))
-      .filter((c): c is CompiledColumn<TData> => c !== undefined);
+      .filter((column): column is CompiledColumn<TData> => column !== undefined);
     const rightCols = right
       .map((id) => visibleById.get(id))
-      .filter((c): c is CompiledColumn<TData> => c !== undefined);
+      .filter((column): column is CompiledColumn<TData> => column !== undefined);
     const pinned = new Set([...leftCols, ...rightCols].map((column) => column.id));
     const centerCols = visible.filter((column) => !pinned.has(column.id));
 

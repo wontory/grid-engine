@@ -193,19 +193,19 @@ export interface RowCheckboxProps {
  * The same look as `Checkbox`, built on a native input with no state machine. Meant for places that
  * render many at once and mount them while scrolling, such as one per grid row.
  */
-export function RowCheckbox(props: RowCheckboxProps) {
-  const state = props.checked ? 'checked' : 'unchecked';
+export function RowCheckbox({ checked, onChange, 'aria-label': ariaLabel }: RowCheckboxProps) {
+  const state = checked ? 'checked' : 'unchecked';
   return (
     <label className={cx(row.root, anchor)}>
       <input
         type="checkbox"
         className={visuallyHidden}
-        checked={props.checked}
-        onChange={props.onChange}
-        aria-label={props['aria-label']}
+        checked={checked}
+        onChange={onChange}
+        aria-label={ariaLabel}
       />
       <span className={row.control} data-state={state}>
-        {props.checked && (
+        {checked && (
           <span className={row.indicator} data-state={state}>
             <Check aria-hidden="true" />
           </span>

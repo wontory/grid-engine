@@ -230,7 +230,7 @@ function randomPeople(count: number, seed: number): Person[] {
   const parts = ['a', 'B', 'z', 'é', '-', '0', '7', '10', '0042', 'Item'];
   return Array.from({ length: count }, (_, i) => {
     let name = '';
-    for (let p = Math.floor(random() * 4); p >= 0; p -= 1)
+    for (let left = Math.floor(random() * 4); left >= 0; left -= 1)
       name += parts[Math.floor(random() * parts.length)] ?? '';
     return {
       id: `r${i}`,
@@ -333,7 +333,10 @@ describe('engine mode with function filter and sort functions (v9)', () => {
       extensions: [
         engineFunctions(),
         engineCustomFilters<Person>(() => [
-          { key: 'red-or-old', predicate: (p) => p.team === 'red' || (p.age ?? 0) > 35 },
+          {
+            key: 'red-or-old',
+            predicate: (person) => person.team === 'red' || (person.age ?? 0) > 35,
+          },
         ]),
       ],
     });

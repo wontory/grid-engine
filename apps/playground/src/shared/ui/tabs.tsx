@@ -183,7 +183,7 @@ export function Tabs({ label, items, value, onValueChange, className }: TabsProp
   const service = useMachine(tabs.machine, {
     id: useId(),
     value,
-    onValueChange: (d) => onValueChange(d.value),
+    onValueChange: (details) => onValueChange(details.value),
   });
   const api = tabs.connect(service, normalizeProps);
   const s = tabsRecipe();

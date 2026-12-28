@@ -10,7 +10,7 @@ export function useLiveUpdates(engine: GridEngine<Trade>, enabled: boolean) {
     const timer = setInterval(() => {
       const size = engine.data.size;
       engine.data.batch(() => {
-        for (let i = 0; i < 500; i += 1) {
+        for (let i = 0; i < 500; i++) {
           const id = Math.floor(Math.random() * size);
           const row = engine.data.get(id);
           if (row)

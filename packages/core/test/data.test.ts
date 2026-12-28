@@ -106,7 +106,7 @@ describe('data management', () => {
   it('enforces the row limit', () => {
     const engine = createGridEngine<Person>({ data: makePeople(3), memory: { maxRows: 4 } });
     expect(() =>
-      engine.data.insert(makePeople(2, 9).map((p, i) => ({ ...p, id: 100 + i }))),
+      engine.data.insert(makePeople(2, 9).map((person, i) => ({ ...person, id: 100 + i }))),
     ).toThrowError(/maxRows/);
   });
 

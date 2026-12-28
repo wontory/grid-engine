@@ -43,7 +43,7 @@ function reference(people: readonly Person[], query: EngineQuery<Person>): numbe
   }
   const sorting = query.sorting ?? [];
   if (sorting.length > 0) {
-    const position = new Map(people.map((p, i) => [p.id, i]));
+    const position = new Map(people.map((person, i) => [person.id, i]));
     rows.sort((a, b) => {
       for (const rule of sorting) {
         const x = field(a, rule.columnId);
@@ -103,7 +103,9 @@ describe('query processing', () => {
       }),
     ).toBe(true);
     engine.query.set({ globalFilter: 'gold' });
-    expect(visibleIds(engine)).toEqual(people.filter((p) => p.team === 'gold').map((p) => p.id));
+    expect(visibleIds(engine)).toEqual(
+      people.filter((person) => person.team === 'gold').map((person) => person.id),
+    );
   });
 
   it('sorts with multiple rules, nil last and stable ties', () => {
@@ -142,16 +144,16 @@ describe('query processing', () => {
     const groups = engine.access.rows.getRange(0, engine.access.rows.getCount());
     expect(groups.map((row) => row.groupingValue)).toEqual(['blue', 'gold', 'green', 'red']);
     for (const group of groups) {
-      const members = people.filter((p) => p.team === group.groupingValue);
+      const members = people.filter((person) => person.team === group.groupingValue);
       expect(group.kind).toBe('group');
       expect(group.leafCount).toBe(members.length);
       expect(group.getValue('name')).toBe(members.length);
       expect(group.getValue('score')).toBeCloseTo(
-        members.reduce((s, p) => s + (p.score ?? 0), 0),
+        members.reduce((sum, person) => sum + (person.score ?? 0), 0),
         6,
       );
       expect(group.getValue('age')).toBeCloseTo(
-        members.reduce((s, p) => s + p.age, 0) / members.length,
+        members.reduce((sum, person) => sum + person.age, 0) / members.length,
         6,
       );
     }
@@ -344,15 +346,15 @@ describe('query processing', () => {
           team: next() < 0.2 ? 'red' : defined(engine.data.get(id)).team,
           age: 18 + Math.floor(next() * 40),
         });
-      const rows = engine.data.getRootData().filter((p) => p.age >= 30);
+      const rows = engine.data.getRootData().filter((person) => person.age >= 30);
       for (const group of engine.access.rows.getRange(0, engine.access.rows.getCount())) {
-        const members = rows.filter((p) => p.team === group.groupingValue);
+        const members = rows.filter((person) => person.team === group.groupingValue);
         expect(group.leafCount).toBe(members.length);
         expect(group.getValue('score')).toBeCloseTo(
-          members.reduce((s, p) => s + (p.score ?? 0), 0),
+          members.reduce((sum, person) => sum + (person.score ?? 0), 0),
           6,
         );
-        expect(group.getValue('age')).toBe(Math.max(...members.map((p) => p.age)));
+        expect(group.getValue('age')).toBe(Math.max(...members.map((person) => person.age)));
       }
     }
   });
@@ -365,7 +367,7 @@ describe('query processing', () => {
     engine.query.set({ grouping: ['team'] });
     const before = engine.access.rows.getRange(0, 4);
     const red = defined(before.find((row) => row.groupingValue === 'red'));
-    const target = defined(engine.data.getRootData().find((p) => p.team === 'red'));
+    const target = defined(engine.data.getRootData().find((person) => person.team === 'red'));
     engine.data.update(target.id, { score: (target.score ?? 0) + 1 });
     const after = engine.access.rows.getRange(0, 4);
     const redAfter = defined(after.find((row) => row.groupingValue === 'red'));
@@ -380,7 +382,11 @@ describe('query processing', () => {
     const engine = createGridEngine<Person>({
       data: makePeople(50),
       columns: [
-        { id: 'label', accessorFn: (p) => `${p.team}-${p.age}`, dependsOn: ['team', 'age'] },
+        {
+          id: 'label',
+          accessorFn: (person) => `${person.team}-${person.age}`,
+          dependsOn: ['team', 'age'],
+        },
       ],
     });
     engine.query.set({ sorting: [{ columnId: 'label' }] });
@@ -392,7 +398,7 @@ describe('query processing', () => {
   it('supports custom filters', () => {
     const engine = createGridEngine<Person>({ data: people });
     engine.query.set({
-      customFilters: [{ key: 'even', predicate: (p) => p.id % 2 === 0, dependsOn: [] }],
+      customFilters: [{ key: 'even', predicate: (person) => person.id % 2 === 0, dependsOn: [] }],
     });
     expect(visibleIds(engine).every((id) => typeof id === 'number' && id % 2 === 0)).toBe(true);
   });

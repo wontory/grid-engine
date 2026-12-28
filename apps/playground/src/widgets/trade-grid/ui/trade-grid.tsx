@@ -3,7 +3,7 @@ import type { GridEngine, RowId } from '@grid-engine/core';
 import type { ExpandedState } from '@tanstack/react-table';
 import { elementScroll, observeElementOffset } from '@tanstack/react-virtual';
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { Dispatch, ReactNode, SetStateAction } from 'react';
+import type { Dispatch, ReactNode, SetStateAction, UIEvent } from 'react';
 
 import { css, cx } from '#styled-system/css/index.js';
 
@@ -164,11 +164,11 @@ export function TradeGrid({ engine, table, selection, onSelection, renderFooter 
   // Stable callbacks, so memoized rows are not re-rendered for new function identities.
   const toggleRow = useCallback(
     (id: RowId) =>
-      onSelection((old) => {
-        const ids = new Set(old.ids);
+      onSelection((previous) => {
+        const ids = new Set(previous.ids);
         if (ids.has(id)) ids.delete(id);
         else ids.add(id);
-        return { all: old.all, ids };
+        return { all: previous.all, ids };
       }),
     [onSelection],
   );
@@ -180,8 +180,8 @@ export function TradeGrid({ engine, table, selection, onSelection, renderFooter 
   });
   const toggleExpanded = useCallback(
     (id: string) =>
-      tableRef.current.setExpanded((old: ExpandedState) => {
-        const current = old === true ? {} : old;
+      tableRef.current.setExpanded((previous: ExpandedState) => {
+        const current = previous === true ? {} : previous;
         return { ...current, [id]: !current[id] };
       }),
     [],
@@ -223,19 +223,25 @@ export function TradeGrid({ engine, table, selection, onSelection, renderFooter 
   // Edge shadows follow the scroll position through data attributes, without a re-render. The
   // widths come from layout state React already has: reading scrollWidth here would force a
   // synchronous layout on every scroll frame.
-  const markEdges = (el: HTMLElement) => {
-    el.toggleAttribute('data-scrolled-left', el.scrollLeft > 0);
-    el.toggleAttribute('data-scrolled-right', el.scrollLeft + viewportWidth < totalWidth - 1);
+  const markEdges = (element: HTMLElement) => {
+    element.toggleAttribute('data-scrolled-left', element.scrollLeft > 0);
+    element.toggleAttribute(
+      'data-scrolled-right',
+      element.scrollLeft + viewportWidth < totalWidth - 1,
+    );
   };
-  const onScroll = (event: React.UIEvent<HTMLDivElement>) => {
+  const onScroll = (event: UIEvent<HTMLDivElement>) => {
     markEdges(event.currentTarget);
     if (menu) setMenu(null);
   };
   useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    el.toggleAttribute('data-scrolled-left', el.scrollLeft > 0);
-    el.toggleAttribute('data-scrolled-right', el.scrollLeft + viewportWidth < totalWidth - 1);
+    const element = scrollRef.current;
+    if (!element) return;
+    element.toggleAttribute('data-scrolled-left', element.scrollLeft > 0);
+    element.toggleAttribute(
+      'data-scrolled-right',
+      element.scrollLeft + viewportWidth < totalWidth - 1,
+    );
   }, [totalWidth, viewportWidth]);
 
   // Header groups span runs of adjacent columns per lane, so pinning or reordering a column out
@@ -418,19 +424,19 @@ export function TradeGrid({ engine, table, selection, onSelection, renderFooter 
   );
 }
 
-interface SelectAllProps {
+export interface SelectAllProps {
   checked: boolean | 'indeterminate';
   onChange: (selection: Selection) => void;
 }
 
 /** The header checkbox; memoized because the table re-renders on every scroll frame. */
-const SelectAll = memo(function SelectAll(props: SelectAllProps) {
+const SelectAll = memo(function SelectAll({ checked, onChange }: SelectAllProps) {
   return (
     <Checkbox
       aria-label="Select all rows"
-      checked={props.checked}
+      checked={checked}
       onCheckedChange={() =>
-        props.onChange(props.checked === true ? NO_SELECTION : { all: true, ids: new Set() })
+        onChange(checked === true ? NO_SELECTION : { all: true, ids: new Set() })
       }
     />
   );

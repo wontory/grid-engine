@@ -259,16 +259,16 @@ export interface MenuProps {
  * A menu anchored to a rectangle rather than its own trigger, so one instance can serve many
  * buttons (every column header opens the same menu).
  */
-export function Menu(props: MenuProps) {
+export function Menu({ anchor, groups, onSelect, onClose, 'aria-label': ariaLabel }: MenuProps) {
   const service = useMachine(menu.machine, {
     id: useId(),
-    open: props.anchor !== null,
+    open: anchor !== null,
     onOpenChange: ({ open }) => {
-      if (!open) props.onClose();
+      if (!open) onClose();
     },
-    onSelect: ({ value }) => props.onSelect(value),
-    positioning: { strategy: 'fixed', placement: 'bottom-end', getAnchorRect: () => props.anchor },
-    'aria-label': props['aria-label'],
+    onSelect: ({ value }) => onSelect(value),
+    positioning: { strategy: 'fixed', placement: 'bottom-end', getAnchorRect: () => anchor },
+    'aria-label': ariaLabel,
   });
   const api = menu.connect(service, normalizeProps);
   const s = menuRecipe({ size: 'sm' });
@@ -276,7 +276,7 @@ export function Menu(props: MenuProps) {
     <Portal>
       <div {...api.getPositionerProps()} className={s.positioner}>
         <div {...api.getContentProps()} className={s.content}>
-          {props.groups.map((group, index) => (
+          {groups.map((group, index) => (
             <Fragment key={group.label ?? index}>
               {index > 0 && <hr {...api.getSeparatorProps()} className={s.separator} />}
               <div {...api.getItemGroupProps({ id: String(index) })} className={s.itemGroup}>

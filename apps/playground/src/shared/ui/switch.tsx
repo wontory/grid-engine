@@ -185,7 +185,7 @@ export function Switch({
     id: useId(),
     checked,
     disabled,
-    onCheckedChange: (d) => onCheckedChange(d.checked),
+    onCheckedChange: (details) => onCheckedChange(details.checked),
   });
   const api = zagSwitch.connect(service, normalizeProps);
   const s = switchRecipe({ size });

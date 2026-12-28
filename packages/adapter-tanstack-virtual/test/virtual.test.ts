@@ -16,9 +16,10 @@ type Row = Record<string, number> & { id: number };
 
 const COLUMN_COUNT = 200;
 const columns = Array.from({ length: COLUMN_COUNT }, (_, i) => ({ id: `c${i}`, size: 100 }));
-const data: Row[] = Array.from({ length: 10_000 }, (_, r) => {
-  const row: Row = { id: r };
-  for (let c = 0; c < COLUMN_COUNT; c += 1) row[`c${c}`] = r * 1000 + c;
+const data: Row[] = Array.from({ length: 10_000 }, (_, index) => {
+  const row: Row = { id: index };
+  for (let column = 0; column < COLUMN_COUNT; column += 1)
+    row[`c${column}`] = index * 1000 + column;
   return row;
 });
 

@@ -907,28 +907,29 @@ export function createGridEngine<TData, TDetail = unknown>(
     return `query-${requestSeq}`;
   };
 
-  const chooseLocation = (q: NormalizedQuery<TData>): 'sync' | 'async' | 'worker' => {
+  const chooseLocation = (target: NormalizedQuery<TData>): 'sync' | 'async' | 'worker' => {
     const mode = options.execution?.mode ?? 'auto';
-    if (mode === 'sync' || q.location === 'main') {
+    if (mode === 'sync' || target.location === 'main') {
       return 'sync';
     }
     const reusable =
       pipeline.state !== null &&
       pipeline.state.dataVersion === versions.data &&
-      pipeline.state.query.groupKey === q.groupKey;
+      pipeline.state.query.groupKey === target.groupKey;
     if (reusable) return 'sync';
     // Nothing to filter, sort or group: the result is the base order, cheap enough to do now.
-    if (!q.hasFilter && q.sorting.length === 0 && q.grouping.length === 0) return 'sync';
+    if (!target.hasFilter && target.sorting.length === 0 && target.grouping.length === 0)
+      return 'sync';
     const size = store.size;
     if (
       worker &&
-      (q.location === 'worker' || size >= (options.execution?.workerThreshold ?? 50_000))
+      (target.location === 'worker' || size >= (options.execution?.workerThreshold ?? 50_000))
     ) {
-      const filter = compileFilter(q, columns);
-      const sort = compileSort(ctx, q.sorting, []);
-      if (worker.plan(q, filter, sort)) return 'worker';
+      const filter = compileFilter(target, columns);
+      const sort = compileSort(ctx, target.sorting, []);
+      if (worker.plan(target, filter, sort)) return 'worker';
     }
-    if (size >= (options.execution?.asyncThreshold ?? 200_000) && q.location !== 'worker')
+    if (size >= (options.execution?.asyncThreshold ?? 200_000) && target.location !== 'worker')
       return 'async';
     return 'sync';
   };
@@ -948,25 +949,25 @@ export function createGridEngine<TData, TDetail = unknown>(
   };
 
   const runQuery = (
-    q: NormalizedQuery<TData>,
+    next: NormalizedQuery<TData>,
     priority: TaskPriority = 'user-blocking',
   ): { requestId: string; promise: Promise<QueryResult> } => {
     assertAlive();
     const requestId = nextRequestId();
-    query = q;
+    query = next;
     if (inflight) {
       inflight.cancel();
       inflight = undefined;
     }
 
     if (remote) {
-      split = remote.split(q);
+      split = remote.split(next);
       localQuery = split.local;
       remote.sync(split);
     } else {
-      localQuery = q;
+      localQuery = next;
     }
-    expansion.sync(q.expanded);
+    expansion.sync(next.expanded);
 
     const result = (location: QueryResult['location']): QueryResult => ({
       requestId,

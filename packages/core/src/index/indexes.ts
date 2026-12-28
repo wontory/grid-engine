@@ -153,15 +153,15 @@ export class SortedIndex<TData> {
       min === undefined
         ? 0
         : lowerBound(0, end, (index) => {
-            const v = value(index);
-            return v !== undefined && (minInclusive ? v >= min : v > min);
+            const current = value(index);
+            return current !== undefined && (minInclusive ? current >= min : current > min);
           });
     const stop =
       max === undefined
         ? end
         : lowerBound(start, end, (index) => {
-            const v = value(index);
-            return v !== undefined && (maxInclusive ? v > max : v >= max);
+            const current = value(index);
+            return current !== undefined && (maxInclusive ? current > max : current >= max);
           });
     return this.ids.slice(start, stop);
   }

@@ -132,8 +132,8 @@ class Replica {
     const column = this.columns.get(columnId);
     if (!column) return undefined;
     if (column.numeric) {
-      const n = column.values[slot];
-      return n === undefined || Number.isNaN(n) ? undefined : n;
+      const numeric = column.values[slot];
+      return numeric === undefined || Number.isNaN(numeric) ? undefined : numeric;
     }
     return column.values[slot];
   }
@@ -160,8 +160,8 @@ class Replica {
           break;
         }
       }
-      for (let c = 0; ok && c < custom.length; c += 1) {
-        const test = custom[c];
+      for (let at = 0; ok && at < custom.length; at += 1) {
+        const test = custom[at];
         if (test !== undefined && !test(slot)) ok = false;
       }
       if (ok && message.global) {
@@ -177,14 +177,14 @@ class Replica {
   }
 
   private sort(slots: Int32Array, rules: SerializedSort[]): Int32Array {
-    const n = slots.length;
+    const count = slots.length;
     const keyed: SortKeys[] = rules.map((rule) => {
-      const keys = new Array<unknown>(n);
+      const keys = new Array<unknown>(count);
       if (rule.custom !== undefined) {
         const comparator = this.requireExtension().sort(rule.custom, this.rows, {
           desc: rule.desc,
         });
-        for (let i = 0; i < n; i += 1) {
+        for (let i = 0; i < count; i += 1) {
           const slot = slots[i];
           if (slot !== undefined) keys[i] = comparator.key(slot);
         }
@@ -201,7 +201,7 @@ class Replica {
       if (rule.named && !named)
         throw new Error(`Comparator '${rule.fn}' is not registered in the worker.`);
       const toKey = named ? named.key : undefined;
-      for (let i = 0; i < n; i += 1) {
+      for (let i = 0; i < count; i += 1) {
         const slot = slots[i];
         if (slot === undefined) continue;
         let value = this.value(rule.columnId, slot);
@@ -218,12 +218,12 @@ class Replica {
         : comparatorFor(rule.fn);
       return { rule, keys, compare, nil, final: named?.handlesDirection === true };
     });
-    const order = new Int32Array(n);
-    for (let i = 0; i < n; i += 1) order[i] = i;
+    const order = new Int32Array(count);
+    for (let i = 0; i < count; i += 1) order[i] = i;
     const indexes = Array.from(order);
     indexes.sort((i, j) => {
-      for (let r = 0; r < keyed.length; r += 1) {
-        const sortKeys = keyed[r];
+      for (let rule = 0; rule < keyed.length; rule += 1) {
+        const sortKeys = keyed[rule];
         if (sortKeys === undefined) continue;
         const a = sortKeys.keys[i];
         const b = sortKeys.keys[j];
@@ -238,8 +238,8 @@ class Replica {
       }
       return i - j;
     });
-    const out = new Int32Array(n);
-    for (let i = 0; i < n; i += 1) {
+    const out = new Int32Array(count);
+    for (let i = 0; i < count; i += 1) {
       const index = indexes[i];
       const slot = index === undefined ? undefined : slots[index];
       if (slot !== undefined) out[i] = slot;

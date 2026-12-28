@@ -28,8 +28,14 @@ const s = {
   hint: css({ marginInlineStart: 'auto', color: 'fg.neutral.subtle' }),
 };
 
-function StatusBarView(props: { engine: GridEngine<Trade>; rendered: number; columns: number }) {
-  const { engine } = props;
+export interface StatusBarProps {
+  engine: GridEngine<Trade>;
+  /** Rows on screen, including the overscan. */
+  rendered: number;
+  columns: number;
+}
+
+function StatusBarView({ engine, rendered, columns }: StatusBarProps) {
   useEngineVersion(engine);
   const query = useEngineQueryState(engine);
   const running = query.status === 'running';
@@ -42,7 +48,7 @@ function StatusBarView(props: { engine: GridEngine<Trade>; rendered: number; col
       </span>
       <Separator orientation="vertical" />
       <span className={s.mono}>
-        {props.rendered} × {props.columns} rendered
+        {rendered} × {columns} rendered
       </span>
       <Separator orientation="vertical" />
       <span className={s.mono}>{engine.getMetrics().queries.lastTimings.total.toFixed(1)} ms</span>

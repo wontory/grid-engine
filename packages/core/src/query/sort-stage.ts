@@ -197,21 +197,21 @@ export function* runSort<TData>(
     }
   }
 
-  const n = ids.length;
+  const count = ids.length;
   const extracts = sort.rules.map((rule) => ({
     rule,
-    keys: new Array<unknown>(n),
+    keys: new Array<unknown>(count),
     lower: rule.compare === compareText,
     toKey: rule.named?.key,
   }));
-  for (let start = 0; start < n; start += CHUNK_SIZE) {
-    const stop = Math.min(start + CHUNK_SIZE, n);
+  for (let start = 0; start < count; start += CHUNK_SIZE) {
+    const stop = Math.min(start + CHUNK_SIZE, count);
     for (let i = start; i < stop; i += 1) {
       const id = ids[i];
       // A time-sliced run can see rows deleted between chunks; they sort as nil and are pruned later.
       const record = id === undefined ? undefined : store.get(id);
-      for (let r = 0; r < extracts.length; r += 1) {
-        const extract = extracts[r];
+      for (let rule = 0; rule < extracts.length; rule += 1) {
+        const extract = extracts[rule];
         if (extract === undefined) continue;
         let value = record ? columns.readValue(extract.rule.column, record.data) : undefined;
         // Pre-lowercase (text) or key (named comparators) once instead of on every comparison.
@@ -223,18 +223,18 @@ export function* runSort<TData>(
         extract.keys[i] = value;
       }
     }
-    if (stop < n) yield;
+    if (stop < count) yield;
   }
   const comparers = extracts.map(({ rule, keys }) => keyComparator(rule, keys));
-  const order = new Array<number>(n);
-  for (let i = 0; i < n; i += 1) order[i] = i;
+  const order = new Array<number>(count);
+  for (let i = 0; i < count; i += 1) order[i] = i;
   const single = comparers.length === 1 ? comparers[0] : undefined;
   if (single !== undefined) {
     order.sort((i, j) => single(i, j) || i - j);
   } else {
     order.sort((i, j) => {
-      for (let r = 0; r < comparers.length; r += 1) {
-        const compare = comparers[r];
+      for (let rule = 0; rule < comparers.length; rule += 1) {
+        const compare = comparers[rule];
         if (compare === undefined) continue;
         const result = compare(i, j);
         if (result !== 0) return result;
@@ -242,7 +242,7 @@ export function* runSort<TData>(
       return i - j;
     });
   }
-  const out = new Array<RowId>(n);
+  const out = new Array<RowId>(count);
   let k = 0;
   for (const index of order) {
     const id = ids[index];

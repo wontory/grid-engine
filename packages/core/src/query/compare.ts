@@ -57,13 +57,13 @@ export const compareAlphanumeric: Comparator = (a, b) => {
   const y = String(b).toLowerCase().split(chunkPattern);
   const length = Math.min(x.length, y.length);
   for (let i = 0; i < length; i += 1) {
-    const p = x[i];
-    const q = y[i];
-    if (p === q || p === undefined || q === undefined) continue;
-    const pn = Number.parseInt(p, 10);
-    const qn = Number.parseInt(q, 10);
+    const left = x[i];
+    const right = y[i];
+    if (left === right || left === undefined || right === undefined) continue;
+    const pn = Number.parseInt(left, 10);
+    const qn = Number.parseInt(right, 10);
     if (!Number.isNaN(pn) && !Number.isNaN(qn)) return pn > qn ? 1 : -1;
-    return p > q ? 1 : -1;
+    return left > right ? 1 : -1;
   }
   return x.length - y.length;
 };

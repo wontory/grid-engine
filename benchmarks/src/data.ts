@@ -24,10 +24,10 @@ function random(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
     state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    let mixed = state;
+    mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
+    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
   };
 }
 
@@ -35,7 +35,7 @@ function random(seed: number): () => number {
 export function makeRows(count: number, extraColumns = 0, seed = 1): BenchRow[] {
   const next = random(seed);
   const rows: BenchRow[] = new Array(count);
-  for (let i = 0; i < count; i += 1) {
+  for (let i = 0; i < count; i++) {
     const row: BenchRow = {
       id: i,
       name: `${pick(words, next)}-${Math.floor(next() * 100_000)}`,
@@ -46,7 +46,8 @@ export function makeRows(count: number, extraColumns = 0, seed = 1): BenchRow[] 
       amount: Math.floor(next() * 1_000_000),
       created: 1_600_000_000_000 + Math.floor(next() * 100_000_000_000),
     };
-    for (let c = 0; c < extraColumns; c += 1) row[`c${c}`] = Math.floor(next() * 1000);
+    for (let column = 0; column < extraColumns; column++)
+      row[`c${column}`] = Math.floor(next() * 1000);
     rows[i] = row;
   }
   return rows;

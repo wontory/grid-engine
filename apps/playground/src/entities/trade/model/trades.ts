@@ -63,7 +63,7 @@ function rowTemplate(): Trade {
     price: 0,
     pnl: 0,
   };
-  for (let m = 0; m < METRIC_COLUMNS; m += 1) template[`m${m}`] = 0;
+  for (let metric = 0; metric < METRIC_COLUMNS; metric++) template[`m${metric}`] = 0;
   return template;
 }
 
@@ -78,14 +78,14 @@ function makeTrades(count: number): Trade[] {
   let seed = 7;
   const next = () => {
     seed = (seed + 0x6d2b79f5) >>> 0;
-    let t = seed;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    let state = seed;
+    state = Math.imul(state ^ (state >>> 15), state | 1);
+    state ^= state + Math.imul(state ^ (state >>> 7), state | 61);
+    return ((state ^ (state >>> 14)) >>> 0) / 4294967296;
   };
   const template = rowTemplate();
   const rows: Trade[] = [];
-  for (let id = 0; id < count; id += 1) {
+  for (let id = 0; id < count; id++) {
     const row: Trade = {
       ...template,
       id,
@@ -97,7 +97,8 @@ function makeTrades(count: number): Trade[] {
       price: Math.round(next() * 100000) / 100,
       pnl: Math.round((next() - 0.5) * 2000000) / 100,
     };
-    for (let m = 0; m < METRIC_COLUMNS; m += 1) row[`m${m}`] = Math.floor(next() * 10000);
+    for (let metric = 0; metric < METRIC_COLUMNS; metric++)
+      row[`m${metric}`] = Math.floor(next() * 10000);
     rows.push(row);
   }
   return rows;

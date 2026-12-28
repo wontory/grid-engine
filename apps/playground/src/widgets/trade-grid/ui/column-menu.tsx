@@ -4,7 +4,7 @@ import { memoIgnoringTable } from '@/shared/lib';
 import { Menu } from '@/shared/ui';
 import type { MenuGroup } from '@/shared/ui';
 
-interface ColumnMenuProps {
+export interface ColumnMenuProps {
   table: Table;
   state: TableState;
   menu: { columnId: string; rect: DOMRect } | null;
@@ -12,8 +12,7 @@ interface ColumnMenuProps {
 }
 
 /** One menu for every column, placed at the clicked header button. */
-function ColumnMenuView(props: ColumnMenuProps) {
-  const { table, state, menu } = props;
+function ColumnMenuView({ table, state, menu, onClose }: ColumnMenuProps) {
   const id = menu?.columnId ?? '';
   const tableColumn = menu ? table.getColumn(id) : undefined;
   const info = infoOf(tableColumn?.columnDef.meta);
@@ -44,7 +43,10 @@ function ColumnMenuView(props: ColumnMenuProps) {
         grouped ? state.grouping.filter((entry) => entry !== id) : [...state.grouping, id],
       ),
     hide: () =>
-      table.setColumnVisibility((old: Record<string, boolean>) => ({ ...old, [id]: false })),
+      table.setColumnVisibility((previous: Record<string, boolean>) => ({
+        ...previous,
+        [id]: false,
+      })),
   };
 
   const groups: MenuGroup[] = [
@@ -79,7 +81,7 @@ function ColumnMenuView(props: ColumnMenuProps) {
       anchor={menu?.rect ?? null}
       groups={groups}
       onSelect={(value) => actions[value]?.()}
-      onClose={props.onClose}
+      onClose={onClose}
     />
   );
 }

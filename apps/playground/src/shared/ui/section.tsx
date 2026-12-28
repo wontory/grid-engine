@@ -1,6 +1,9 @@
+import { Children, Fragment, isValidElement } from 'react';
 import type { ReactNode } from 'react';
 
 import { css, cx } from '#styled-system/css/index.js';
+
+import { Separator } from './separator';
 
 const s = {
   root: css({ display: 'flex', flexDirection: 'column', gap: 'gap.related' }),
@@ -36,7 +39,17 @@ export function Section({ title, action, children, className }: SectionProps) {
   );
 }
 
+/** Sections of one side panel tab, divided by rules. Empty children leave no rule behind. */
+export function Sections({ children }: { children: ReactNode }) {
+  return Children.toArray(children).map((child, i) => (
+    <Fragment key={isValidElement(child) ? child.key : i}>
+      {i > 0 && <Separator />}
+      {child}
+    </Fragment>
+  ));
+}
+
 /** Secondary text under a control. */
 export function Hint({ children }: { children: ReactNode }) {
-  return <p className={cx('hint', s.hint)}>{children}</p>;
+  return <p className={s.hint}>{children}</p>;
 }

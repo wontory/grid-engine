@@ -150,10 +150,10 @@ export const columns: ColumnDef<Features, Trade>[] = [
   group(
     'metrics',
     'Metrics',
-    Array.from({ length: METRIC_COLUMNS }, (_, m) =>
+    Array.from({ length: METRIC_COLUMNS }, (_, metric) =>
       column(
-        `m${m}`,
-        `M${m}`,
+        `m${metric}`,
+        `M${metric}`,
         96,
         { filter: 'number', editable: true, numeric: true },
         { aggregationFn: 'max' },

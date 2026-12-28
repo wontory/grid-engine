@@ -121,7 +121,9 @@ describe('React binding', () => {
     let resolve: ((value: string) => void) | undefined;
     const engine: GridEngine<Item, string> = createGridEngine<Item, string>({
       data: items(),
-      detail: { detailDataSource: { getDetail: () => new Promise<string>((r) => (resolve = r)) } },
+      detail: {
+        detailDataSource: { getDetail: () => new Promise<string>((settle) => (resolve = settle)) },
+      },
     });
     const { result } = renderHook(() => useEngineDetailState(engine, 1));
     expect(result.current.status).toBe('idle');

@@ -34,9 +34,12 @@ describe('access layer', () => {
       pinning: { left: ['id'], right: ['score'] },
       sizing: { name: 220 },
     });
-    expect(columns.getRegion('left').columns.map((c) => c.id)).toEqual(['id']);
-    expect(columns.getRegion('center').columns.map((c) => c.id)).toEqual(['team', 'name']);
-    expect(columns.getRegion('right').columns.map((c) => c.id)).toEqual(['score']);
+    expect(columns.getRegion('left').columns.map((column) => column.id)).toEqual(['id']);
+    expect(columns.getRegion('center').columns.map((column) => column.id)).toEqual([
+      'team',
+      'name',
+    ]);
+    expect(columns.getRegion('right').columns.map((column) => column.id)).toEqual(['score']);
     expect(columns.getById('name')?.start).toBe(120);
     expect(columns.getById('name')?.size).toBe(220);
     expect(columns.findIndexAtOffset(130)).toBe(1);
@@ -55,7 +58,10 @@ describe('access layer', () => {
   it('notifies row and cell subscribers precisely', () => {
     const engine = createGridEngine<Person>({
       data: makePeople(5),
-      columns: [{ id: 'age' }, { id: 'adult', accessorFn: (p) => p.age >= 18, dependsOn: ['age'] }],
+      columns: [
+        { id: 'age' },
+        { id: 'adult', accessorFn: (person) => person.age >= 18, dependsOn: ['age'] },
+      ],
     });
     const row = vi.fn<() => void>();
     const age = vi.fn<() => void>();

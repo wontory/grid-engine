@@ -292,8 +292,8 @@ export function Select<T extends string>({
     id: useId(),
     collection,
     value: [value],
-    onValueChange: (d) => {
-      const next = items.find(([v]) => v === d.value[0]);
+    onValueChange: (details) => {
+      const next = items.find(([option]) => option === details.value[0]);
       if (next) onValueChange(next[0]);
     },
   });
