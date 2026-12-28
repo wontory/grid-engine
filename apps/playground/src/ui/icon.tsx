@@ -4,8 +4,8 @@ import {
   ArrowUp,
   ArrowUpDown,
   Check,
-  ChevronDown,
   ChevronRight,
+  ChevronsUpDown,
   Columns3,
   EllipsisVertical,
   Layers,
@@ -18,7 +18,7 @@ import { createElement } from "react";
 export const icons = {
   check: Check,
   minus: Minus,
-  chevronDown: ChevronDown,
+  select: ChevronsUpDown,
   chevronRight: ChevronRight,
   sortAsc: ArrowUp,
   sortDesc: ArrowDown,

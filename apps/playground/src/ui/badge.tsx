@@ -1,36 +1,86 @@
-import type { ReactNode } from "react";
+import type { HTMLAttributes } from "react";
 
-import { cva } from "../../styled-system/css/index.js";
+import { cx, sva } from "../../styled-system/css/index.js";
 
-const badgeStyle = cva({
+import type { ControlSize } from "./button";
+
+const badgeRecipe = sva({
+  slots: ["root"],
   base: {
-    display: "inline-flex",
-    alignItems: "center",
-    flexShrink: 0,
-    paddingInline: "padding.compact",
-    rounded: "pill",
-    whiteSpace: "nowrap",
-    fontVariantNumeric: "tabular-nums",
+    root: {
+      display: "inline-flex",
+      alignItems: "center",
+      gap: "gap.inline",
+      flexShrink: 0,
+      rounded: "pill",
+      whiteSpace: "nowrap",
+      bg: "bg.secondary.default",
+      color: "fg.onSecondary.default",
+      "& > svg": { flexShrink: 0 },
+      "&[data-tone=info]": { bg: "bg.info.subtle", color: "fg.info.default" },
+      "&[data-tone=success]": { bg: "bg.success.subtle", color: "fg.success.default" },
+      "&[data-tone=warning]": { bg: "bg.warning.subtle", color: "fg.warning.default" },
+      "&[data-tone=danger]": { bg: "bg.error.subtle", color: "fg.error.default" },
+      _highContrast: {
+        borderWidth: "divider",
+        borderStyle: "solid",
+        borderColor: "system.canvasText",
+      },
+    },
   },
   variants: {
-    tone: {
-      neutral: { bg: "bg.secondary.default", color: "fg.onSecondary.default" },
-      info: { bg: "bg.info.subtle", color: "bg.info.default" },
-    },
     size: {
-      xs: { textStyle: "detail" },
-      sm: { textStyle: "body.s" },
+      xs: {
+        root: {
+          "& > svg": { width: "icon.xs", height: "icon.xs" },
+          paddingInline: "padding.compact",
+          textStyle: "body.s",
+        },
+      },
+      sm: {
+        root: {
+          "& > svg": { width: "icon.xs", height: "icon.xs" },
+          paddingInline: "padding.compact",
+          textStyle: "detail",
+        },
+      },
+      md: {
+        root: {
+          "& > svg": { width: "icon.xs", height: "icon.xs" },
+          paddingInline: "padding.control",
+          textStyle: "detail",
+        },
+      },
+      lg: {
+        root: {
+          "& > svg": { width: "icon.sm", height: "icon.sm" },
+          paddingInline: "padding.control",
+          textStyle: "body.m",
+        },
+      },
+      xl: {
+        root: {
+          "& > svg": { width: "icon.sm", height: "icon.sm" },
+          paddingInline: "padding.overlay",
+          textStyle: "body.m",
+        },
+      },
     },
   },
-  defaultVariants: { tone: "neutral", size: "xs" },
+  defaultVariants: { size: "md" },
 });
 
-export function Badge(props: {
-  tone?: "neutral" | "info";
-  size?: "xs" | "sm";
-  children: ReactNode;
-}) {
+export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
+  tone?: "neutral" | "info" | "success" | "warning" | "danger";
+  size?: ControlSize;
+}
+
+export function Badge({ tone = "neutral", size = "xs", className, ...props }: BadgeProps) {
   return (
-    <span className={badgeStyle({ tone: props.tone, size: props.size })}>{props.children}</span>
+    <span
+      {...props}
+      data-tone={tone === "neutral" ? undefined : tone}
+      className={cx(badgeRecipe({ size }).root, className)}
+    />
   );
 }

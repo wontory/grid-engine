@@ -7,7 +7,7 @@ import type { Trade } from "../data/trades";
 import { isNumericField } from "../data/trades";
 import { Badge } from "../ui/badge";
 import { Icon, icons } from "../ui/icon";
-import { Input } from "../ui/input";
+import { TextInput } from "../ui/text-input";
 import type { ColumnInfo } from "./columns";
 import { shared } from "./styles";
 
@@ -85,7 +85,7 @@ function BodyCellView(props: BodyCellProps) {
   if (props.editing) {
     return (
       <div className={cx(shared.cell, shared.filter)} style={style}>
-        <Input
+        <TextInput
           size="xs"
           autoFocus
           aria-label={`Edit ${column.id}`}

@@ -3,7 +3,7 @@ import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Icon, icons } from "../ui/icon";
-import { Input } from "../ui/input";
+import { TextInput } from "../ui/text-input";
 import { Popover } from "../ui/popover";
 import { Switch } from "../ui/switch";
 import { infoOf, initialPinning } from "./columns";
@@ -57,7 +57,7 @@ function ToolbarView(props: {
   return (
     <div className={s.toolbar}>
       <div className={s.search}>
-        <Input
+        <TextInput
           size="sm"
           type="search"
           placeholder="Search symbol, desk, side or trader"

@@ -219,7 +219,6 @@ function HeaderCellView(props: {
       <Button
         variant="ghost"
         size="xs"
-        iconOnly
         aria-label={`${label} column menu`}
         onClick={(event) => props.onMenu(column.id, event.currentTarget.getBoundingClientRect())}
       >

@@ -70,7 +70,6 @@ export function App() {
           </Switch>
           <Button
             variant="ghost"
-            iconOnly
             aria-label={theme === "light" ? "Dark theme" : "Light theme"}
             onClick={() => setTheme(theme === "light" ? "dark" : "light")}
           >

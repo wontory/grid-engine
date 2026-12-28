@@ -48,7 +48,7 @@ export function useTheme(): [Theme, (theme: Theme) => void] {
 export function ThemeProvider({ theme, children }: { theme: Theme; children?: ReactNode }) {
   useLayoutEffect(() => {
     const root = document.documentElement;
-    root.dataset.theme = theme;
+    root.dataset.pandaTheme = theme;
     root.style.colorScheme = theme;
   }, [theme]);
   return children;

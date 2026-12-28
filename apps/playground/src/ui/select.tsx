@@ -2,38 +2,280 @@ import { normalizeProps, Portal, useMachine } from "@zag-js/react";
 import * as select from "@zag-js/select";
 import { useId, useMemo } from "react";
 
-import { css, cx } from "../../styled-system/css/index.js";
+import { sva } from "../../styled-system/css/index.js";
+import type { ControlSize } from "./button";
 import { Icon, icons } from "./icon";
-import type { Size } from "./styles";
-import { field, fieldSize, item, layer, overlay } from "./styles";
+import { fieldClass } from "./text-input";
 
-const s = {
-  trigger: css({ justifyContent: "space-between", gap: "gap.inline", textAlign: "start" }),
-  value: css({ flex: "1", minWidth: "0", overflow: "hidden", textOverflow: "ellipsis" }),
-  indicator: css({ display: "inline-flex", color: "fg.neutral.muted" }),
-  content: css(overlay, {
-    paddingBlock: "padding.compact",
-    maxHeight: "[320px]",
-    overflowY: "auto",
-  }),
-  item: css(item, {
-    justifyContent: "space-between",
-    "&[data-state=checked]": { color: "fg.primary.default" },
-  }),
-  sizes: { xs: css(field, fieldSize.xs), sm: css(field, fieldSize.sm) },
-};
+const selectRecipe = sva({
+  slots: [
+    "label",
+    "positioner",
+    "trigger",
+    "indicator",
+    "clearTrigger",
+    "item",
+    "itemText",
+    "itemIndicator",
+    "itemGroup",
+    "itemGroupLabel",
+    "list",
+    "content",
+    "root",
+    "control",
+    "valueText",
+    "hiddenSelect",
+  ],
+  base: {
+    hiddenSelect: {},
+    root: {
+      display: "flex",
+      flexDirection: "column",
+      gap: "gap.inline",
+    },
+    label: {
+      textStyle: "label.s",
+      color: "fg.neutral.muted",
+      _disabled: { color: "fg.neutral.disabled" },
+    },
+    control: {
+      display: "flex",
+      alignItems: "center",
+      gap: "gap.inline",
+      position: "relative",
+      "--select-clear-room": "calc(token(sizes.target.minimum) + token(spacing.gap.inline))",
+      "&:has(> [data-part=clear-trigger]:not([hidden])) > [data-part=trigger] > [data-part=value-text]":
+        { marginInlineEnd: "var(--select-clear-room)" },
+    },
+    trigger: {
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: "gap.inline",
+      textAlign: "start",
+      "&[data-state=open]:hover": { borderColor: "border.focus.default" },
+      "&[data-state=open]": {
+        borderColor: "border.focus.default",
+        outlineStyle: "solid",
+        outlineWidth: "divider",
+        outlineOffset: "padding.none",
+        outlineColor: "border.focus.default",
+      },
+      "&[data-state=open]:is([data-invalid], [aria-invalid=true])": {
+        borderColor: "bg.error.default",
+        outlineWidth: "focus",
+        outlineColor: "border.focus.default",
+      },
+      "&[data-placeholder-shown]": { color: "fg.neutral.subtle" },
+    },
+    valueText: {
+      flex: "1",
+      minWidth: "none",
+      overflowWrap: "anywhere",
+    },
+    indicator: {
+      display: "inline-flex",
+      alignItems: "center",
+      justifyContent: "center",
+      flexShrink: 0,
+      color: "fg.neutral.default",
+      transitionProperty: "common",
+      transitionDuration: "interaction",
+      transitionTimingFunction: "interaction",
+      _disabled: { color: "fg.neutral.disabled" },
+    },
+    clearTrigger: {
+      position: "absolute",
+      insetInlineEnd: "var(--select-clear-end)",
+      insetBlock: "padding.none",
+      marginBlock: "auto",
+      height: "target.minimum",
+      display: "inline-flex",
+      alignItems: "center",
+      justifyContent: "center",
+      flexShrink: 0,
+      minWidth: "target.minimum",
+      minHeight: "target.minimum",
+      rounded: "control",
+      color: "fg.neutral.subtle",
+      transitionProperty: "colors",
+      transitionDuration: "interaction",
+      transitionTimingFunction: "interaction",
+      outlineColor: "border.focus.default",
+      "&:not(:disabled, [data-disabled], [data-readonly]):hover": {
+        bg: "bg.secondary.hover",
+        color: "fg.neutral.default",
+      },
+      "&:not(:disabled, [data-disabled], [data-readonly]):active": {
+        bg: "bg.secondary.active",
+        color: "fg.neutral.default",
+      },
+      _focusVisible: {
+        outlineStyle: "solid",
+        outlineWidth: "focus",
+        outlineOffset: "padding.compact",
+        outlineColor: "border.focus.default",
+      },
+      _disabled: {
+        color: "fg.neutral.disabled",
+        cursor: "not-allowed",
+        _highContrast: { color: "system.grayText", borderColor: "system.grayText" },
+      },
+    },
+    positioner: {
+      zIndex: "calc(var(--layer-base, 1000) + var(--layer-index, 0))",
+    },
+    content: {
+      layerStyle: "reveal",
+      zIndex: "calc(var(--layer-base, 1000) + var(--layer-index, 0))",
+      display: "flex",
+      flexDirection: "column",
+      minWidth: "surface.overlayMin",
+      maxWidth: "surface.overlayMax",
+      maxHeight: "surface.overlayMax",
+      overflowY: "auto",
+      paddingBlock: "padding.compact",
+      paddingInline: "padding.none",
+      rounded: "overlay",
+      borderWidth: "divider",
+      borderStyle: "solid",
+      borderColor: "border.neutral.subtle",
+      bg: "bg.overlay.default",
+      color: "fg.neutral.default",
+      boxShadow: "overlay",
+      pointerEvents: "auto",
+    },
+    list: {
+      display: "flex",
+      flexDirection: "column",
+      outline: "none",
+    },
+    itemGroup: {
+      display: "flex",
+      flexDirection: "column",
+      "&:not(:last-of-type)": {
+        paddingBlockEnd: "padding.compact",
+        marginBlockEnd: "padding.compact",
+        borderBlockEndWidth: "divider",
+        borderBlockEndStyle: "solid",
+        borderColor: "border.neutral.muted",
+      },
+    },
+    itemGroupLabel: {
+      paddingInline: "padding.control",
+      paddingBlock: "padding.compact",
+      textStyle: "detail",
+      color: "fg.neutral.subtle",
+    },
+    item: {
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: "gap.related",
+      minHeight: "target.minimum",
+      paddingInline: "padding.control",
+      color: "fg.neutral.default",
+      cursor: "default",
+      userSelect: "none",
+      "&[data-state=checked]": { color: "fg.primary.default" },
+      _highlighted: {
+        bg: "bg.secondary.default",
+        color: "fg.neutral.default",
+        "&[data-state=checked]": { color: "fg.primary.default" },
+        _highContrast: { bg: "system.highlight", color: "system.highlightText" },
+      },
+      _disabled: {
+        color: "fg.neutral.disabled",
+        cursor: "not-allowed",
+        _highContrast: { color: "system.grayText" },
+      },
+    },
+    itemText: {
+      overflowWrap: "anywhere",
+    },
+    itemIndicator: {
+      display: "inline-flex",
+      alignItems: "center",
+      justifyContent: "center",
+      flexShrink: 0,
+      color: "fg.primary.default",
+      "[data-disabled] > &": {
+        color: "fg.neutral.disabled",
+        _highContrast: { color: "system.grayText" },
+      },
+    },
+  },
+  variants: {
+    size: {
+      xs: {
+        control: {
+          "--select-clear-end":
+            "calc(token(borderWidths.divider) + token(spacing.padding.compact) + token(sizes.icon.xs) + token(spacing.gap.inline))",
+        },
+        item: { minHeight: "control.xs", textStyle: "detail" },
+        indicator: { "& svg": { width: "icon.xs", height: "icon.xs" } },
+        clearTrigger: { "& svg": { width: "icon.xs", height: "icon.xs" } },
+        itemIndicator: { "& svg": { width: "icon.xs", height: "icon.xs" } },
+      },
+      sm: {
+        control: {
+          "--select-clear-end":
+            "calc(token(borderWidths.divider) + token(spacing.padding.control) + token(sizes.icon.sm) + token(spacing.gap.inline))",
+        },
+        item: { minHeight: "target.minimum", textStyle: "detail" },
+        indicator: { "& svg": { width: "icon.sm", height: "icon.sm" } },
+        clearTrigger: { "& svg": { width: "icon.sm", height: "icon.sm" } },
+        itemIndicator: { "& svg": { width: "icon.sm", height: "icon.sm" } },
+      },
+      md: {
+        control: {
+          "--select-clear-end":
+            "calc(token(borderWidths.divider) + token(spacing.padding.control) + token(sizes.icon.md) + token(spacing.gap.inline))",
+        },
+        item: { minHeight: "control.sm", textStyle: "body.m" },
+        indicator: { "& svg": { width: "icon.md", height: "icon.md" } },
+        clearTrigger: { "& svg": { width: "icon.sm", height: "icon.sm" } },
+        itemIndicator: { "& svg": { width: "icon.sm", height: "icon.sm" } },
+      },
+      lg: {
+        control: {
+          "--select-clear-end":
+            "calc(token(borderWidths.divider) + token(spacing.padding.control) + token(sizes.icon.md) + token(spacing.gap.inline))",
+        },
+        item: { minHeight: "control.md", textStyle: "body.m" },
+        indicator: { "& svg": { width: "icon.md", height: "icon.md" } },
+        clearTrigger: { "& svg": { width: "icon.md", height: "icon.md" } },
+        itemIndicator: { "& svg": { width: "icon.md", height: "icon.md" } },
+      },
+      xl: {
+        control: {
+          "--select-clear-end":
+            "calc(token(borderWidths.divider) + token(spacing.padding.surface) + token(sizes.icon.lg) + token(spacing.gap.inline))",
+        },
+        item: { minHeight: "control.lg", textStyle: "body.m" },
+        indicator: { "& svg": { width: "icon.lg", height: "icon.lg" } },
+        clearTrigger: { "& svg": { width: "icon.lg", height: "icon.lg" } },
+        itemIndicator: { "& svg": { width: "icon.lg", height: "icon.lg" } },
+      },
+    },
+  },
+  defaultVariants: { size: "md" },
+});
 
 export interface SelectOption {
   value: string;
   label: string;
 }
 
-export function Select(props: {
+export function Select({
+  size = "sm",
+  ...props
+}: {
   options: readonly SelectOption[];
   value: string;
   onValueChange: (value: string) => void;
   "aria-label": string;
-  size?: Size;
+  size?: ControlSize;
 }) {
   const collection = useMemo(
     () =>
@@ -49,31 +291,39 @@ export function Select(props: {
     collection,
     value: [props.value],
     onValueChange: ({ value }) => props.onValueChange(value[0] ?? ""),
-    positioning: { strategy: "fixed", sameWidth: true, gutter: 4 },
   });
   const api = select.connect(service, normalizeProps);
+  const s = selectRecipe({ size });
   return (
-    <div {...api.getRootProps()}>
-      <button
-        {...api.getTriggerProps()}
-        aria-label={props["aria-label"]}
-        className={cx(s.sizes[props.size ?? "sm"], s.trigger)}
-      >
-        <span className={s.value}>{api.valueAsString}</span>
-        <span className={s.indicator}>
-          <Icon icon={icons.chevronDown} />
-        </span>
-      </button>
+    <div {...api.getRootProps()} className={s.root}>
+      <div {...api.getControlProps()} className={s.control}>
+        <button
+          {...api.getTriggerProps()}
+          aria-label={props["aria-label"]}
+          className={fieldClass(size, selectRecipe.raw({ size }).trigger)}
+        >
+          <span {...api.getValueTextProps()} className={s.valueText}>
+            {api.valueAsString}
+          </span>
+          <span {...api.getIndicatorProps()} className={s.indicator}>
+            <Icon icon={icons.select} />
+          </span>
+        </button>
+      </div>
       <Portal>
-        <div {...api.getPositionerProps()} style={{ ...api.getPositionerProps().style, ...layer }}>
-          <ul {...api.getContentProps()} className={s.content}>
+        <div {...api.getPositionerProps()} className={s.positioner}>
+          <div {...api.getContentProps()} className={s.content}>
             {props.options.map((option) => (
-              <li key={option.value} {...api.getItemProps({ item: option })} className={s.item}>
-                {option.label}
-                {api.value.includes(option.value) && <Icon icon={icons.check} />}
-              </li>
+              <div key={option.value} {...api.getItemProps({ item: option })} className={s.item}>
+                <span {...api.getItemTextProps({ item: option })} className={s.itemText}>
+                  {option.label}
+                </span>
+                <span {...api.getItemIndicatorProps({ item: option })} className={s.itemIndicator}>
+                  <Icon icon={icons.check} />
+                </span>
+              </div>
             ))}
-          </ul>
+          </div>
         </div>
       </Portal>
       <select {...api.getHiddenSelectProps()} />

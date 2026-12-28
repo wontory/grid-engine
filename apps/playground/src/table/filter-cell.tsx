@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 
 import { css, cx } from "../../styled-system/css/index.js";
 import type { Trade } from "../data/trades";
-import { Input } from "../ui/input";
+import { TextInput } from "../ui/text-input";
 import { Select } from "../ui/select";
 import { infoOf } from "./columns";
 import { shared } from "./styles";
@@ -84,14 +84,14 @@ function FilterCellView(props: {
     const [min, max] = isRange(current) ? current : [null, null];
     return (
       <div className={className} style={style} data-col={column.id}>
-        <Input
+        <TextInput
           size="xs"
           placeholder="Min"
           aria-label={`${label} minimum`}
           defaultValue={min === null ? "" : String(min)}
           onChange={(event) => set([parseBound(event.target.value), max])}
         />
-        <Input
+        <TextInput
           size="xs"
           placeholder="Max"
           aria-label={`${label} maximum`}
@@ -103,7 +103,7 @@ function FilterCellView(props: {
   }
   return (
     <div className={className} style={style} data-col={column.id}>
-      <Input
+      <TextInput
         size="xs"
         placeholder="Contains…"
         aria-label={`Filter ${label}`}
