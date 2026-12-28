@@ -1,13 +1,10 @@
 import { css } from "../../styled-system/css/index.js";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
-import { Checkbox } from "../ui/checkbox";
-import { Icon, icons } from "../ui/icon";
+import { Separator } from "../ui/separator";
 import { TextInput } from "../ui/text-input";
-import { Popover } from "../ui/popover";
-import { Switch } from "../ui/switch";
-import { infoOf, initialPinning } from "./columns";
-import type { Rules } from "./rules";
+import { Icon, icons } from "../ui/icon";
+import { initialPinning } from "./columns";
 import type { Table, TableState } from "./types";
 import { memoIgnoringTable } from "./memo";
 
@@ -15,20 +12,21 @@ const s = {
   toolbar: css({
     display: "flex",
     alignItems: "center",
-    flexWrap: "wrap",
-    gap: "gap.related",
+    gap: "gap.distinct",
+    minHeight: "control.xl",
+    minWidth: "0",
     paddingInline: "padding.surface",
-    paddingBlock: "padding.control",
+    borderBlockEndWidth: "divider",
+    borderBlockEndStyle: "solid",
+    borderBlockEndColor: "border.neutral.muted",
+    bg: "bg.raised.default",
+    whiteSpace: "nowrap",
+    flexShrink: "0",
+    overflowX: "auto",
+    "& > *": { flexShrink: "0" },
   }),
   search: css({ width: "[280px]", flex: "none" }),
   spacer: css({ flex: "1" }),
-  panel: css({
-    display: "flex",
-    flexDirection: "column",
-    gap: "gap.related",
-    maxHeight: "[360px]",
-    overflowY: "auto",
-  }),
 };
 
 function ToolbarView(props: {
@@ -38,12 +36,10 @@ function ToolbarView(props: {
   onLive: (live: boolean) => void;
   selected: number;
   onClearSelection: () => void;
-  rules: Rules;
-  onRules: (rules: Rules) => void;
+  /** Absent when the selected rows cannot be listed ("select all"). */
+  onDeleteSelection: (() => void) | undefined;
 }) {
   const { table, state } = props;
-  const leafColumns = table.getAllLeafColumns();
-  const groupable = leafColumns.filter((column) => infoOf(column.columnDef.meta)?.groupable);
   const hidden = Object.values(state.columnVisibility).filter((visible) => !visible).length;
   const viewChanged =
     state.sorting.length > 0 ||
@@ -66,113 +62,37 @@ function ToolbarView(props: {
           onChange={(event) => table.setGlobalFilter(event.target.value)}
         />
       </div>
-      <Popover
-        title="Group rows"
-        description="Groups nest in the order you pick them."
-        trigger={
-          <>
-            <Icon icon={icons.group} />
-            Group
-            {state.grouping.length > 0 && <Badge>{state.grouping.length}</Badge>}
-          </>
-        }
-      >
-        <div className={s.panel}>
-          {groupable.map((column) => {
-            const level = state.grouping.indexOf(column.id);
-            return (
-              <Checkbox
-                key={column.id}
-                checked={level >= 0}
-                onCheckedChange={(checked) =>
-                  table.setGrouping(
-                    checked
-                      ? [...state.grouping, column.id]
-                      : state.grouping.filter((id) => id !== column.id),
-                  )
-                }
-              >
-                {String(column.columnDef.header)}
-                {level >= 0 && state.grouping.length > 1 ? ` · level ${level + 1}` : ""}
-              </Checkbox>
-            );
-          })}
-        </div>
-      </Popover>
-      <Popover
-        title="Visible columns"
-        trigger={
-          <>
-            <Icon icon={icons.columns} />
-            Columns
-            {hidden > 0 && <Badge>{hidden} hidden</Badge>}
-          </>
-        }
-      >
-        <div className={s.panel}>
-          {leafColumns.map((column) => (
-            <Checkbox
-              key={column.id}
-              checked={state.columnVisibility[column.id] !== false}
-              onCheckedChange={(checked) =>
-                table.setColumnVisibility((old: Record<string, boolean>) => ({
-                  ...old,
-                  [column.id]: checked,
-                }))
-              }
-            >
-              {String(column.columnDef.header)}
-            </Checkbox>
-          ))}
-        </div>
-      </Popover>
-      <Popover
-        title="Engine rules"
-        description="Closures run on the main thread; registered functions (Qty range and sort, Desk sort, search) run in the worker."
-        trigger={
-          <>
-            <Icon icon={icons.columns} />
-            Rules
-            {Object.values(props.rules).some(Boolean) && (
-              <Badge>{Object.values(props.rules).filter(Boolean).length}</Badge>
-            )}
-          </>
-        }
-      >
-        <div className={s.panel}>
-          <Checkbox
-            checked={props.rules.largeOrLoss}
-            onCheckedChange={(checked) => props.onRules({ ...props.rules, largeOrLoss: checked })}
-          >
-            Large or loss (Qty ≥ 4,500 or PnL ≤ −9,000)
-          </Checkbox>
-          <Checkbox
-            checked={props.rules.oddLotsLast}
-            onCheckedChange={(checked) => props.onRules({ ...props.rules, oddLotsLast: checked })}
-          >
-            Odd lots last when sorting Qty (registered, worker)
-          </Checkbox>
-          <Checkbox
-            checked={props.rules.inlineTrader}
-            onCheckedChange={(checked) => props.onRules({ ...props.rules, inlineTrader: checked })}
-          >
-            Inline trader filter: starts with (main thread)
-          </Checkbox>
-        </div>
-      </Popover>
-      <Switch checked={props.live} onCheckedChange={props.onLive}>
-        Live updates
-      </Switch>
+      <Separator orientation="vertical" />
+      {props.live ? (
+        <Button tone="warning" onClick={() => props.onLive(false)}>
+          <Icon icon={icons.pause} />
+          Pause live updates
+        </Button>
+      ) : (
+        <Button variant="solid" tone="primary" onClick={() => props.onLive(true)}>
+          <Icon icon={icons.play} />
+          Start live updates
+        </Button>
+      )}
       <span className={s.spacer} />
       {props.selected > 0 && (
         <>
           <Badge tone="info" size="sm">
             {props.selected.toLocaleString()} selected
           </Badge>
-          <Button onClick={props.onClearSelection}>Clear selection</Button>
+          <Button variant="ghost" tone="primary" onClick={props.onClearSelection}>
+            Clear selection
+          </Button>
+          {props.onDeleteSelection && (
+            <Button tone="danger" onClick={props.onDeleteSelection}>
+              <Icon icon={icons.remove} />
+              Delete
+            </Button>
+          )}
         </>
       )}
       <Button
+        tone="primary"
         disabled={!viewChanged}
         onClick={() => {
           table.setGlobalFilter("");

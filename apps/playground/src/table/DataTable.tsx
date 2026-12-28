@@ -28,6 +28,7 @@ import { FilterCell } from "./filter-cell";
 import type { Drag, Region } from "./header-cell";
 import { BodyRow } from "./body-row";
 import { HeaderCell, reorderTo, startPointerTracking } from "./header-cell";
+import { Inspector } from "./inspector";
 import type { LaneLayout } from "./lanes";
 import { Lanes } from "./lanes";
 import { useLiveUpdates, useSize } from "./hooks";
@@ -55,18 +56,14 @@ const MAX_SCROLL_HEIGHT = 30_000_000;
 const BASE_STEP = 1 << 20;
 
 const s = {
+  layout: css({ flex: "1", display: "flex", minHeight: "0" }),
   frame: css({
     flex: "1",
     display: "flex",
     flexDirection: "column",
     minHeight: "0",
-    margin: "padding.surface",
-    rounded: "surface",
-    borderWidth: "divider",
-    borderStyle: "solid",
-    borderColor: "border.neutral.default",
+    minWidth: "0",
     bg: "bg.raised.default",
-    overflow: "hidden",
   }),
   viewport: css({ flex: "1", overflow: "auto", position: "relative", contain: "strict" }),
   header: css({
@@ -74,9 +71,6 @@ const s = {
     top: "0",
     zIndex: "3",
     bg: "bg.neutral.subtle",
-    borderBlockStartWidth: "divider",
-    borderBlockStartStyle: "solid",
-    borderBlockStartColor: "border.neutral.default",
     borderBlockEndWidth: "divider",
     borderBlockEndStyle: "solid",
     borderBlockEndColor: "border.neutral.default",
@@ -147,7 +141,17 @@ const s = {
 // Read by the registered desk sort through `getEngineContext(row)`; sent to the worker once.
 const TRADE_CONTEXT: TradeContext = { deskOrder: ["rates", "fx", "credit", "macro", "equities"] };
 
-export function DataTable({ config }: { config: Config }) {
+export function DataTable({
+  config,
+  onConfig,
+  tab,
+  onTab,
+}: {
+  config: Config;
+  onConfig: (config: Config) => void;
+  tab: string;
+  onTab: (tab: string) => void;
+}) {
   const engine = useGridEngine(
     () =>
       createGridEngine<Trade>({
@@ -256,6 +260,16 @@ export function DataTable({ config }: { config: Config }) {
   );
   const closeMenu = useCallback(() => setMenu(null), []);
   const clearSelection = useCallback(() => setSelection(NO_SELECTION), []);
+  const deleteSelection = useMemo(
+    () =>
+      selection.all
+        ? undefined
+        : () => {
+            engine.data.delete([...selection.ids]);
+            setSelection(NO_SELECTION);
+          },
+    [engine, selection],
+  );
 
   const leftWidth = engine.access.columns.getRegion("left").totalSize;
   const rightWidth = engine.access.columns.getRegion("right").totalSize;
@@ -360,136 +374,154 @@ export function DataTable({ config }: { config: Config }) {
     selectedCount === 0 ? false : selectedCount === rootCount ? true : "indeterminate";
 
   return (
-    <div className={s.frame}>
-      <Toolbar
-        table={table}
-        state={state}
-        live={live}
-        onLive={setLive}
-        selected={selectedCount}
-        onClearSelection={clearSelection}
-        rules={rules}
-        onRules={setRules}
-      />
-      <div ref={scrollRef} className={s.viewport} onScroll={onScroll}>
-        {/* `clip` keeps resize handles at the last edge from widening the scroll range (which would
+    <div className={s.layout}>
+      <main className={s.frame}>
+        <Toolbar
+          table={table}
+          state={state}
+          live={live}
+          onLive={setLive}
+          selected={selectedCount}
+          onClearSelection={clearSelection}
+          onDeleteSelection={deleteSelection}
+        />
+        <div ref={scrollRef} className={s.viewport} onScroll={onScroll}>
+          {/* `clip` keeps resize handles at the last edge from widening the scroll range (which would
             shift every sticky lane at the far end) without breaking sticky positioning. */}
-        <div
-          style={{
-            width: totalWidth,
-            height: rowsHeight + TOP,
-            position: "relative",
-            overflow: "clip",
-          }}
-        >
-          <div className={s.edges} style={{ width: Math.min(viewportWidth, totalWidth) }}>
-            <div
-              className={cx(s.edge, s.edgeLeft)}
-              style={{ left: GUTTER + leftWidth, height: overlayHeight }}
-            />
-            <div
-              className={s.divider}
-              style={{ left: GUTTER + leftWidth - 1, height: overlayHeight }}
-            />
-            {rightWidth > 0 && (
-              <>
-                <div
-                  className={cx(s.edge, s.edgeRight)}
-                  style={{
-                    left: Math.min(viewportWidth, totalWidth) - rightWidth - 8,
-                    height: overlayHeight,
-                  }}
-                />
-                <div
-                  className={s.divider}
-                  style={{
-                    left: Math.min(viewportWidth, totalWidth) - rightWidth - 1,
-                    height: overlayHeight,
-                  }}
-                />
-              </>
-            )}
-          </div>
           <div
-            className={s.header}
-            style={{ width: totalWidth }}
-            onDragOver={(event) => {
-              if (!dragging) return;
-              event.preventDefault();
-              reorderTo(table, state, dragging, event);
+            style={{
+              width: totalWidth,
+              height: rowsHeight + TOP,
+              position: "relative",
+              overflow: "clip",
             }}
-            onDrop={(event) => event.preventDefault()}
           >
-            <div className={cx(s.line, s.headerLine)} style={{ height: GROUP_HEIGHT }}>
-              {groupLine(table)}
-            </div>
-            <div className={cx(s.line, s.headerLine)} style={{ height: HEADER_HEIGHT }}>
-              {line(
-                <SelectAll checked={headerChecked} onChange={setSelection} />,
-                (entries) =>
-                  entries.map(({ column, x }) => (
-                    <HeaderCell
-                      key={column.id}
-                      table={table}
-                      state={state}
-                      column={column}
-                      x={x}
-                      // The live view of the dragged column: its index follows each move.
-                      dragging={dragging?.ids.includes(column.id) === true}
-                      onDragging={setDragging}
-                      onMenu={openMenu}
-                    />
-                  )),
-                HEADER_HEIGHT,
+            <div className={s.edges} style={{ width: Math.min(viewportWidth, totalWidth) }}>
+              <div
+                className={cx(s.edge, s.edgeLeft)}
+                style={{ left: GUTTER + leftWidth, height: overlayHeight }}
+              />
+              <div
+                className={s.divider}
+                style={{ left: GUTTER + leftWidth - 1, height: overlayHeight }}
+              />
+              {rightWidth > 0 && (
+                <>
+                  <div
+                    className={cx(s.edge, s.edgeRight)}
+                    style={{
+                      left: Math.min(viewportWidth, totalWidth) - rightWidth - 8,
+                      height: overlayHeight,
+                    }}
+                  />
+                  <div
+                    className={s.divider}
+                    style={{
+                      left: Math.min(viewportWidth, totalWidth) - rightWidth - 1,
+                      height: overlayHeight,
+                    }}
+                  />
+                </>
               )}
             </div>
             <div
-              className={cx(s.line, s.headerLine, s.filterLine)}
-              style={{ height: FILTER_HEIGHT }}
+              className={s.header}
+              style={{ width: totalWidth }}
+              onDragOver={(event) => {
+                if (!dragging) return;
+                event.preventDefault();
+                reorderTo(table, state, dragging, event);
+              }}
+              onDrop={(event) => event.preventDefault()}
             >
-              {line(
-                null,
-                (entries) =>
-                  entries.map(({ column, x }) => (
-                    <FilterCell key={column.id} table={table} state={state} column={column} x={x} />
-                  )),
-                FILTER_HEIGHT,
-              )}
+              <div className={cx(s.line, s.headerLine)} style={{ height: GROUP_HEIGHT }}>
+                {groupLine(table)}
+              </div>
+              <div className={cx(s.line, s.headerLine)} style={{ height: HEADER_HEIGHT }}>
+                {line(
+                  <SelectAll checked={headerChecked} onChange={setSelection} />,
+                  (entries) =>
+                    entries.map(({ column, x }) => (
+                      <HeaderCell
+                        key={column.id}
+                        table={table}
+                        state={state}
+                        column={column}
+                        x={x}
+                        // The live view of the dragged column: its index follows each move.
+                        dragging={dragging?.ids.includes(column.id) === true}
+                        onDragging={setDragging}
+                        onMenu={openMenu}
+                      />
+                    )),
+                  HEADER_HEIGHT,
+                )}
+              </div>
+              <div
+                className={cx(s.line, s.headerLine, s.filterLine)}
+                style={{ height: FILTER_HEIGHT }}
+              >
+                {line(
+                  null,
+                  (entries) =>
+                    entries.map(({ column, x }) => (
+                      <FilterCell
+                        key={column.id}
+                        table={table}
+                        state={state}
+                        column={column}
+                        x={x}
+                      />
+                    )),
+                  FILTER_HEIGHT,
+                )}
+              </div>
             </div>
-          </div>
-          <div className={s.stage} style={{ top: TOP, height: stageHeight, width: totalWidth }}>
-            <div
-              className={s.rowsLayer}
-              style={{ width: totalWidth, transform: `translateY(${base - offset}px)` }}
-            >
-              {window.rows.map(({ item, row }) => (
-                <BodyRow
-                  key={item.key}
-                  engine={engine}
-                  row={row}
-                  index={item.index}
-                  start={item.start - base}
-                  width={totalWidth}
-                  layout={layout}
-                  layoutKey={layoutKey}
-                  selected={row.kind === "data" && isSelected(row.id)}
-                  editing={editing !== null && editing.rowId === row.id ? editing.columnId : null}
-                  dragged={dragging?.ids.join(",") ?? ""}
-                  onToggleRow={toggleRow}
-                  onEdit={startEditing}
-                  onDone={stopEditing}
-                  onToggleExpanded={toggleExpanded}
-                />
-              ))}
+            <div className={s.stage} style={{ top: TOP, height: stageHeight, width: totalWidth }}>
+              <div
+                className={s.rowsLayer}
+                style={{ width: totalWidth, transform: `translateY(${base - offset}px)` }}
+              >
+                {window.rows.map(({ item, row }) => (
+                  <BodyRow
+                    key={item.key}
+                    engine={engine}
+                    row={row}
+                    index={item.index}
+                    start={item.start - base}
+                    width={totalWidth}
+                    layout={layout}
+                    layoutKey={layoutKey}
+                    selected={row.kind === "data" && isSelected(row.id)}
+                    editing={editing !== null && editing.rowId === row.id ? editing.columnId : null}
+                    dragged={dragging?.ids.join(",") ?? ""}
+                    onToggleRow={toggleRow}
+                    onEdit={startEditing}
+                    onDone={stopEditing}
+                    onToggleExpanded={toggleExpanded}
+                  />
+                ))}
+              </div>
             </div>
           </div>
         </div>
-      </div>
-      <ColumnMenu table={table} state={state} menu={menu} onClose={closeMenu} />
-      <StatusBar
+        <ColumnMenu table={table} state={state} menu={menu} onClose={closeMenu} />
+        <StatusBar
+          engine={engine}
+          rendered={rowVirtualizer.getVirtualItems().length}
+          columns={window.columns.length}
+        />
+      </main>
+      <Inspector
         engine={engine}
-        rendered={rowVirtualizer.getVirtualItems().length}
-        columns={window.columns.length}
+        table={table}
+        state={state}
+        rules={rules}
+        onRules={setRules}
+        config={config}
+        onConfig={onConfig}
+        tab={tab}
+        onTab={onTab}
       />
     </div>
   );

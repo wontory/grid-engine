@@ -16,6 +16,8 @@ const s = {
   dragged: css({ bg: "bg.primary.subtle", opacity: "0.6" }),
   muted: css({ color: "fg.neutral.muted" }),
   editable: css({ cursor: "text" }),
+  gain: css({ color: "fg.success.default" }),
+  loss: css({ color: "fg.error.default" }),
   groupLabel: css({ gap: "gap.related", cursor: "pointer" }),
   chevron: css({
     display: "inline-flex",
@@ -35,6 +37,10 @@ function format(value: unknown): string {
   if (typeof value === "number") return numberFormat.format(value);
   return value === undefined || value === null ? "" : String(value);
 }
+
+/** Colour of a gain or a loss, for columns that tell them apart. */
+const signClass = (info: ColumnInfo | undefined, value: unknown) =>
+  info?.signed && typeof value === "number" && value !== 0 && (value > 0 ? s.gain : s.loss);
 
 interface BodyCellProps {
   engine: GridEngine<Trade>;
@@ -75,7 +81,7 @@ function BodyCellView(props: BodyCellProps) {
     }
     const value = column.id === row.groupingColumnId ? undefined : row.getValue(column.id);
     return (
-      <div className={cx(className, s.muted)} style={style}>
+      <div className={cx(className, signClass(info, value) || s.muted)} style={style}>
         {format(value)}
       </div>
     );
@@ -109,11 +115,15 @@ function BodyCellView(props: BodyCellProps) {
   }
   return (
     <div
-      className={cx(className, info?.editable && s.editable)}
+      className={cx(className, info?.editable && s.editable, signClass(info, value))}
       style={props.first ? { ...style, paddingInlineStart: 8 + row.depth * 16 } : style}
       onDoubleClick={info?.editable ? () => props.onEdit(row.id, column.id) : undefined}
     >
-      {format(value)}
+      {info?.tones ? (
+        <Badge tone={info.tones[String(value)] ?? "neutral"}>{format(value)}</Badge>
+      ) : (
+        format(value)
+      )}
     </div>
   );
 }

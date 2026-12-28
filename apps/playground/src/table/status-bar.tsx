@@ -4,58 +4,52 @@ import { useEngineQueryState, useEngineVersion } from "@grid-engine/react";
 
 import { css } from "../../styled-system/css/index.js";
 import type { Trade } from "../data/trades";
+import { Badge } from "../ui/badge";
+import { Separator } from "../ui/separator";
 
 const s = {
   status: css({
     display: "flex",
     alignItems: "center",
-    flexWrap: "wrap",
-    gap: "gap.distinct",
+    gap: "gap.related",
+    minHeight: "control.lg",
     paddingInline: "padding.surface",
     paddingBlock: "padding.compact",
     borderBlockStartWidth: "divider",
     borderBlockStartStyle: "solid",
-    borderBlockStartColor: "border.neutral.default",
-    textStyle: "body.s",
+    borderBlockStartColor: "border.neutral.muted",
+    bg: "bg.raised.default",
     color: "fg.neutral.muted",
-    "& > :last-child": { marginInlineStart: "auto" },
+    textStyle: "body.s",
+    whiteSpace: "nowrap",
+    overflow: "hidden",
   }),
+  mono: css({ textStyle: "code", fontVariantNumeric: "tabular-nums" }),
+  hint: css({ marginInlineStart: "auto", color: "fg.neutral.subtle" }),
 };
-
-/** Chromium's non-standard `performance.memory`, when available. */
-function usedHeapMb(): number | undefined {
-  if (!("memory" in performance)) return undefined;
-  const { memory } = performance;
-  if (typeof memory !== "object" || memory === null || !("usedJSHeapSize" in memory))
-    return undefined;
-  return typeof memory.usedJSHeapSize === "number"
-    ? Math.round(memory.usedJSHeapSize / 1048576)
-    : undefined;
-}
 
 function StatusBarView(props: { engine: GridEngine<Trade>; rendered: number; columns: number }) {
   const { engine } = props;
   useEngineVersion(engine);
   const query = useEngineQueryState(engine);
-  const metrics = engine.getMetrics();
-  const heap = usedHeapMb();
+  const running = query.status === "running";
+  const location = query.location ?? "main";
   return (
     <footer className={s.status}>
-      <span>
-        {engine.access.rows.getRootCount().toLocaleString()} of {engine.data.size.toLocaleString()}{" "}
+      <span className={s.mono}>
+        {engine.access.rows.getRootCount().toLocaleString()} / {engine.data.size.toLocaleString()}{" "}
         rows
       </span>
-      <span>
-        Rendered {props.rendered} rows × {props.columns} of {engine.access.columns.getCount()}{" "}
-        columns
+      <Separator orientation="vertical" />
+      <span className={s.mono}>
+        {props.rendered} × {props.columns} rendered
       </span>
-      <span>
-        {query.status === "running"
-          ? `Running on ${query.location ?? "main"}…`
-          : `${metrics.queries.lastTimings.total.toFixed(1)} ms on ${query.location ?? "main"} · ${metrics.queries.lastStrategy}`}
-      </span>
-      {heap !== undefined && <span>JS heap {heap} MB</span>}
-      <span>Double-click a value to edit</span>
+      <Separator orientation="vertical" />
+      <span className={s.mono}>{engine.getMetrics().queries.lastTimings.total.toFixed(1)} ms</span>
+      <Badge tone={running ? "warning" : location === "worker" ? "success" : "neutral"}>
+        {running ? `running on ${location}` : location}
+      </Badge>
+      <span className={s.hint}>Double-click a value to edit</span>
     </footer>
   );
 }

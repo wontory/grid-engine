@@ -12,6 +12,7 @@ import type {
 
 import type { Trade } from "../data/trades";
 import { DESKS, METRIC_COLUMNS, SIDES, SYMBOLS } from "../data/trades";
+import type { BadgeTone } from "../ui/badge";
 import type { Features } from "./features";
 
 export type FilterKind = "text" | "enum" | "number";
@@ -23,6 +24,10 @@ export interface ColumnInfo {
   editable?: boolean;
   groupable?: boolean;
   numeric?: boolean;
+  /** Badge tone per value, for columns shown as badges. */
+  tones?: Readonly<Record<string, BadgeTone>>;
+  /** Gains and losses get their own colours. */
+  signed?: boolean;
 }
 
 declare module "@tanstack/table-core" {
@@ -101,7 +106,19 @@ export const columns: ColumnDef<Features, Trade>[] = [
       true,
       { sortFn: "deskPriority" },
     ),
-    column("side", "Side", 90, { filter: "enum", options: SIDES, groupable: true }, {}, true),
+    column(
+      "side",
+      "Side",
+      90,
+      {
+        filter: "enum",
+        options: SIDES,
+        groupable: true,
+        tones: { buy: "success", sell: "danger" },
+      },
+      {},
+      true,
+    ),
   ]),
   group("trade", "Trade", [
     column("trader", "Trader", 110, { filter: "text", editable: true, groupable: true }, {}, true),
@@ -125,7 +142,7 @@ export const columns: ColumnDef<Features, Trade>[] = [
       "pnl",
       "PnL",
       130,
-      { filter: "number", editable: true, numeric: true },
+      { filter: "number", editable: true, numeric: true, signed: true },
       { aggregationFn: "sum", index: ["sorted", "block"] },
     ),
   ]),

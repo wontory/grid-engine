@@ -218,6 +218,7 @@ function HeaderCellView(props: {
       </span>
       <Button
         variant="ghost"
+        tone={sorted || column.pinned ? "primary" : "neutral"}
         size="xs"
         aria-label={`${label} column menu`}
         onClick={(event) => props.onMenu(column.id, event.currentTarget.getBoundingClientRect())}

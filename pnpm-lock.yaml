@@ -205,6 +205,9 @@ importers:
 
   apps/playground:
     dependencies:
+      '@fontsource/jetbrains-mono':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@fontsource/noto-sans':
         specifier: ^6.0.1
         version: 6.0.1
@@ -232,9 +235,6 @@ importers:
       '@zag-js/menu':
         specifier: 1.49.0
         version: 1.49.0
-      '@zag-js/popover':
-        specifier: 1.49.0
-        version: 1.49.0
       '@zag-js/react':
         specifier: 1.49.0
         version: 1.49.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -242,6 +242,12 @@ importers:
         specifier: 1.49.0
         version: 1.49.0
       '@zag-js/switch':
+        specifier: 1.49.0
+        version: 1.49.0
+      '@zag-js/tabs':
+        specifier: 1.49.0
+        version: 1.49.0
+      '@zag-js/tooltip':
         specifier: 1.49.0
         version: 1.49.0
       lucide:
@@ -813,6 +819,9 @@ packages:
 
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
+
+  '@fontsource/jetbrains-mono@5.3.1':
+    resolution: {integrity: sha512-3OfoLKmS/+uhTMWUhJRlrzkw/1L0fFQ76nMa6KEa4XooF2vI1h8kFIf2G7LOt9GMiYnXWHBfFKwDjrpjqy/5bQ==}
 
   '@fontsource/noto-sans@6.0.1':
     resolution: {integrity: sha512-MuMud34YR/x0j3q3Dq33wpXWpaVkulRICl+RhvGflNs+y8s9+g84YOndv9Tigjwm9LhbqEbjGeJB2d6Ky8++uQ==}
@@ -1654,9 +1663,6 @@ packages:
   '@zag-js/anatomy@1.49.0':
     resolution: {integrity: sha512-rPx7ejfUsrwmLUSZAA+6YECD03CsL/S4iO/DU9Gy9Q9cY2aw9AQ/4dOjRrkWflfkr/PT++52dwHZQ9nRQUfyVw==}
 
-  '@zag-js/aria-hidden@1.49.0':
-    resolution: {integrity: sha512-9+Zh1va7hR6yNe3ZFoHX5qAJ3vl27ZB4YaOfTQgf2ErIlsICXqjLuN7pZIVIWAXpH8oSfIgdH8VP8xCLpIE0yg==}
-
   '@zag-js/checkbox@1.49.0':
     resolution: {integrity: sha512-mKCXCrV4MCewM9e3AFrEBrjm8VG1OxFJ2zllDeGd2B0ALh76EUw/IQhlQpNB1j24nZ47e8n6o/Wlv7dW0N2zng==}
 
@@ -1672,9 +1678,6 @@ packages:
   '@zag-js/dom-query@1.49.0':
     resolution: {integrity: sha512-2Rm9GfwAIzhjZnwfwls0mXiCZdxaRjExb1aYMMo7pmexCxFlE1bIthokpfG6ZtxlG0HKrYqob41pmGQL/S8nBQ==}
 
-  '@zag-js/focus-trap@1.49.0':
-    resolution: {integrity: sha512-yWXwLekagLDBkb3hgCt1uK5XdRFNsUZtjm6d+d6VTlSTt5KzUHy8TxNzvgrgiqusBxbgBxqiFBe77tWRFKNQ2g==}
-
   '@zag-js/focus-visible@1.49.0':
     resolution: {integrity: sha512-7+9u0BSinIvmLu7eRAI6o53gnS7CHVhR8jB5Yceeqt25OVUuATH4/2D43aUFcVzqV0eBvOBiMsjpQg4J4btTWw==}
 
@@ -1683,9 +1686,6 @@ packages:
 
   '@zag-js/menu@1.49.0':
     resolution: {integrity: sha512-tlx50nqJ39RYeC3CZZfeI1gErcRKuwrdYwQ+2NVHVTe2qq6hQJH+2UCwkjclC8mqXa8foS4TSd12btzfyZfyfQ==}
-
-  '@zag-js/popover@1.49.0':
-    resolution: {integrity: sha512-RMt2aTgrwsKh2mLgaoCEQ73q6Mz2nbZ57SeFoK/Tr933TQoCCb1Hf/szNvkS2UvQhh2jPh8il9revBK5dgV6rQ==}
 
   '@zag-js/popper@1.49.0':
     resolution: {integrity: sha512-piGo18LImdILc1T0iKbbYj8vOagozjDKWJdknwxcpRHA35VwDRigzq5raasNwSvwDszTHtxx0HGvQSiwkAWVTg==}
@@ -1699,9 +1699,6 @@ packages:
   '@zag-js/rect-utils@1.49.0':
     resolution: {integrity: sha512-hd585LNxFU6RSBZWvCpYBwzjuojaO1tm9MRkQHcF8zsMl/sy/0yl09BdwypUuOK//aUuw0k+21EcNQ/PKuErGg==}
 
-  '@zag-js/remove-scroll@1.49.0':
-    resolution: {integrity: sha512-Fdrfr5qy2ICIOMiTNJA9M+oOU30BgqBUcIq3/hSdKVA3tdhAaFchMOs14YoK24uHifKwjwbvizhlLxoGtxq5Tw==}
-
   '@zag-js/select@1.49.0':
     resolution: {integrity: sha512-VwuKkTVu3jSh+cToBFgIqn4q0O32y/wpI1Gf1B0I/Ftv1bHm9THLsiOt+G5NGroVmqSnY8CT5acsu00k+z61Yw==}
 
@@ -1710,6 +1707,12 @@ packages:
 
   '@zag-js/switch@1.49.0':
     resolution: {integrity: sha512-B6IocYNLsDxSsMdrm+hRxwvr0aYgLAxamXFJbVnqnW66gl93ZOKUipKNwsLL6uuD77etpF+R/WcNvF42U/Ev8A==}
+
+  '@zag-js/tabs@1.49.0':
+    resolution: {integrity: sha512-6L7CliIS2RRyJfbiX4mDduBUbek9+SCo8gE0yzpTGMok4SKsWyG3XXHPnVpCzJEgqXKqLu03Jw0I+ehSpA/KyA==}
+
+  '@zag-js/tooltip@1.49.0':
+    resolution: {integrity: sha512-f8NV047/Ei7wIC/f/GWyKQYWP4rkJnJ17Vtezt/5ksLzBB7aBxFmDLMdBHQQn120R9TLp6PTjsgZVeu9CxWwqw==}
 
   '@zag-js/types@1.49.0':
     resolution: {integrity: sha512-u8L8Y71dUbOpWiFJj2nIpt5AQqHERioOSK574nOX35YaLSVMwg77za2DmdNso0CHIAcCq91+4gGLlQRzz9TeLg==}
@@ -3083,6 +3086,8 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
+  '@fontsource/jetbrains-mono@5.3.1': {}
+
   '@fontsource/noto-sans@6.0.1': {}
 
   '@jridgewell/sourcemap-codec@1.6.0': {}
@@ -3654,10 +3659,6 @@ snapshots:
 
   '@zag-js/anatomy@1.49.0': {}
 
-  '@zag-js/aria-hidden@1.49.0':
-    dependencies:
-      '@zag-js/dom-query': 1.49.0
-
   '@zag-js/checkbox@1.49.0':
     dependencies:
       '@zag-js/anatomy': 1.49.0
@@ -3686,10 +3687,6 @@ snapshots:
     dependencies:
       '@zag-js/types': 1.49.0
 
-  '@zag-js/focus-trap@1.49.0':
-    dependencies:
-      '@zag-js/dom-query': 1.49.0
-
   '@zag-js/focus-visible@1.49.0':
     dependencies:
       '@zag-js/dom-query': 1.49.0
@@ -3711,19 +3708,6 @@ snapshots:
       '@zag-js/types': 1.49.0
       '@zag-js/utils': 1.49.0
 
-  '@zag-js/popover@1.49.0':
-    dependencies:
-      '@zag-js/anatomy': 1.49.0
-      '@zag-js/aria-hidden': 1.49.0
-      '@zag-js/core': 1.49.0
-      '@zag-js/dismissable': 1.49.0
-      '@zag-js/dom-query': 1.49.0
-      '@zag-js/focus-trap': 1.49.0
-      '@zag-js/popper': 1.49.0
-      '@zag-js/remove-scroll': 1.49.0
-      '@zag-js/types': 1.49.0
-      '@zag-js/utils': 1.49.0
-
   '@zag-js/popper@1.49.0':
     dependencies:
       '@floating-ui/dom': 1.8.0
@@ -3740,10 +3724,6 @@ snapshots:
       react-dom: 19.3.1(react@19.3.1)
 
   '@zag-js/rect-utils@1.49.0': {}
-
-  '@zag-js/remove-scroll@1.49.0':
-    dependencies:
-      '@zag-js/dom-query': 1.49.0
 
   '@zag-js/select@1.49.0':
     dependencies:
@@ -3767,6 +3747,24 @@ snapshots:
       '@zag-js/core': 1.49.0
       '@zag-js/dom-query': 1.49.0
       '@zag-js/focus-visible': 1.49.0
+      '@zag-js/types': 1.49.0
+      '@zag-js/utils': 1.49.0
+
+  '@zag-js/tabs@1.49.0':
+    dependencies:
+      '@zag-js/anatomy': 1.49.0
+      '@zag-js/core': 1.49.0
+      '@zag-js/dom-query': 1.49.0
+      '@zag-js/types': 1.49.0
+      '@zag-js/utils': 1.49.0
+
+  '@zag-js/tooltip@1.49.0':
+    dependencies:
+      '@zag-js/anatomy': 1.49.0
+      '@zag-js/core': 1.49.0
+      '@zag-js/dom-query': 1.49.0
+      '@zag-js/focus-visible': 1.49.0
+      '@zag-js/popper': 1.49.0
       '@zag-js/types': 1.49.0
       '@zag-js/utils': 1.49.0
 

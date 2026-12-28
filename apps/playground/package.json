@@ -10,6 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource/jetbrains-mono": "^5.3.1",
     "@fontsource/noto-sans": "^6.0.1",
     "@grid-engine/adapter-tanstack-table": "workspace:*",
     "@grid-engine/adapter-tanstack-virtual": "workspace:*",
@@ -19,10 +20,11 @@
     "@tanstack/react-virtual": "^3.14.29",
     "@zag-js/checkbox": "1.49.0",
     "@zag-js/menu": "1.49.0",
-    "@zag-js/popover": "1.49.0",
     "@zag-js/react": "1.49.0",
     "@zag-js/select": "1.49.0",
     "@zag-js/switch": "1.49.0",
+    "@zag-js/tabs": "1.49.0",
+    "@zag-js/tooltip": "1.49.0",
     "lucide": "1.47.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

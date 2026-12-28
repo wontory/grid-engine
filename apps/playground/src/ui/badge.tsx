@@ -70,8 +70,10 @@ const badgeRecipe = sva({
   defaultVariants: { size: "md" },
 });
 
+export type BadgeTone = "neutral" | "info" | "success" | "warning" | "danger";
+
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
-  tone?: "neutral" | "info" | "success" | "warning" | "danger";
+  tone?: BadgeTone;
   size?: ControlSize;
 }
 

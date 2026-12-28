@@ -5,7 +5,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import type { Trade } from "../data/trades";
 import type { Features } from "./features";
 
-/** Engine-mode options the playground can switch on (see the toolbar's Rules menu). */
+/** Engine-mode options the playground can switch on (see the inspector's Rules tab). */
 export interface Rules {
   /** OR rule through `engineCustomFilters`: large trades or big losses. */
   largeOrLoss: boolean;

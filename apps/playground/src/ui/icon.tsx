@@ -6,12 +6,13 @@ import {
   Check,
   ChevronRight,
   ChevronsUpDown,
-  Columns3,
   EllipsisVertical,
-  Layers,
   Minus,
   Moon,
+  Pause,
+  Play,
   Sun,
+  Trash2,
 } from "lucide";
 import { createElement } from "react";
 
@@ -23,9 +24,10 @@ export const icons = {
   sortAsc: ArrowUp,
   sortDesc: ArrowDown,
   sortable: ArrowUpDown,
-  columns: Columns3,
   more: EllipsisVertical,
-  group: Layers,
+  play: Play,
+  pause: Pause,
+  remove: Trash2,
   light: Sun,
   dark: Moon,
 };
@@ -40,7 +42,7 @@ export function Icon({ icon, className }: { icon: IconNode; className?: string }
       height="1em"
       fill="none"
       stroke="currentColor"
-      strokeWidth={2}
+      strokeWidth={1.75}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden

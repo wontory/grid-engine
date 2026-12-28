@@ -2,12 +2,12 @@ import { useState } from "react";
 
 import { css } from "../styled-system/css/index.js";
 import { DataTable } from "./table/DataTable";
-import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Icon, icons } from "./ui/icon";
 import { Select } from "./ui/select";
-import { Switch } from "./ui/switch";
+import { Separator } from "./ui/separator";
 import { ThemeProvider, useTheme } from "./ui/theme";
+import { Tooltip } from "./ui/tooltip";
 
 export interface Config {
   rows: number;
@@ -19,64 +19,93 @@ const SIZES = [10_000, 200_000, 1_000_000].map((n) => ({
   label: `${n.toLocaleString()} rows`,
 }));
 
-const shell = css({
-  display: "flex",
-  flexDirection: "column",
-  height: "full",
-  bg: "bg.canvas.default",
-  color: "fg.neutral.default",
-  textStyle: "body.m",
-});
-
-const appBar = css({
-  display: "flex",
-  alignItems: "center",
-  gap: "gap.distinct",
-  paddingInline: "padding.surface",
-  paddingBlock: "padding.control",
-  borderBlockEndWidth: "divider",
-  borderBlockEndStyle: "solid",
-  borderBlockEndColor: "border.neutral.default",
-  bg: "bg.raised.default",
-});
-
-const title = css({ display: "flex", alignItems: "center", gap: "gap.related", flex: "1" });
+const s = {
+  app: css({
+    display: "flex",
+    flexDirection: "column",
+    height: "fill",
+    bg: "bg.canvas.default",
+    color: "fg.neutral.default",
+    textStyle: "body.m",
+  }),
+  header: css({
+    display: "flex",
+    alignItems: "center",
+    gap: "gap.distinct",
+    minHeight: "control.xl",
+    paddingInlineStart: "padding.surface",
+    paddingInlineEnd: "padding.control",
+    paddingBlock: "padding.compact",
+    borderBlockEndWidth: "divider",
+    borderBlockEndStyle: "solid",
+    borderBlockEndColor: "border.neutral.muted",
+    bg: "bg.raised.default",
+  }),
+  title: css({
+    display: "flex",
+    alignItems: "baseline",
+    gap: "gap.inline",
+    margin: "padding.none",
+    textStyle: "title.s",
+    whiteSpace: "nowrap",
+  }),
+  subtitle: css({ textStyle: "body.s", color: "fg.neutral.subtle" }),
+  source: css({ flex: "[0 0 200px]" }),
+  detail: css({
+    minWidth: "0",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    textStyle: "body.s",
+    color: "fg.neutral.subtle",
+  }),
+  spacer: css({ flex: "1" }),
+};
 
 export function App() {
   const [config, setConfig] = useState<Config>({ rows: 200_000, worker: true });
+  const [tab, setTab] = useState("view");
   const [theme, setTheme] = useTheme();
+  const nextTheme = theme === "light" ? "dark" : "light";
+  const themeLabel = nextTheme === "light" ? "Light theme" : "Dark theme";
   return (
     <ThemeProvider theme={theme}>
-      <div className={shell}>
-        <header className={appBar}>
-          <div className={title}>
-            <span className={css({ textStyle: "title.s" })}>Grid Engine</span>
-            <span className={css({ color: "fg.neutral.muted", textStyle: "body.s" })}>
-              TanStack Table v9 · TanStack Virtual
-            </span>
-            <Badge size="sm">Playground</Badge>
+      <div className={s.app}>
+        <header className={s.header}>
+          <h1 className={s.title}>
+            Grid Engine <span className={s.subtitle}>Playground</span>
+          </h1>
+          <Separator orientation="vertical" />
+          <div className={s.source}>
+            <Select
+              aria-label="Rows"
+              options={SIZES}
+              value={String(config.rows)}
+              onValueChange={(value) => setConfig({ ...config, rows: Number(value) })}
+            />
           </div>
-          <Select
-            aria-label="Rows"
-            options={SIZES}
-            value={String(config.rows)}
-            onValueChange={(value) => setConfig({ ...config, rows: Number(value) })}
-          />
-          <Switch
-            checked={config.worker}
-            onCheckedChange={(worker) => setConfig({ ...config, worker })}
-          >
-            Web Worker
-          </Switch>
-          <Button
-            variant="ghost"
-            aria-label={theme === "light" ? "Dark theme" : "Light theme"}
-            onClick={() => setTheme(theme === "light" ? "dark" : "light")}
-          >
-            <Icon icon={theme === "light" ? icons.dark : icons.light} />
-          </Button>
+          <span className={s.detail}>TanStack Table v9 · TanStack Virtual</span>
+          <span className={s.spacer} />
+          <Tooltip placement="bottom" content={themeLabel}>
+            {(trigger) => (
+              <Button
+                {...trigger}
+                variant="ghost"
+                aria-label={themeLabel}
+                onClick={() => setTheme(nextTheme)}
+              >
+                <Icon icon={theme === "dark" ? icons.dark : icons.light} />
+              </Button>
+            )}
+          </Tooltip>
         </header>
-        <DataTable key={`${config.rows}:${config.worker}`} config={config} />
+        <DataTable
+          key={`${config.rows}:${config.worker}`}
+          config={config}
+          onConfig={setConfig}
+          tab={tab}
+          onTab={setTab}
+        />
       </div>
     </ThemeProvider>
   );
