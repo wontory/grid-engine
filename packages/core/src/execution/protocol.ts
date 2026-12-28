@@ -72,16 +72,28 @@ export type FromWorkerMessage =
   | { type: 'error'; id: string; message: string }
   | { type: 'cancelled'; id: string };
 
-/** The part of a `MessageEvent` the engine reads. Payloads are validated, never trusted. */
+/**
+ * The part of a `MessageEvent` or `ErrorEvent` the engine reads. Payloads are validated, never
+ * trusted.
+ */
 export interface WorkerMessageEvent {
-  readonly data: unknown;
+  readonly type?: string;
+  readonly data?: unknown;
+  /** What went wrong, on `error` events; missing when the script could not be loaded. */
+  readonly message?: string;
 }
 
-/** Minimal structural type satisfied by `Worker`, `MessagePort` and the inline worker. */
+/**
+ * Minimal structural type satisfied by `Worker`, `MessagePort` and the inline worker. An `error`
+ * event means the worker is broken: the engine stops using it and runs on the main thread.
+ */
 export interface WorkerLike {
   postMessage(message: unknown, transfer?: Transferable[]): void;
-  addEventListener(type: 'message', listener: (event: WorkerMessageEvent) => void): void;
-  removeEventListener(type: 'message', listener: (event: WorkerMessageEvent) => void): void;
+  addEventListener(type: 'message' | 'error', listener: (event: WorkerMessageEvent) => void): void;
+  removeEventListener(
+    type: 'message' | 'error',
+    listener: (event: WorkerMessageEvent) => void,
+  ): void;
   terminate?(): void;
 }
 

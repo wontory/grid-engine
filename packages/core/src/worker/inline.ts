@@ -34,8 +34,8 @@ export function createInlineWorker(
 
   return {
     postMessage: (message) => deliver(toWorker, message),
-    addEventListener: (_type, listener) => {
-      fromWorker.add(listener);
+    addEventListener: (type, listener) => {
+      if (type === 'message') fromWorker.add(listener);
     },
     removeEventListener: (_type, listener) => {
       fromWorker.delete(listener);

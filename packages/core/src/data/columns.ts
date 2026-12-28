@@ -1,5 +1,6 @@
 import type { ColumnId, EngineColumn, IndexKind } from '../types';
 import { createKeyAccessor, rootField } from '../utils/path';
+import { stableSignature } from '../utils/signature';
 import type { RowRecord } from './record';
 
 export interface CompiledColumn<TData> {
@@ -12,7 +13,7 @@ export interface CompiledColumn<TData> {
   readonly keyed: boolean;
   readonly indexes: ReadonlySet<IndexKind>;
   readonly implicit: boolean;
-  /** Increments when the column's values may have changed. */
+  /** Increments when the column's values, or the results computed from them, may have changed. */
   version: number;
 }
 
@@ -22,6 +23,20 @@ function sameAccessor<TData>(a: EngineColumn<TData>, b: EngineColumn<TData>): bo
     a.accessorFn === b.accessorFn &&
     String(a.dependsOn ?? '') === String(b.dependsOn ?? '')
   );
+}
+
+/** Whether both definitions sort, filter and aggregate alike. Functions compare by identity. */
+function sameProcessing<TData>(a: EngineColumn<TData>, b: EngineColumn<TData>): boolean {
+  const signature = (def: EngineColumn<TData>) =>
+    stableSignature([
+      def.sortingFn,
+      def.workerSort,
+      def.sortUndefined,
+      def.filterFn,
+      def.aggregationFn,
+      def.globalFilter,
+    ]);
+  return signature(a) === signature(b);
 }
 
 function compile<TData>(
@@ -66,8 +81,9 @@ export class ColumnRegistry<TData> {
   }
 
   /**
-   * Replaces the definitions. Returns the ids whose values may have changed (accessor changed,
-   * added or removed), so dependent caches can be invalidated.
+   * Replaces the definitions. Returns the ids whose values or results may have changed (added,
+   * removed, or read, sorted, filtered or aggregated differently), so dependent caches can be
+   * invalidated.
    */
   define(defs: readonly EngineColumn<TData>[]): Set<ColumnId> {
     const changed = new Set<ColumnId>();
@@ -77,7 +93,12 @@ export class ColumnRegistry<TData> {
       if (next.has(def.id)) continue;
       const previous = this.byId.get(def.id);
       let compiled: CompiledColumn<TData>;
-      if (previous && !previous.implicit && sameAccessor(previous.def, def)) {
+      if (
+        previous &&
+        !previous.implicit &&
+        sameAccessor(previous.def, def) &&
+        sameProcessing(previous.def, def)
+      ) {
         compiled = { ...compile(def, previous.version, false) };
       } else {
         compiled = compile(def, this.nextVersion(), false);

@@ -46,6 +46,8 @@ import { startWorkerRuntime } from '@grid-engine/core/worker';
 startWorkerRuntime();
 ```
 
+If the worker fails to load, the error goes to `onError` and queries run on the main thread.
+
 ## Data (`engine.data`)
 
 | Method | Description |

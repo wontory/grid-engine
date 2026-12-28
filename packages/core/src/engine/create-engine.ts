@@ -48,7 +48,10 @@ import { Metrics } from './metrics';
 // ---------------------------------------------------------------------------------------------
 
 export interface ExecutionOptions {
-  /** Creates the Web Worker used for large filter/sort runs. */
+  /**
+   * Creates the Web Worker used for large filter/sort runs. If it fails to load, the error is
+   * reported and queries run on the main thread.
+   */
   worker?: () => WorkerLike;
   /** Rows from which worker execution is used. Default 50,000. */
   workerThreshold?: number;
@@ -305,7 +308,7 @@ export function createGridEngine<TData, TDetail = unknown>(
   const subscriptions = new SubscriptionHub<TData>(store, columns, metrics);
   const scheduler = new Scheduler(options.execution?.scheduler);
   const worker = options.execution?.worker
-    ? new WorkerExecutor<TData>(ctx, options.execution.worker)
+    ? new WorkerExecutor<TData>(ctx, options.execution.worker, (error) => reportError(error))
     : undefined;
 
   let query: NormalizedQuery<TData> = normalizeQuery(options.query ?? {});

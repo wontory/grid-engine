@@ -401,3 +401,110 @@ describe('runs that end early', () => {
     expect(errors).toHaveLength(1);
   });
 });
+
+describe('a column that changes how it is processed', () => {
+  interface Item {
+    id: number;
+    value: number;
+  }
+  const items: Item[] = Array.from({ length: 10 }, (_, id) => ({ id, value: id }));
+  const ascending = (a: unknown, b: unknown) => Number(a) - Number(b);
+  const descending = (a: unknown, b: unknown) => Number(b) - Number(a);
+
+  it('sorts again when only sortingFn changes', () => {
+    const engine = createGridEngine<Item>({
+      data: items,
+      columns: [{ id: 'value', accessorKey: 'value', sortingFn: ascending }],
+      query: { sorting: [{ columnId: 'value' }] },
+    });
+    expect(visibleIds(engine)[0]).toBe(0);
+    engine.access.columns.setColumns([
+      { id: 'value', accessorKey: 'value', sortingFn: descending },
+    ]);
+    expect(visibleIds(engine)[0]).toBe(9);
+  });
+
+  it('filters again when only filterFn changes', () => {
+    const engine = createGridEngine<Item>({
+      data: items,
+      columns: [{ id: 'value', accessorKey: 'value', filterFn: (value) => Number(value) < 3 }],
+      query: { filters: [{ columnId: 'value', value: true }] },
+    });
+    expect(engine.access.rows.getCount()).toBe(3);
+    engine.access.columns.setColumns([
+      { id: 'value', accessorKey: 'value', filterFn: (value) => Number(value) < 5 },
+    ]);
+    expect(engine.access.rows.getCount()).toBe(5);
+  });
+
+  it('aggregates again when only aggregationFn changes', () => {
+    const engine = createGridEngine<Item & { group: string }>({
+      data: items.map((item) => ({ ...item, group: 'a' })),
+      columns: [{ id: 'value', accessorKey: 'value', aggregationFn: 'sum' }],
+      query: { grouping: ['group'] },
+    });
+    expect(engine.access.cells.getValueAt(0, 0)).toBe(45);
+    engine.access.columns.setColumns([{ id: 'value', accessorKey: 'value', aggregationFn: 'max' }]);
+    expect(engine.access.cells.getValueAt(0, 0)).toBe(9);
+  });
+
+  it('keeps the result when nothing that affects it changes', () => {
+    const column = { id: 'value', accessorKey: 'value', sortingFn: ascending };
+    const engine = createGridEngine<Item>({
+      data: items,
+      columns: [column],
+      query: { sorting: [{ columnId: 'value' }] },
+    });
+    const runs = engine.getMetrics().queries.full;
+    engine.access.columns.setColumns([{ ...column, size: 80, meta: { label: 'Value' } }]);
+    expect(engine.getMetrics().queries.full).toBe(runs);
+  });
+});
+
+describe('a worker that fails', () => {
+  /** A worker whose script never loads: it swallows messages, then fires `error`. */
+  function brokenWorker() {
+    const listeners = new Map<string, (event: { type: string; data?: unknown }) => void>();
+    return {
+      fail: () => listeners.get('error')?.({ type: 'error' }),
+      worker: {
+        postMessage: () => undefined,
+        addEventListener: (type: string, listener: (event: { data?: unknown }) => void) => {
+          listeners.set(type, listener);
+        },
+        removeEventListener: (type: string) => {
+          listeners.delete(type);
+        },
+      },
+    };
+  }
+  const query: EngineQuery<Person> = { sorting: [{ columnId: 'name' }] };
+
+  it('answers the running query on the main thread and reports the failure once', async () => {
+    const errors: unknown[] = [];
+    const { worker, fail } = brokenWorker();
+    const engine = createGridEngine<Person>({
+      data: makePeople(2000),
+      execution: { worker: () => worker, workerThreshold: 1000 },
+      onError: (error) => errors.push(error),
+    });
+    const run = engine.query.execute(query);
+    fail();
+    await expect(run).resolves.toMatchObject({ location: 'main' });
+    expect(engine.access.rows.getCount()).toBe(2000);
+    expect(engine.query.getState().status).toBe('idle');
+    expect(errors).toHaveLength(1);
+    expect(isGridEngineError(errors[0], 'WORKER')).toBe(true);
+  });
+
+  it('is not used again', async () => {
+    const { worker, fail } = brokenWorker();
+    const engine = createGridEngine<Person>({
+      data: makePeople(2000),
+      execution: { worker: () => worker, workerThreshold: 1000 },
+      onError: () => undefined,
+    });
+    fail();
+    await expect(engine.query.execute(query)).resolves.toMatchObject({ location: 'main' });
+  });
+});

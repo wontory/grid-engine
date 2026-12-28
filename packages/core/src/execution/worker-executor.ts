@@ -66,14 +66,17 @@ export class WorkerExecutor<TData> {
   private epoch = -1;
   private contextKey: string | undefined;
   private seq = 0;
-  private destroyed = false;
+  /** Set once the engine was destroyed or the worker failed; nothing runs there any more. */
+  private stopped = false;
 
   constructor(
     private readonly ctx: EngineContext<TData>,
     createWorker: () => WorkerLike,
+    private readonly onFailure: (error: GridEngineError) => void,
   ) {
     this.worker = createWorker();
     this.worker.addEventListener('message', this.onMessage);
+    this.worker.addEventListener('error', this.onError);
   }
 
   /** The worker's share of a query, or `undefined` when nothing of it can run there. */
@@ -82,7 +85,7 @@ export class WorkerExecutor<TData> {
     filter: CompiledFilter<TData>,
     sort: CompiledSort<TData>,
   ): WorkerPlan<TData> | undefined {
-    if (this.destroyed || this.ctx.store.hasTree) return undefined;
+    if (this.stopped || this.ctx.store.hasTree) return undefined;
     const parts: FilterPart<TData>[] = [];
     const residual: FilterPart<TData>[] = [];
     for (const part of filter.parts) {
@@ -112,7 +115,7 @@ export class WorkerExecutor<TData> {
     plan: WorkerPlan<TData>,
     signal?: AbortSignal,
   ): Promise<WorkerQueryResult> {
-    if (this.destroyed)
+    if (this.stopped)
       return Promise.reject(new GridEngineError('DESTROYED', 'The worker was terminated.'));
     const { store } = this.ctx;
     const needed = new Set<string>();
@@ -226,7 +229,10 @@ export class WorkerExecutor<TData> {
 
   /** Mirrors a committed change set into the replica. */
   onCommit(changes: ChangeSet<TData>): void {
-    if (this.destroyed || this.epoch === -1) return;
+    if (this.stopped || this.epoch === -1) {
+      this.forgetSlots();
+      return;
+    }
     const { store } = this.ctx;
     if (changes.reset || changes.reordered || this.epoch !== store.slotEpoch) {
       this.forgetSlots();
@@ -283,11 +289,17 @@ export class WorkerExecutor<TData> {
   }
 
   destroy(): void {
-    this.destroyed = true;
+    if (this.stopped) return;
+    this.stop();
     for (const pending of this.pending.values())
       pending.reject(new GridEngineError('DESTROYED', 'The engine was destroyed.'));
     this.pending.clear();
+  }
+
+  private stop(): void {
+    this.stopped = true;
     this.worker.removeEventListener('message', this.onMessage);
+    this.worker.removeEventListener('error', this.onError);
     this.worker.terminate?.();
   }
 
@@ -405,6 +417,18 @@ export class WorkerExecutor<TData> {
   private post(message: ToWorkerMessage, transfer?: Transferable[]): void {
     this.worker.postMessage(message, transfer);
   }
+
+  /** The script did not load, or it threw and its replica can no longer be trusted. */
+  private readonly onError = (event: WorkerMessageEvent): void => {
+    // A custom worker may call every listener for messages as well.
+    if (event.type !== 'error' || this.stopped) return;
+    this.stop();
+    // Stale queries are answered on the main thread; the failure itself is reported once.
+    this.rejectPending('The worker failed.');
+    this.onFailure(
+      new GridEngineError('WORKER', event.message || 'The worker script could not be loaded.'),
+    );
+  };
 
   private readonly onMessage = (event: WorkerMessageEvent): void => {
     const message: unknown = event.data;
