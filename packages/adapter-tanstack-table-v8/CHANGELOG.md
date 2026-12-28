@@ -1,5 +1,12 @@
 # @grid-engine/adapter-tanstack-table-v8
 
+## 0.3.3
+
+### Patch Changes
+
+- Updated dependencies [[`f218df4`](https://github.com/wontory/grid-engine/commit/f218df437c313db2337fa1fcbd0210b08ab05832)]:
+  - @grid-engine/core@0.3.3
+
 ## 0.3.2
 
 ### Patch Changes
