@@ -1,4 +1,17 @@
-# API overview
+# Grid Engine guide
+
+The full API by topic, beyond the [quick start](../README.md#quick-start). For how it works inside, see [Architecture](architecture.md).
+
+- [Creating an engine](#creating-an-engine)
+- [Data (`engine.data`)](#data-enginedata)
+- [Query (`engine.query`)](#query-enginequery)
+- [Access (`engine.access`)](#access-engineaccess)
+- [Expansion (`engine.expansion`)](#expansion-engineexpansion)
+- [Remote data](#remote-data)
+- [Execution, lifecycle, and observability](#execution-lifecycle-and-observability)
+- [Errors](#errors)
+- [Adapters](#adapters)
+- [Limitations](#limitations)
 
 ## Creating an engine
 
@@ -30,7 +43,7 @@ Worker file:
 ```ts
 // engine.worker.ts
 import { startWorkerRuntime } from "@grid-engine/core/worker";
-startWorkerRuntime(self as never);
+startWorkerRuntime();
 ```
 
 ## Data (`engine.data`)
@@ -139,3 +152,16 @@ Use `isAbortLike(error)` to filter out cancelled and superseded work.
 - Identifying group and detail rows: `getEngineRowKind(row.original)`, `getEngineRowView(row.original)`
 - TanStack Virtual: `useEngineRowVirtualizer`, `useEngineColumnVirtualizer`, `useEngineGrid`, or `rowVirtualizerOptions`, `columnVirtualizerOptions`, `bindVirtualizer`, `getGridWindow`
 - React: `useGridEngine`, `createGridEngineContext`, `useEngineVersion`, `useEngineSnapshot`, `useEngineRowCount`, `useEngineRow`, `useEngineRowAt`, `useEngineCell`, `useEngineQuery`, `useEngineQueryState`, `useEngineChildrenState`, `useEngineDetailState`
+
+## Limitations
+
+- **Trees and groups**: grouping covers root rows only, so tree children are not part of group aggregates.
+- **Tree filters** run again in full on every change, on the main thread.
+- **Group rows in engine mode** have empty `subRows`. Render them with `row.getIsGrouped()` and `cell.getValue()`.
+- **Snapshots** cover the rows visible in the result. `getById` on any other row returns its current value, and range mode always reads the current data.
+- **Sums and means** are updated by difference, so floating-point error can build up. Rebuilding the group resets it.
+- **Remote grouping**: which row belongs to which group is decided locally. Only aggregate values can come from the server (`FetchResult.aggregates`).
+- **The worker** handles filters and sorts. Grouping, aggregates and queries on `Date` columns run on the main thread, in time slices.
+- **Editing a sorted column** copies the result array, about 2 ms for 100K rows and 58 ms for 1M rows.
+- **First grouping** is slower than a hand-written single pass. Later edits recompute only the groups they touch ([benchmarks](benchmarks/README.md)).
+- **An error in a nested batch** undoes only the change of that call, and the outer batch is then recomputed in full.

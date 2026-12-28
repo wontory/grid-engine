@@ -3,9 +3,13 @@
 TanStack Table **v8** integration for Grid Engine. For v9 use
 [`@grid-engine/adapter-tanstack-table`](../adapter-tanstack-table).
 
+Part of [Grid Engine](https://github.com/wontory/grid-engine): a data engine that cuts the cost of storing, processing and querying data in large data grids, under TanStack Table and TanStack Virtual.
+
 ```bash
 pnpm add @grid-engine/core @grid-engine/adapter-tanstack-table-v8 @tanstack/react-table@8
 ```
+
+## React
 
 ```tsx
 import { useEngineTable } from "@grid-engine/adapter-tanstack-table-v8/react";
@@ -15,6 +19,8 @@ function Orders() {
   return table.getRowModel().rows.map((row) => <OrderRow key={row.id} row={row} />);
 }
 ```
+
+## Modes
 
 - `mode: "engine"` (default): `getCoreRowModel` reads the engine result and the table's processing
   is turned off with the `manual*` options.
@@ -26,7 +32,9 @@ v8 always carries pagination state (page size 10), so the engine paginates only 
 useEngineTable(engine, { columns, processing: { pagination: true } });
 ```
 
-Without React, call the function returned by `createTableSync(engine, table)` after each state
+## Framework-free
+
+Call the function returned by `createTableSync(engine, table)` after each state
 change (for example from `onStateChange`), and build the columns with
 `withEngineAccessors(columns, engine, { defaultColumn, sortDescFirst })` when the table sets those
 options: it fills a `filterFn` and a first sort direction only where neither the column,
@@ -185,3 +193,16 @@ time-sliced runs) still deliver results in a later render.
   (first-row type check) is not applied; pass your own to `engineFunctions`.
 - Each custom stage reads every row through an engine row: about 2–3× the cost of a built-in
   operator (see `docs/benchmarks/README.md`).
+
+## Column options
+
+```ts
+{ accessorKey: 'amount', meta: { engine: { index: ['sorted', 'block'], aggregationFn: 'sum' } } }
+```
+
+Group and detail rows: `getEngineRowKind(row.original)` / `getEngineRowView(row.original)`.
+Group rows have no `subRows`; render them with `row.getIsGrouped()` and `cell.getValue()`.
+
+Documentation, examples and the demo: https://github.com/wontory/grid-engine
+
+MIT License

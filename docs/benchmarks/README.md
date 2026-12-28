@@ -9,7 +9,7 @@ NODE_OPTIONS="--expose-gc --max-old-space-size=12288" pnpm bench   # includes me
 Results are written to `benchmarks/results/latest.md` and `latest.json` (not committed).
 Times are medians of repeated runs on the main thread. Scenarios live in [`benchmarks/src/run.ts`](../../benchmarks/src/run.ts).
 
-- Raw results: [2026-11-30 full](2026-11-30-full.md), [quick run before optimization](2026-11-30-quick-before-optimization.md)
+- Raw results: [2026-11-30 full](2026-11-30-full.md)
 - Environment: Node 26.13.1, Intel i7-10700 (16 threads), 64 GB
 - A rerun on 2026-12-01 (Node 26.14.0, no engine changes) reproduced these figures within run-to-run noise.
 
@@ -21,7 +21,7 @@ Times are medians of repeated runs on the main thread. Scenarios live in [`bench
 | Return to the same query                |                    native 7.9 ms |      1.6 ms | Cache hit                                                        |
 | Edit 1 row (filter/sort column)         |          native recompute 7.4 ms |      1.9 ms | Incremental merge                                                |
 | Edit 1 row (unrelated column)           |          native recompute 7.4 ms |     0.05 ms | Cache stays valid                                                |
-| Group + aggregate, first run            |                   native 12.4 ms |     46.5 ms | Engine is slower ([limitations](../status.md))                   |
+| Group + aggregate, first run            |                   native 12.4 ms |     46.5 ms | Engine is slower ([limitations](../guide.md#limitations))        |
 | Edit 1 row while grouped                |                                — |     0.43 ms | Partition reuse + delta                                          |
 | TanStack v9 sort change (100-row page)  |         default row model 251 ms |      8.3 ms | 30×                                                              |
 | TanStack v9 edit 1 row                  |         default row model 413 ms |     10.3 ms | 40×                                                              |
@@ -106,15 +106,3 @@ the fallback path for inline functions).
 - **The first run is slower than a native array.** In exchange, the engine provides row identity, snapshots, per-stage caches, and index maintenance. The gains come from repeated queries and data changes.
 - **The TanStack Table path** shows the largest difference. The default row model recreates every row object and processes every row whenever data changes. The engine path creates only the rows of the result (page) and reuses unchanged row objects.
 - **2D virtualization** helps more as columns grow (1.7× at 50 columns, 17× at 500 columns).
-
-## Before and after Phase 7 optimization (100K rows)
-
-| Scenario                           |    Before |    After | What changed                                                                    |
-| ---------------------------------- | --------: | -------: | ------------------------------------------------------------------------------- |
-| Filter + sort full scan            |   21.0 ms |  15.4 ms | slot→record array, comparators specialized per key type                         |
-| Edit 1 row while grouped           |   33.8 ms |  0.47 ms | Partition reuse, compute only dirty groups                                      |
-| Full group run                     |   95.5 ms |  47.4 ms | Merge child aggregates, remove array allocation, create row→group lazily        |
-| v8 + engine sort change            |  643.7 ms |  88.8 ms | Row object reuse keyed by data, depth, and parent                               |
-| v9 playground sort click long task | 78–335 ms | 74–99 ms | Precompute `sortDescFirst` (TanStack auto inference builds the whole row model) |
-
-"Before" values come from a quick run on the same machine. The index path was slower than a scan for a filter with 25% selectivity, so it is now used only when candidates are under 1/8 of all rows (which is why the index scenario in the table above is `filter:scan`). Selective filters that do choose an index are verified by the planner tests in `query.test.ts`.

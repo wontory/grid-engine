@@ -104,3 +104,12 @@ normalize → filter → sort → group/aggregate → flatten(expansion, detail 
 | data, versions, query execution state, loading state, cache, indexes                                | Engine           |
 
 The adapter only maps table state to the engine query and column layout. It does not reimplement table features.
+
+## Design decisions
+
+- **Rows are immutable records in a Map plus a slot array.** Ids resolve in O(1), your own objects come back unchanged, and a result being rendered can't be corrupted by a later edit. Columnar storage filters numbers faster but doesn't fit arbitrary row objects, so only the worker keeps a columnar copy. The price is one new object per update.
+- **Caches are checked by column version, not cleared on every edit.** Editing a column that is neither filtered nor sorted leaves everything valid. A derived column without `dependsOn` counts as reading every field.
+- **TanStack Table is extended only through its public API.** Its default row model rebuilds every row when the data changes. The adapters plug into the `coreRowModel` slot (v9) or `getCoreRowModel` (v8), create only the rows in the result, and reuse a row while its data, depth and parent stay the same.
+- **The worker gets columns, not rows.** Cloning row objects for every query costs more than the worker saves. Later edits are sent as patches, and if the worker fails the query runs on the main thread.
+- **Each TanStack Table major version has its own adapter.** You install one package and never get the other version as a peer. Shared logic exists twice, and the same integration tests cover both.
+- **The table owns table state and the engine owns data.** Controlled state and external atoms keep working, several tables can share one engine, and unmounting a component doesn't destroy the engine unless you set `destroyOnUnmount`.

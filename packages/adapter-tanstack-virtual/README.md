@@ -3,6 +3,8 @@
 TanStack Virtual integration for Grid Engine: row, column and two-dimensional virtualization with
 pinned columns.
 
+Part of [Grid Engine](https://github.com/wontory/grid-engine): a data engine that cuts the cost of storing, processing and querying data in large data grids, under TanStack Table and TanStack Virtual.
+
 ```bash
 pnpm add @grid-engine/core @grid-engine/adapter-tanstack-virtual @tanstack/react-virtual
 ```
@@ -25,3 +27,7 @@ function Grid() {
 - In remote range mode the visible range loads rows (`engine.access.rows.ensureRange`).
 - Framework-free: `rowVirtualizerOptions`, `columnVirtualizerOptions`, `bindVirtualizer`,
   `getGridWindow`.
+
+Documentation, examples and the demo: https://github.com/wontory/grid-engine
+
+MIT License

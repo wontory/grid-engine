@@ -3,6 +3,8 @@
 TanStack Table **v9** integration for Grid Engine. For v8 use
 [`@grid-engine/adapter-tanstack-table-v8`](../adapter-tanstack-table-v8).
 
+Part of [Grid Engine](https://github.com/wontory/grid-engine): a data engine that cuts the cost of storing, processing and querying data in large data grids, under TanStack Table and TanStack Virtual.
+
 ```bash
 pnpm add @grid-engine/core @grid-engine/adapter-tanstack-table @tanstack/react-table
 ```
@@ -23,7 +25,7 @@ function Orders() {
 
 ## Modes
 
-- `mode: "engine"` (default, Optimized Row Model Path): the engine filters, sorts, groups, expands
+- `mode: "engine"` (default): the engine filters, sorts, groups, expands
   and paginates. A custom core row model is plugged into the `coreRowModel` feature slot and the
   table's own processing is turned off with the `manual*` options. Only rows in the result are
   created, and unchanged row objects are reused across results.
@@ -215,8 +217,12 @@ time-sliced runs) still deliver results in a later render.
 ## Column options
 
 ```ts
-{ accessorKey: "amount", meta: { engine: { index: ["sorted", "block"], aggregationFn: "sum" } } }
+{ accessorKey: 'amount', meta: { engine: { index: ['sorted', 'block'], aggregationFn: 'sum' } } }
 ```
 
 Group and detail rows: `getEngineRowKind(row.original)` / `getEngineRowView(row.original)`.
 Group rows have no `subRows`; render them with `row.getIsGrouped()` and `cell.getValue()`.
+
+Documentation, examples and the demo: https://github.com/wontory/grid-engine
+
+MIT License

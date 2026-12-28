@@ -2,6 +2,8 @@
 
 React bindings for Grid Engine, built on `useSyncExternalStore`.
 
+Part of [Grid Engine](https://github.com/wontory/grid-engine): a data engine that cuts the cost of storing, processing and querying data in large data grids, under TanStack Table and TanStack Virtual.
+
 ```bash
 pnpm add @grid-engine/core @grid-engine/react
 ```
@@ -40,3 +42,7 @@ function Summary() {
 Hooks: `useGridEngine`, `createGridEngineContext`, `useEngineVersion`, `useEngineSnapshot`,
 `useEngineRowCount`, `useEngineRow`, `useEngineRowAt`, `useEngineCell`, `useEngineQuery`,
 `useEngineQueryState`, `useEngineChildrenState`, `useEngineDetailState`.
+
+Documentation, examples and the demo: https://github.com/wontory/grid-engine
+
+MIT License

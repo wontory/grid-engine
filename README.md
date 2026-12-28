@@ -2,8 +2,13 @@
 
 # Grid Engine
 
-A standalone data engine that cuts the cost of storing, processing, and querying data in large data grids.
-It is not a UI library. It sits under TanStack Table / TanStack Virtual and takes over the data processing path.
+[![CI](https://github.com/wontory/grid-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/wontory/grid-engine/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/@grid-engine/core)](https://www.npmjs.com/package/@grid-engine/core) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+A standalone data engine that cuts the cost of storing, processing, and querying data in large data grids. It is not a UI library. It sits under TanStack Table / TanStack Virtual and takes over the data processing path.
+
+**[Demo](https://grid-engine-playground.vercel.app)** · [Documentation](#documentation) · [Packages](#packages)
+
+## Features
 
 - **Framework-agnostic core**: core does not depend on React or TanStack.
 - **Incremental by default**: when a row changes, only the filters, sorts, groups, and aggregates that row affects are recomputed.
@@ -22,11 +27,15 @@ It is not a UI library. It sits under TanStack Table / TanStack Virtual and take
 | [`@grid-engine/adapter-tanstack-virtual`](packages/adapter-tanstack-virtual)   | TanStack Virtual integration: row, column, and 2D virtualization (+ `/react`)                                                       |
 | [`@grid-engine/react`](packages/react)                                         | React bindings (hooks built on `useSyncExternalStore`)                                                                              |
 
-## Quick start
+## Installation
 
 ```bash
 pnpm add @grid-engine/core @grid-engine/adapter-tanstack-table @tanstack/react-table
 ```
+
+For TanStack Table v8 use `@grid-engine/adapter-tanstack-table-v8` instead. Add `@grid-engine/adapter-tanstack-virtual` for virtualization and `@grid-engine/react` for the React hooks.
+
+## Quick start
 
 ```tsx
 import { createGridEngine } from "@grid-engine/core";
@@ -46,31 +55,31 @@ function PeopleTable() {
 engine.data.update(personId, { age: 31 });
 ```
 
-A larger example lives in [`apps/playground`](apps/playground). It covers 2D virtualization, pinned columns, worker sorting, grouping, search, and live updates on 200K to 1M rows and 66 columns.
+## Playground
+
+A larger example lives in [`apps/playground`](apps/playground) and runs at [grid-engine-playground.vercel.app](https://grid-engine-playground.vercel.app). It covers 2D virtualization, pinned columns, worker sorting, grouping, search, and live updates on 200K to 1M rows and 66 columns.
 
 ## Documentation
 
-- [Architecture](docs/architecture.md): layers, data flow, consistency model
-- [API overview](docs/api.md)
-- [Technical Spike (Phase 0)](docs/technical-spike.md): survey of the public APIs of TanStack Table v8/v9 and TanStack Virtual
-- [Architecture Decision Records](docs/adr)
-- [Implementation status and limits](docs/status.md): mapping to roadmap Phases 0-7
+- [Guide](docs/guide.md): the full API by topic
+  - [data](docs/guide.md#data-enginedata), [query](docs/guide.md#query-enginequery), [access](docs/guide.md#access-engineaccess), [expansion](docs/guide.md#expansion-engineexpansion), [remote data](docs/guide.md#remote-data), [adapters](docs/guide.md#adapters), [limitations](docs/guide.md#limitations)
+- [Architecture](docs/architecture.md): layers, data flow and design decisions
 - [Benchmarks](docs/benchmarks/README.md)
 
 ## Development
 
 ```bash
-pnpm install
+pnpm install       # also installs the git hooks (lefthook)
 pnpm test          # vitest
 pnpm typecheck     # tsc
 pnpm lint          # oxlint
 pnpm fmt           # oxfmt
 pnpm build         # tsdown
-pnpm dev           # playground
 pnpm bench         # benchmarks (supports --quick: pnpm --filter @grid-engine/benchmarks bench:quick)
+pnpm dev           # playground
 ```
 
-Commit messages follow Conventional Commits. On commit, lefthook runs oxfmt, oxlint, tsc, and commitlint.
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org) (`feat: ...`, `fix: ...`, `docs: ...`). On commit, lefthook runs oxfmt, oxlint, tsc, and commitlint.
 
 ## Releasing
 
@@ -82,4 +91,4 @@ Packages are versioned with [Changesets](https://github.com/changesets/changeset
 
 ## License
 
-MIT
+[MIT](LICENSE)

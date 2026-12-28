@@ -5,6 +5,8 @@ incremental query pipeline (filter, sort, group, aggregate, expand, paginate), i
 dependency-based caching, a scheduler with Web Worker execution, remote data sources, tree and
 detail expansion, and row / column / cell access for virtualization.
 
+Part of [Grid Engine](https://github.com/wontory/grid-engine): a data engine that cuts the cost of storing, processing and querying data in large data grids, under TanStack Table and TanStack Virtual.
+
 ```bash
 pnpm add @grid-engine/core
 ```
@@ -38,7 +40,7 @@ Worker execution:
 ```ts
 // engine.worker.ts
 import { startWorkerRuntime } from "@grid-engine/core/worker";
-startWorkerRuntime(self as never);
+startWorkerRuntime();
 
 // app
 createGridEngine({
@@ -49,5 +51,6 @@ createGridEngine({
 });
 ```
 
-See the [repository documentation](https://github.com/wontory/grid-engine/tree/main/docs) for the
-architecture, API overview and benchmarks.
+Documentation, examples and the demo: https://github.com/wontory/grid-engine
+
+MIT License
