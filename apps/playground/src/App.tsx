@@ -4,6 +4,7 @@ import { css } from "../styled-system/css/index.js";
 import { DataTable } from "./table/DataTable";
 import { Button } from "./ui/button";
 import { Icon, icons } from "./ui/icon";
+import { Logo } from "./ui/logo";
 import { Select } from "./ui/select";
 import { Separator } from "./ui/separator";
 import { ThemeProvider, useTheme } from "./ui/theme";
@@ -73,6 +74,7 @@ export function App() {
       <div className={s.app}>
         <header className={s.header}>
           <h1 className={s.title}>
+            <Logo />
             Grid Engine <span className={s.subtitle}>Playground</span>
           </h1>
           <Separator orientation="vertical" />

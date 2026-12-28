@@ -1,3 +1,5 @@
+<img src="apps/playground/public/logo.svg" width="64" height="64" alt="" />
+
 # Grid Engine
 
 A standalone data engine that cuts the cost of storing, processing, and querying data in large data grids.
