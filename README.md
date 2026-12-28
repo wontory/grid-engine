@@ -62,7 +62,8 @@ A larger example lives in [`apps/playground`](apps/playground) and runs at [grid
 ## Documentation
 
 - [Guide](docs/guide.md): the full API by topic
-  - [data](docs/guide.md#data-enginedata), [query](docs/guide.md#query-enginequery), [access](docs/guide.md#access-engineaccess), [expansion](docs/guide.md#expansion-engineexpansion), [remote data](docs/guide.md#remote-data), [adapters](docs/guide.md#adapters), [limitations](docs/guide.md#limitations)
+  - [data](docs/guide.md#data-enginedata), [query](docs/guide.md#query-enginequery), [access](docs/guide.md#access-engineaccess), [expansion](docs/guide.md#expansion-engineexpansion), [remote data](docs/guide.md#remote-data)
+  - [TanStack Table](docs/guide.md#tanstack-table), [custom table functions](docs/guide.md#custom-table-functions), [TanStack Virtual](docs/guide.md#tanstack-virtual), [React](docs/guide.md#react), [limitations](docs/guide.md#limitations)
 - [Architecture](docs/architecture.md): layers, data flow and design decisions
 - [Benchmarks](docs/benchmarks/README.md)
 - [Playground](apps/playground/README.md): features and code structure of the example app

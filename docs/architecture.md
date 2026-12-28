@@ -3,104 +3,93 @@
 ## Layers and code locations
 
 ```text
-Consumer (UI, interaction, table state)
+Your app (UI, interaction, table state)
   │
   ├─ @grid-engine/adapter-tanstack-table(-v8)   table state → engine query, engine result → Row Model
   ├─ @grid-engine/adapter-tanstack-virtual      engine access API → Virtualizer options, 2D window
   ├─ @grid-engine/react                         subscription and lifecycle hooks
   │
   └─ @grid-engine/core
-       data/        RowStore, ChangeSet, ColumnRegistry          (Data Layer)
-       query/       normalize, filter/sort/group stage, pipeline  (Query Layer)
-       index/       Hash / Sorted / Block index                  (Index Layer)
-       cache/       LRU                                           (Cache Layer)
-       execution/   Scheduler, WorkerExecutor, protocol           (Execution Layer)
+       data/        RowStore, ChangeSet, ColumnRegistry
+       query/       normalize, filter/sort/group stage, pipeline
+       index/       Hash / Sorted / Block index
+       cache/       LRU
+       execution/   Scheduler, WorkerExecutor, protocol
        worker/      worker runtime, inline worker
        expansion/   KeyedLoader, Tree/Detail controllers
        remote/      DataSource, hybrid split, range mode
-       access/      RowView, ColumnAccessor, subscription hub    (Access Layer)
+       access/      RowView, ColumnAccessor, subscription hub
        engine/      createGridEngine: layer assembly, commits, snapshots, metrics
 ```
 
-Layers share only `EngineContext` (store, columns, indexes, metrics, versions).
+Layers share only `EngineContext` (store, columns, indexes, metrics, versions), so each one can be read and tested on its own.
 
-## Data Layer
-
-- **RowStore**: an id → record Map (the Row ID Index), a slot array that forms the base order, a record array aligned to the slots (for scanning), and per-parent child lists.
-  - Delete is an O(1) operation that leaves a hole in the slot array. The array is compacted when holes exceed 1/4.
-  - Slot order (position) is the stable tiebreaker for every sort.
-- **RowRecord is immutable.** An update creates a new record, so result arrays and snapshots that already exist keep seeing the rows as of computation time.
-- **ChangeSet** is the net effect of several mutations (insert / delete / field-level update). One batch is one commit, and an exception rolls back through an undo log.
-- **ColumnRegistry**:
-  - Each column has `deps` (the top-level fields its value depends on) and a `version`. Only columns that depend on an updated field get a new version.
-  - Values of derived columns (`accessorFn`) are cached in a WeakMap keyed by the row data object.
-  - Using an undefined column in a query implicitly creates an `accessorKey: id` column.
-
-## Query Layer: pipeline
+## A query
 
 ```text
-normalize → filter → sort → group/aggregate → flatten(expansion, detail rows) → paginate
+normalize → filter → sort → group and aggregate → flatten (expansion, detail rows) → paginate
 ```
 
-| Stage | Full execution | Incremental execution (on data change) |
+Each stage keeps its result, and a change recomputes only what it affects.
+
+| Stage | First run | After an edit |
 | --- | --- | --- |
-| filter | Pick an access path (index or scan). For trees, include ancestors | Re-evaluate only affected rows and merge by position |
-| sort | Extract keys once, then sort an index permutation with a comparator specialized per key type | Remove only the changed rows and reinsert them (binary search / merge) |
-| group | Partition, then aggregate. Parent aggregates combine child results | Reuse partitions and recompute only dirty groups. sum/count/mean use deltas |
-| flatten | Flatten according to expansion state | If the order is unchanged, replace only the changed records |
-| paginate | A window (offset, end) over the result array | No array copy |
+| filter | Read an index or scan. In trees, keep the ancestors of matches | Check only the affected rows and merge them by position |
+| sort | Read each sort key once, then sort row indexes | Take out the changed rows and insert them again |
+| group | Split into groups, then aggregate. Parents combine their children | Recompute only the groups that changed. Sums, counts and means use the difference |
+| flatten | List the rows in expansion order | Replace only the changed rows if the order is the same |
+| paginate | A window over the result | No copy |
 
-- Reuse also applies when only the query changes.
-  - If only expansion or pagination changes, the result is re-flattened or the page range is re-sliced.
-  - If a filter becomes narrower (`contains 'ab'` → `'abc'`), only the previous result is re-filtered.
-- **Cache**: `f:<filterKey>` and `s:<sortKey>` entries are stored with the column versions they read and the structure version.
-  - Entries with matching versions are valid. Changing an unrelated column leaves the cache in use.
-  - Entries of the active query are stored again with the incrementally updated result, so returning to that query hits immediately.
-- **Access path selection (planner)**: equals/in use a hash index. Range conditions use a sorted index or block (zone map). If candidates exceed 1/8 of all rows, it scans. The basis is the benchmarks.
-- `engine.query.explain(query)` shows the chosen path and whether the cache hit.
+A change to the query reuses results too. Expanding or turning a page starts from the sorted rows, and a narrower filter (`contains 'ab'` → `'abc'`) checks only the rows that already matched.
 
-## Execution Layer
+## Rows and columns
 
-- **Scheduler**: supports priorities (user-blocking / normal / background), latest-wins per key, cancellation, queue limits (backpressure), and time slicing (`scheduler.yield` → MessageChannel → setTimeout).
-- **Execution location** depends on data size and the query.
-  - If the data is small or there is no filter, sort, or group, it runs synchronously.
-  - If a worker is available and the row count is at least `workerThreshold` (default 50K), serializable filters and sorts (accessorKey columns, built-in operators) run in the worker.
-  - If no worker is available and the row count is at least `asyncThreshold` (default 200K), it runs on the main thread with time slicing.
-- **The worker** keeps a columnar replica of only the columns it needs. Numeric columns are transferred as `Float64Array`.
-  - Each commit sends a patch. When the slot epoch changes (compaction, reorder), it resyncs everything.
-  - Results come back as a slot array (`Int32Array`).
-- **Stale results**: commits that arrive during async execution are collected, and when the result arrives they are applied on top of it as an incremental patch. The result is not discarded and recomputed.
+- **Rows**: a Map finds a row by id, and an array of slots holds the base order. A delete leaves a hole in constant time, and the array is compacted when holes exceed a quarter. Slot order breaks ties in every sort.
+- **Records** are never changed. An update creates a new one, so results and snapshots that already exist keep showing the rows they were built from.
+- **Edits**: a batch is one commit and one notification, and only its net effect counts. If it throws, an undo log restores the rows.
+- **Columns** know which top-level fields they read and carry a version. An edit gives a new version only to the columns that read the edited fields. Values from an `accessorFn` are cached per row object.
+
+## Cache and indexes
+
+- **Cache**: filter and sort results are stored with the versions of the columns they read, and stay valid while those match. Editing an unrelated column clears nothing. The active query is stored again after each edit, so returning to it is immediate.
+- **Indexes**: `equals` and `in` use a hash index, and ranges use a sorted or block index. If more than 1/8 of all rows could match, a scan is faster and is used instead. `engine.query.explain(query)` shows the choice.
+
+## Execution
+
+- **Small data**, or a query without filters, sorts and groups, runs synchronously.
+- **The worker** takes filters and sorts from 50,000 rows (`workerThreshold`), when they can be sent to it: `accessorKey` columns with built-in operators, or functions registered in the worker. It keeps a copy of only the columns it needs, gets a patch for each commit, and returns row positions.
+- **Without a worker**, queries over 200,000 rows (`asyncThreshold`) run on the main thread in time slices.
+- **Edits during a run** are collected and applied to its result when it arrives. Nothing is thrown away and computed again.
+- **The scheduler** has three priorities, cancellation and a queue limit. A newer task replaces an older one with the same key.
 
 ## Expansion
 
-- Tree:
-  - Eager uses `getSubRows` / `getParentId`. Lazy uses `childDataSource` + `getRowCanExpand`.
-  - Child rows enter the store with a `parentId`. Deleting a parent deletes its children and cancels any loading in progress.
-- Detail: `getDetail` (synchronous derivation) or `detailDataSource` (async). With `includeDetailRows`, detail rows appear in the result, and virtualization counts their height.
-- Tree and Detail share the same **KeyedLoader**: request dedup, loading/error state, retry (backoff), cancellation, LRU, and ignoring stale responses.
-- **The table owns expansion state.** The engine takes `expanded` from the query, flattens, and loads the data it needs.
+- **Trees** come from `getSubRows` or `getParentId`, or load on demand through `childDataSource`. Deleting a parent deletes its children and cancels their loading.
+- **Details** come from `getDetail`, or load through `detailDataSource`. With `includeDetailRows` they are rows of the result, so virtualization measures them too.
+- **Loading** works the same for both: one request per row, retries with a growing delay, cancellation, a size limit, and late responses ignored.
 
-## Remote
+The table owns the expansion state. The engine reads `expanded` from the query and loads what it needs.
 
-- `DataSource.capabilities` and the query `execution.remote` decide, per stage, what runs remotely and what runs locally (hybrid).
-  - Remote pagination is used only when no local stage changes order or membership.
-- `'all'` mode applies remote results to the store with a keyed diff. Unchanged rows keep their identity and cache.
-- `'range'` mode fetches only the blocks of the visible range. Rows not yet loaded stay as placeholders, and a block LRU bounds memory.
-- Supports request dedup, result caching (staleTime), cancellation (`AbortSignal` + `cancel`), and generation-based stale-response handling.
+## Remote data
 
-## Access Layer and consistency
+- **Split queries**: `DataSource.capabilities` and the query's `execution.remote` decide per stage what the server does. The server paginates only when no local stage changes the order or the set of rows.
+- **`'all'` mode** compares the response with the store by id. Unchanged rows keep their identity and cache.
+- **`'range'` mode** loads only the blocks in view. Rows that have not arrived are placeholders, and the oldest blocks are dropped to bound memory.
 
-- Provides `rows.getByIndex / getById / getIndexById / getRange / getIdAt / ensureRange`. A RowView is created only on access, and the same object is returned for the same (entry, index).
-- `columns`: takes order / visibility / pinning / sizing from the table and computes the left / center / right regions and offsets (prefix sums). Finding a column by offset uses binary search.
-- Provides `cells.getValue(rowId, columnId)` and `getValueAt(rowIndex, columnIndex)`.
-- **Snapshots**: `getSnapshot()` creates a new object only when the result changes. Result arrays are not modified after they are built. A holder of a snapshot therefore reads the rows and values as of that moment, regardless of later mutations.
-- **Subscriptions**: global (`subscribe`), per row, and per cell. A cell subscription notifies only when the value actually changes (`Object.is`). Notifications go out after the result has been updated.
+Repeated requests are shared, results are cached for `staleTime`, and responses to an older query are ignored.
+
+## Reading the result
+
+- **Row views** are created when they are read, and the same row at the same index returns the same object.
+- **Columns**: the engine takes order, visibility, pinning and sizing from the table, and works out the left, center and right regions with their offsets.
+- **Snapshots**: `getSnapshot()` returns a new object only when the result changes, and a snapshot keeps the rows and values of its moment.
+- **Subscriptions** exist for the engine, a row or a cell. A cell notifies only when its value changes, and always after the result is up to date.
 
 ## State ownership
 
 | State | Owner |
 | --- | --- |
-| sorting, filters, grouping, expanded, pagination, selection, column order/visibility/sizing/pinning | Table / Consumer |
+| sorting, filters, grouping, expanded, pagination, selection, column order/visibility/sizing/pinning | Table or app |
 | data, versions, query execution state, loading state, cache, indexes | Engine |
 
 The adapter only maps table state to the engine query and column layout. It does not reimplement table features.
