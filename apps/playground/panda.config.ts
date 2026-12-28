@@ -26,6 +26,18 @@ export default defineConfig({
   },
   theme: {
     extend: {
+      tokens: {
+        fontWeights: {
+          medium: {
+            value: "500",
+          },
+        },
+        lineHeights: {
+          "4-5": {
+            value: "1.125rem",
+          },
+        },
+      },
       semanticTokens: {
         colors: {
           transparent: {
@@ -84,7 +96,7 @@ export default defineConfig({
               },
               subtle: {
                 value: {
-                  base: "oklch(0.971 0.014 260)",
+                  base: "oklch(0.971 0.0136 260)",
                   _dark: "oklch(0.331 0.1 260)",
                 },
               },
@@ -139,7 +151,10 @@ export default defineConfig({
                 },
               },
               disabled: {
-                value: "oklch(0.757 0.029 258)",
+                value: {
+                  base: "oklch(0.757 0.029 258)",
+                  _dark: "oklch(0.619 0.04 258)",
+                },
               },
             },
             onPrimary: {

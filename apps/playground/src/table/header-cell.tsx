@@ -217,6 +217,7 @@ function HeaderCellView(props: {
         {sortIndex >= 0 && <span className={s.sortIndex}>{sortIndex + 1}</span>}
       </span>
       <Button
+        variant="ghost"
         size="xs"
         iconOnly
         aria-label={`${label} column menu`}

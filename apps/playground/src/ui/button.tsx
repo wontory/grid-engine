@@ -60,7 +60,7 @@ export const buttonStyle = cva({
     { iconOnly: true, size: "xs", css: { width: "control.xs", height: "control.xs" } },
     { iconOnly: true, size: "sm", css: { width: "control.sm", height: "control.sm" } },
   ],
-  defaultVariants: { variant: "ghost", size: "sm" },
+  defaultVariants: { variant: "outline", size: "sm" },
 });
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
