@@ -7,8 +7,7 @@ import { Button } from "./ui/button";
 import { Icon, icons } from "./ui/icon";
 import { Select } from "./ui/select";
 import { Switch } from "./ui/switch";
-import type { Theme } from "./ui/theme";
-import { ThemeProvider } from "./ui/theme";
+import { ThemeProvider, useTheme } from "./ui/theme";
 
 export interface Config {
   rows: number;
@@ -45,7 +44,7 @@ const title = css({ display: "flex", alignItems: "center", gap: "gap.related", f
 
 export function App() {
   const [config, setConfig] = useState<Config>({ rows: 200_000, worker: true });
-  const [theme, setTheme] = useState<Theme>("light");
+  const [theme, setTheme] = useTheme();
   return (
     <ThemeProvider theme={theme}>
       <div className={shell}>
@@ -70,6 +69,7 @@ export function App() {
             Web Worker
           </Switch>
           <Button
+            variant="ghost"
             iconOnly
             aria-label={theme === "light" ? "Dark theme" : "Light theme"}
             onClick={() => setTheme(theme === "light" ? "dark" : "light")}
