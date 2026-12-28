@@ -1,5 +1,13 @@
 # @grid-engine/core
 
+## 0.3.3
+
+### Patch Changes
+
+- [`f218df4`](https://github.com/wontory/grid-engine/commit/f218df437c313db2337fa1fcbd0210b08ab05832) Thanks [@wontory](https://github.com/wontory)! - Changing only how a column is processed (`sortingFn`, `workerSort`, `sortUndefined`, `filterFn`, `aggregationFn` or `globalFilter`) through `columns.setColumns` now updates the active result. Functions are compared by identity, so keep them stable between calls.
+  
+  A worker that fails to load, or throws outside a query, no longer leaves queries waiting forever: the error is reported once through `onError`, and the running query and all later ones are answered on the main thread.
+
 ## 0.3.2
 
 ### Patch Changes
