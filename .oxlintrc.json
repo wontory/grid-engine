@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["typescript", "unicorn", "oxc", "import", "react", "vitest"],
+  "plugins": ["typescript", "unicorn", "oxc", "import", "react", "jsx-a11y", "vitest"],
   "categories": {
     "correctness": "error",
     "suspicious": "warn"
@@ -10,23 +10,12 @@
     "node": true,
     "es2024": true
   },
-  "ignorePatterns": [
-    "dist/**",
-    "coverage/**",
-    "node_modules/**",
-    "apps/playground/styled-system/**"
-  ],
+  "settings": {
+    "react": {
+      "version": "19"
+    }
+  },
   "rules": {
-    "no-console": [
-      "error",
-      {
-        "allow": ["warn", "error"]
-      }
-    ],
-    "typescript/consistent-type-imports": "error",
-    "typescript/no-explicit-any": "warn",
-    "import/no-cycle": "error",
-    "import/no-duplicates": "error",
     "eqeqeq": [
       "error",
       "always",
@@ -34,27 +23,51 @@
         "null": "ignore"
       }
     ],
+    "no-console": [
+      "error",
+      {
+        "allow": ["warn", "error"]
+      }
+    ],
     "no-shadow": "off",
-    "unicorn/no-array-for-each": "off",
-    "unicorn/no-new-array": "off",
-    "unicorn/no-array-sort": "off",
-    "unicorn/no-array-reverse": "off",
+    "no-underscore-dangle": "off",
+    "import/consistent-type-specifier-style": ["error", "prefer-top-level"],
+    "import/no-cycle": "error",
+    "import/no-duplicates": "error",
+    "import/no-unassigned-import": [
+      "warn",
+      {
+        "allow": ["**/*.css"]
+      }
+    ],
+    "react-hooks/exhaustive-deps": "warn",
+    "react-hooks/rules-of-hooks": "error",
     "react/react-in-jsx-scope": "off",
-    "unicorn/prefer-add-event-listener": "off",
+    "sort-imports": ["error", { "ignoreCase": true, "ignoreDeclarationSort": true }],
     "typescript/consistent-type-assertions": [
       "error",
       {
         "assertionStyle": "never"
       }
     ],
-    "typescript/no-non-null-assertion": "error"
+    "typescript/consistent-type-imports": "error",
+    "typescript/no-explicit-any": "warn",
+    "typescript/no-non-null-assertion": "error",
+    "unicorn/consistent-function-scoping": "off",
+    "unicorn/no-array-fill-with-reference-type": "off",
+    "unicorn/no-array-for-each": "off",
+    "unicorn/no-array-reverse": "off",
+    "unicorn/no-array-sort": "off",
+    "unicorn/no-new-array": "off",
+    "unicorn/prefer-add-event-listener": "off"
   },
   "overrides": [
     {
-      "files": ["benchmarks/**", "**/*.test.ts", "**/*.test.tsx"],
+      "files": ["benchmarks/**", "**/scripts/**", "**/*.test.ts", "**/*.test.tsx"],
       "rules": {
         "no-console": "off"
       }
     }
-  ]
+  ],
+  "ignorePatterns": ["**/dist", "**/node_modules", "**/.turbo", "**/styled-system"]
 }

@@ -33,6 +33,8 @@ A standalone data engine that cuts the cost of storing, processing, and querying
 pnpm add @grid-engine/core @grid-engine/adapter-tanstack-table @tanstack/react-table
 ```
 
+For TanStack Table v8 use `@grid-engine/adapter-tanstack-table-v8` instead. Add `@grid-engine/adapter-tanstack-virtual` for virtualization and `@grid-engine/react` for the React hooks.
+
 ## Quick start
 
 ```tsx
@@ -63,6 +65,7 @@ A larger example lives in [`apps/playground`](apps/playground) and runs at [grid
   - [data](docs/guide.md#data-enginedata), [query](docs/guide.md#query-enginequery), [access](docs/guide.md#access-engineaccess), [expansion](docs/guide.md#expansion-engineexpansion), [remote data](docs/guide.md#remote-data), [adapters](docs/guide.md#adapters), [limitations](docs/guide.md#limitations)
 - [Architecture](docs/architecture.md): layers, data flow and design decisions
 - [Benchmarks](docs/benchmarks/README.md)
+- [Playground](apps/playground/README.md): features and code structure of the example app
 
 ## Development
 
@@ -70,7 +73,7 @@ A larger example lives in [`apps/playground`](apps/playground) and runs at [grid
 pnpm install       # also installs the git hooks (lefthook)
 pnpm test          # vitest
 pnpm typecheck     # tsc
-pnpm lint          # oxlint
+pnpm lint          # oxlint + Steiger
 pnpm fmt           # oxfmt
 pnpm build         # tsdown
 pnpm bench         # benchmarks (supports --quick: pnpm --filter @grid-engine/benchmarks bench:quick)

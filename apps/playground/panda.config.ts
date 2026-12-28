@@ -1,7 +1,7 @@
 import { defineConfig } from '@pandacss/dev';
 
 // Design tokens with a light and a dark theme. The base preset brings the conditions and utilities
-// the component styles in src/ui are written in.
+// the component styles in src/shared/ui are written in.
 const tokens = {
   conditions: {
     extend: {

@@ -43,7 +43,7 @@ The v8 scenario that builds all rows was not measured at 1M because it exceeded 
 
 ## Playground scrolling (browser, 1M rows)
 
-Production build in headless Edge at 1600×1000 and a 75 Hz frame clock (13.3 ms budget). The playground before is the 2026-11-30 version; after renders rows in a viewport-sized layer (see `DataTable.tsx`).
+Production build in headless Edge at 1600×1000 and a 75 Hz frame clock (13.3 ms budget). The playground before is the 2026-11-30 version; after renders rows in a viewport-sized layer (see `trade-grid.tsx`).
 
 | Scenario                                                     |           Before |       After |
 | ------------------------------------------------------------ | ---------------: | ----------: |

@@ -3,12 +3,16 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "imports": {
+    "#styled-system/*": "./styled-system/*"
+  },
   "scripts": {
     "codegen": "panda codegen",
     "dev": "panda codegen && vite",
     "build": "panda codegen && vite build",
     "preview": "vite preview",
-    "typecheck": "panda codegen && tsc -p tsconfig.json"
+    "typecheck": "panda codegen && tsc -p tsconfig.json",
+    "lint:fsd": "steiger ./src"
   },
   "dependencies": {
     "@fontsource/jetbrains-mono": "^6.0.1",
@@ -26,17 +30,20 @@
     "@zag-js/switch": "1.49.5",
     "@zag-js/tabs": "1.49.5",
     "@zag-js/tooltip": "1.49.5",
-    "lucide": "1.96.0",
+    "lucide-react": "^1.96.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@feature-sliced/steiger-plugin": "^0.10.0",
     "@pandacss/dev": "2.8.0",
     "@pandacss/preset-base": "2.8.0",
     "@tanstack/table-core": "9.3.8",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "steiger": "^0.11.1",
     "vite": "^8.4.6"
   }
 }
