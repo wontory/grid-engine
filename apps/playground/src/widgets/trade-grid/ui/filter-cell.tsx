@@ -39,12 +39,14 @@ function parseBound(text: string): number | null {
   return text.trim() === '' || Number.isNaN(Number(text)) ? null : Number(text);
 }
 
-function FilterCellView(props: {
+interface FilterCellProps {
   table: Table;
   state: TableState;
   column: ColumnView<Trade>;
   x: number;
-}) {
+}
+
+function FilterCellView(props: FilterCellProps) {
   const { table, state, column } = props;
   const label = String(table.getColumn(column.id)?.columnDef.header ?? column.id);
   const info = infoOf(table.getColumn(column.id)?.columnDef.meta);

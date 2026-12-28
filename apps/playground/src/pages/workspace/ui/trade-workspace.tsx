@@ -40,18 +40,15 @@ const s = {
 // Read by the registered desk sort through `getEngineContext(row)`; sent to the worker once.
 const TRADE_CONTEXT: TradeContext = { deskOrder: ['rates', 'fx', 'credit', 'macro', 'equities'] };
 
-/** One engine with its table, and the panels that control them. */
-export function TradeWorkspace({
-  config,
-  onConfig,
-  tab,
-  onTab,
-}: {
+export interface TradeWorkspaceProps {
   config: EngineConfig;
   onConfig: (config: EngineConfig) => void;
   tab: string;
   onTab: (tab: string) => void;
-}) {
+}
+
+/** One engine with its table, and the panels that control them. */
+export function TradeWorkspace({ config, onConfig, tab, onTab }: TradeWorkspaceProps) {
   const engine = useGridEngine(() => createTradeEngine(config), { destroyOnUnmount: true });
   const [rules, setRules] = useState<Rules>(NO_RULES);
   const tableColumns = useMemo(() => applyColumnRules(columns, rules), [rules]);

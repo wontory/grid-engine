@@ -55,13 +55,12 @@ const s = {
   spacer: css({ flex: '1' }),
 };
 
-export function WorkspacePage({
-  theme,
-  onTheme,
-}: {
+export interface WorkspacePageProps {
   theme: Theme;
   onTheme: (theme: Theme) => void;
-}) {
+}
+
+export function WorkspacePage({ theme, onTheme }: WorkspacePageProps) {
   const [config, setConfig] = useState<EngineConfig>({ rows: 200_000, worker: true });
   const [tab, setTab] = useState('view');
   const nextTheme = theme === 'light' ? 'dark' : 'light';

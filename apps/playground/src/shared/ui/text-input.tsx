@@ -4,22 +4,6 @@ import { css, cx, sva } from '#styled-system/css/index.js';
 
 import type { ControlSize } from './button';
 
-export const textInputWrapperClass = css({ position: 'relative', display: 'block', width: 'fill' });
-
-export const textInputCountClass = css({
-  position: 'absolute',
-  insetBlock: 'padding.none',
-  insetInlineEnd: 'padding.control',
-  display: 'flex',
-  alignItems: 'center',
-  pointerEvents: 'none',
-  textStyle: 'detail',
-  color: 'fg.neutral.subtle',
-  fontVariantNumeric: 'tabular-nums',
-  whiteSpace: 'nowrap',
-  '&[data-near-limit]': { color: 'fg.neutral.muted' },
-});
-
 const invalid = '&:is([data-invalid], [aria-invalid=true])';
 
 const readOnly = '&:is([data-readonly], [readonly], :has(input[readonly]))';

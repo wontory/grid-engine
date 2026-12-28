@@ -1,8 +1,8 @@
 import * as checkbox from '@zag-js/checkbox';
 import { normalizeProps, useMachine } from '@zag-js/react';
 import { Check, Minus } from 'lucide-react';
-import type { ReactNode } from 'react';
 import { useId } from 'react';
+import type { ReactNode } from 'react';
 
 import { css, cx, sva } from '#styled-system/css/index.js';
 
@@ -183,15 +183,17 @@ const visuallyHidden = css({
 
 const row = checkboxRecipe({ size: 'sm' });
 
+export interface RowCheckboxProps {
+  checked: boolean;
+  onChange: () => void;
+  'aria-label': string;
+}
+
 /**
  * The same look as `Checkbox`, built on a native input with no state machine. Meant for places that
  * render many at once and mount them while scrolling, such as one per grid row.
  */
-export function RowCheckbox(props: {
-  checked: boolean;
-  onChange: () => void;
-  'aria-label': string;
-}) {
+export function RowCheckbox(props: RowCheckboxProps) {
   const state = props.checked ? 'checked' : 'unchecked';
   return (
     <label className={cx(row.root, anchor)}>

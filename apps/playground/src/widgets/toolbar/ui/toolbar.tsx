@@ -26,7 +26,7 @@ const s = {
   spacer: css({ flex: '1' }),
 };
 
-function ToolbarView(props: {
+interface ToolbarProps {
   table: Table;
   state: TableState;
   live: boolean;
@@ -35,7 +35,9 @@ function ToolbarView(props: {
   onClearSelection: () => void;
   /** Absent when the selected rows cannot be listed ("select all"). */
   onDeleteSelection: (() => void) | undefined;
-}) {
+}
+
+function ToolbarView(props: ToolbarProps) {
   const { table, state } = props;
   const hidden = Object.values(state.columnVisibility).filter((visible) => !visible).length;
   const viewChanged =

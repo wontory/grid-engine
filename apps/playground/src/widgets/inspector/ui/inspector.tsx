@@ -60,7 +60,7 @@ function stack(nodes: Record<string, ReactNode>) {
   ));
 }
 
-function InspectorView(props: {
+interface InspectorProps {
   engine: GridEngine<Trade>;
   table: Table;
   state: TableState;
@@ -70,7 +70,9 @@ function InspectorView(props: {
   onConfig: (config: EngineConfig) => void;
   tab: string;
   onTab: (tab: string) => void;
-}) {
+}
+
+function InspectorView(props: InspectorProps) {
   const { table, state, rules, config } = props;
   // In definition order: `getAllLeafColumns` moves grouped columns first, and the checkboxes would
   // jump around as they are clicked.

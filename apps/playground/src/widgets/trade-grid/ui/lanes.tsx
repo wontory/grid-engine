@@ -41,16 +41,18 @@ export interface LaneLayout {
   rightWidth: number;
 }
 
-/**
- * One line of the grid split into its three lanes. Pinned lanes are `position: sticky`, so the
- * browser keeps them in place while scrolling instead of React re-positioning them a frame late.
- */
-export function Lanes(props: {
+export interface LanesProps {
   layout: LaneLayout;
   height: number;
   gutter: ReactNode;
   render: (entries: Placed[], region: Region) => ReactNode;
-}) {
+}
+
+/**
+ * One line of the grid split into its three lanes. Pinned lanes are `position: sticky`, so the
+ * browser keeps them in place while scrolling instead of React re-positioning them a frame late.
+ */
+export function Lanes(props: LanesProps) {
   const { layout, height } = props;
   return (
     <>

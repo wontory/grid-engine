@@ -162,7 +162,7 @@ export function reorderTo(table: Table, state: TableState, drag: Drag, event: Re
   if (next) table.setColumnPinning({ ...state.columnPinning, [side]: next });
 }
 
-function HeaderCellView(props: {
+interface HeaderCellProps {
   table: Table;
   state: TableState;
   column: ColumnView<Trade>;
@@ -170,7 +170,9 @@ function HeaderCellView(props: {
   dragging: boolean;
   onDragging: (drag: Drag | null) => void;
   onMenu: (columnId: string, rect: DOMRect) => void;
-}) {
+}
+
+function HeaderCellView(props: HeaderCellProps) {
   const { table, state, column, dragging } = props;
   const tableColumn = table.getColumn(column.id);
   const label = String(tableColumn?.columnDef.header ?? column.id);

@@ -4,13 +4,15 @@ import { memoIgnoringTable } from '@/shared/lib';
 import { Menu } from '@/shared/ui';
 import type { MenuGroup } from '@/shared/ui';
 
-/** One menu for every column, placed at the clicked header button. */
-function ColumnMenuView(props: {
+interface ColumnMenuProps {
   table: Table;
   state: TableState;
   menu: { columnId: string; rect: DOMRect } | null;
   onClose: () => void;
-}) {
+}
+
+/** One menu for every column, placed at the clicked header button. */
+function ColumnMenuView(props: ColumnMenuProps) {
   const { table, state, menu } = props;
   const id = menu?.columnId ?? '';
   const tableColumn = menu ? table.getColumn(id) : undefined;

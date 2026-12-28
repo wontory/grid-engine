@@ -190,20 +190,24 @@ export function Tabs({ label, items, value, onValueChange, className }: TabsProp
   return (
     <div {...api.getRootProps()} className={cx(s.root, layout.root, className)}>
       <div {...api.getListProps()} aria-label={label} className={cx(s.list, layout.list)}>
-        {items.map((t) => (
-          <button key={t.value} {...api.getTriggerProps({ value: t.value })} className={s.trigger}>
-            {t.label}
+        {items.map((tab) => (
+          <button
+            key={tab.value}
+            {...api.getTriggerProps({ value: tab.value })}
+            className={s.trigger}
+          >
+            {tab.label}
           </button>
         ))}
         <span {...api.getIndicatorProps()} className={s.indicator} />
       </div>
-      {items.map((t) => (
+      {items.map((tab) => (
         <div
-          key={t.value}
-          {...api.getContentProps({ value: t.value })}
+          key={tab.value}
+          {...api.getContentProps({ value: tab.value })}
           className={cx(s.content, layout.content)}
         >
-          {t.content}
+          {tab.content}
         </div>
       ))}
     </div>

@@ -29,6 +29,6 @@ const ICONS = {
 export type IconName = keyof typeof ICONS;
 
 export function Icon({ name }: { name: IconName }) {
-  const C = ICONS[name];
-  return <C aria-hidden="true" focusable="false" size="1em" strokeWidth={1.75} />;
+  const Glyph = ICONS[name];
+  return <Glyph aria-hidden="true" focusable="false" size="1em" strokeWidth={1.75} />;
 }

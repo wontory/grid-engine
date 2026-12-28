@@ -4,7 +4,6 @@ export { Button } from './button';
 export type { ControlSize } from './button';
 export { Checkbox, RowCheckbox } from './checkbox';
 export { Icon } from './icons';
-export type { IconName } from './icons';
 export { Logo } from './logo';
 export { Menu } from './menu';
 export type { MenuGroup } from './menu';

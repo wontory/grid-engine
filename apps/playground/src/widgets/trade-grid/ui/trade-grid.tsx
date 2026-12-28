@@ -113,21 +113,17 @@ const s = {
   }),
 };
 
-/** The table itself: header, filters and the rows on screen, virtualized both ways. */
-export function TradeGrid({
-  engine,
-  table,
-  selection,
-  onSelection,
-  renderFooter,
-}: {
+export interface TradeGridProps {
   engine: GridEngine<Trade>;
   table: Table;
   selection: Selection;
   onSelection: Dispatch<SetStateAction<Selection>>;
   /** Drawn under the rows, told how many rows and columns are rendered. */
   renderFooter: (rendered: number, columns: number) => ReactNode;
-}) {
+}
+
+/** The table itself: header, filters and the rows on screen, virtualized both ways. */
+export function TradeGrid({ engine, table, selection, onSelection, renderFooter }: TradeGridProps) {
   const state = table.store.state;
   const scrollRef = useRef<HTMLDivElement>(null);
   const { width: viewportWidth, height: viewportHeight } = useSize(scrollRef);
@@ -235,15 +231,12 @@ export function TradeGrid({
     markEdges(event.currentTarget);
     if (menu) setMenu(null);
   };
-  useEffect(
-    function syncEdges() {
-      const el = scrollRef.current;
-      if (!el) return;
-      el.toggleAttribute('data-scrolled-left', el.scrollLeft > 0);
-      el.toggleAttribute('data-scrolled-right', el.scrollLeft + viewportWidth < totalWidth - 1);
-    },
-    [totalWidth, viewportWidth],
-  );
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.toggleAttribute('data-scrolled-left', el.scrollLeft > 0);
+    el.toggleAttribute('data-scrolled-right', el.scrollLeft + viewportWidth < totalWidth - 1);
+  }, [totalWidth, viewportWidth]);
 
   // Header groups span runs of adjacent columns per lane, so pinning or reordering a column out
   // of its group splits the group label instead of stretching it over foreign columns.
@@ -425,11 +418,13 @@ export function TradeGrid({
   );
 }
 
-/** The header checkbox; memoized because the table re-renders on every scroll frame. */
-const SelectAll = memo(function SelectAll(props: {
+interface SelectAllProps {
   checked: boolean | 'indeterminate';
   onChange: (selection: Selection) => void;
-}) {
+}
+
+/** The header checkbox; memoized because the table re-renders on every scroll frame. */
+const SelectAll = memo(function SelectAll(props: SelectAllProps) {
   return (
     <Checkbox
       aria-label="Select all rows"

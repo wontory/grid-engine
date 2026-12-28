@@ -247,17 +247,19 @@ export interface MenuGroup {
   items: readonly { value: string; label: string; disabled?: boolean }[];
 }
 
-/**
- * A menu anchored to a rectangle rather than its own trigger, so one instance can serve many
- * buttons (every column header opens the same menu).
- */
-export function Menu(props: {
+export interface MenuProps {
   anchor: DOMRect | null;
   groups: readonly MenuGroup[];
   onSelect: (value: string) => void;
   onClose: () => void;
   'aria-label': string;
-}) {
+}
+
+/**
+ * A menu anchored to a rectangle rather than its own trigger, so one instance can serve many
+ * buttons (every column header opens the same menu).
+ */
+export function Menu(props: MenuProps) {
   const service = useMachine(menu.machine, {
     id: useId(),
     open: props.anchor !== null,

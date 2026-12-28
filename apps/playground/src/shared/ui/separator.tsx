@@ -19,13 +19,12 @@ const separatorRecipe = sva({
 // The reset gives <hr> no height; a vertical one stretches with its row instead.
 const reset = css({ margin: 'padding.none', '&[data-orientation=vertical]': { height: 'auto' } });
 
-export function Separator({
-  orientation = 'horizontal',
-  className,
-}: {
+export interface SeparatorProps {
   orientation?: 'horizontal' | 'vertical';
   className?: string;
-}) {
+}
+
+export function Separator({ orientation = 'horizontal', className }: SeparatorProps) {
   return (
     <hr
       aria-orientation={orientation}
