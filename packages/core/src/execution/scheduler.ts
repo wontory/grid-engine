@@ -112,10 +112,6 @@ export class Scheduler {
       entry.resolve = resolve;
       entry.reject = reject;
     });
-    if (options.signal) {
-      if (options.signal.aborted) controller.abort(options.signal.reason);
-      else options.signal.addEventListener('abort', () => this.cancelEntry(entry), { once: true });
-    }
     if (options.key !== undefined) {
       const superseded = this.byKey.get(options.key);
       if (superseded)
@@ -126,6 +122,9 @@ export class Scheduler {
     this.queue.push(entry);
     this.queue.sort((a, b) => a.priority - b.priority || a.seq - b.seq);
     this.enforceLimit();
+    const { signal } = options;
+    if (signal?.aborted) this.cancelEntry(entry, signal.reason);
+    else signal?.addEventListener('abort', () => this.cancelEntry(entry), { once: true });
     queueMicrotask(() => this.pump());
     return { id, promise, cancel: () => this.cancelEntry(entry) };
   }

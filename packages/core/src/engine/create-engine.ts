@@ -241,7 +241,11 @@ interface InFlight<TData> {
   requestId: string;
   changes: ChangeSet<TData>;
   cancel: () => void;
+  /** Resolves when the run is over, whatever its outcome. */
+  settled: Promise<void>;
 }
+
+const noop = (): void => undefined;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -316,6 +320,8 @@ export function createGridEngine<TData, TDetail = unknown>(
   };
   let inflight: InFlight<TData> | undefined;
   let requestSeq = 0;
+  /** Changes when a column definition does, so runs started before it can tell. */
+  let definitionSeq = 0;
   let remoteLoading = false;
 
   // Batching
@@ -565,6 +571,7 @@ export function createGridEngine<TData, TDetail = unknown>(
     if (changes.isEmpty) return;
     const started = now();
     versions.data += 1;
+    childDataCache.clear();
     if (changes.isStructural) versions.structure += 1;
     if (changes.reset) columns.bumpAll();
     else if (changes.updated.size > 0) columns.bump(changes.touchedFields());
@@ -712,7 +719,8 @@ export function createGridEngine<TData, TDetail = unknown>(
   };
 
   let rootDataCache: { version: number; data: readonly TData[] } | undefined;
-  const childDataCache = new Map<RowId, { version: number; data: readonly TData[] }>();
+  /** Emptied by every commit. */
+  const childDataCache = new Map<RowId, readonly TData[]>();
 
   const dataController: DataController<TData> = {
     insert: (data, insertOptions) =>
@@ -808,9 +816,9 @@ export function createGridEngine<TData, TDetail = unknown>(
     },
     getChildren: (rowId) => {
       const cached = childDataCache.get(rowId);
-      if (batchDepth === 0 && cached?.version === versions.data) return cached.data;
+      if (batchDepth === 0 && cached) return cached;
       const data = dataOf(store.children(rowId));
-      if (batchDepth === 0) childDataCache.set(rowId, { version: versions.data, data });
+      if (batchDepth === 0) childDataCache.set(rowId, data);
       return data;
     },
     getColumnVersion: (columnId) => columns.versionOf(columnId),
@@ -928,6 +936,14 @@ export function createGridEngine<TData, TDetail = unknown>(
     if (next) setView(next.view);
   };
 
+  const failQuery = (requestId: string, error: unknown): GridEngineError => {
+    const wrapped = new GridEngineError('QUERY', 'The query failed.', { cause: error });
+    setQueryState({ status: 'error', requestId, location: 'main', error: wrapped });
+    reportError(wrapped);
+    emit('query');
+    return wrapped;
+  };
+
   const runQuery = (
     q: NormalizedQuery<TData>,
     priority: TaskPriority = 'user-blocking',
@@ -984,11 +1000,7 @@ export function createGridEngine<TData, TDetail = unknown>(
         emit('query');
         return { requestId, promise: Promise.resolve(result(remote ? 'remote' : 'main')) };
       } catch (error) {
-        const wrapped = new GridEngineError('QUERY', 'The query failed.', { cause: error });
-        setQueryState({ status: 'error', requestId, location: 'main', error: wrapped });
-        reportError(wrapped);
-        emit('query');
-        return { requestId, promise: Promise.reject(wrapped) };
+        return { requestId, promise: Promise.reject(failQuery(requestId, error)) };
       }
     }
 
@@ -996,6 +1008,7 @@ export function createGridEngine<TData, TDetail = unknown>(
     // Commits from now on are collected in `changes` and replayed onto the result, so the run must
     // treat this version as its base even if it starts a tick later.
     const startVersion = versions.data;
+    const startDefinitions = definitionSeq;
     const target = localQuery;
     let task: { cancel(): void; promise: Promise<PipelineState<TData>> };
     if (location === 'worker' && worker !== undefined) {
@@ -1048,7 +1061,11 @@ export function createGridEngine<TData, TDetail = unknown>(
       );
       task = { cancel: scheduled.cancel, promise: scheduled.promise };
     }
-    inflight = { requestId, changes, cancel: task.cancel };
+    let settle = noop;
+    const settled = new Promise<void>((resolve) => {
+      settle = resolve;
+    });
+    inflight = { requestId, changes, cancel: task.cancel, settled };
     setQueryState({
       status: 'running',
       requestId,
@@ -1062,7 +1079,13 @@ export function createGridEngine<TData, TDetail = unknown>(
         if (inflight?.requestId !== requestId)
           throw new GridEngineError('STALE', 'A newer query replaced this one.');
         inflight = undefined;
-        finishState(state, changes);
+        if (definitionSeq === startDefinitions) finishState(state, changes);
+        else {
+          // Part of the run read columns by their old definition.
+          pipeline.reset();
+          pipeline.clearCache();
+          setView(drain(pipeline.compute(target)).view);
+        }
         setQueryState({
           status: remoteLoading ? 'running' : 'idle',
           requestId,
@@ -1080,22 +1103,23 @@ export function createGridEngine<TData, TDetail = unknown>(
           const workerStale = location === 'worker' && isGridEngineError(error, 'STALE');
           if (!isAbortLike(error) || workerStale) {
             if (location === 'worker') {
-              const state = drain(pipeline.compute(target));
-              setView(state.view);
+              try {
+                setView(drain(pipeline.compute(target)).view);
+              } catch (cause) {
+                throw failQuery(requestId, cause);
+              }
               setQueryState({ status: 'idle', requestId, location: 'main', error: undefined });
               emit('query');
               if (!workerStale) reportError(error);
               return result('main');
             }
-            setQueryState({ status: 'error', requestId, location: 'main', error });
-            reportError(error);
-            emit('query');
+            throw failQuery(requestId, error);
           }
         }
         throw error;
       },
     );
-    promise.catch(() => undefined);
+    promise.then(settle, settle);
     return { requestId, promise };
   };
 
@@ -1164,10 +1188,12 @@ export function createGridEngine<TData, TDetail = unknown>(
       versions.columns += 1;
       indexes.sync(changed);
       if (changed.size > 0) {
+        definitionSeq += 1;
+        worker?.onColumnsChanged(changed);
         pipeline.clearCache();
-        if (pipeline.state) {
-          const state = drain(pipeline.compute(localQuery));
-          setView(state.view);
+        if (pipeline.reads(changed)) {
+          pipeline.reset();
+          setView(drain(pipeline.compute(localQuery)).view);
         }
       }
       emit('columns');
@@ -1256,20 +1282,7 @@ export function createGridEngine<TData, TDetail = unknown>(
         for (let i = 0; i < 100; i += 1) {
           const running = inflight;
           if (remote) await remote.whenIdle();
-          if (running) {
-            await new Promise<void>((resolve) => {
-              const off = engine.subscribe(() => {
-                if (!inflight) {
-                  off();
-                  resolve();
-                }
-              });
-              if (!inflight) {
-                off();
-                resolve();
-              }
-            });
-          }
+          if (running) await running.settled;
           if (!inflight && !remote?.loading) return;
         }
       },

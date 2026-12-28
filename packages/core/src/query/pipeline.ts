@@ -406,6 +406,19 @@ export class QueryPipeline<TData> {
     );
   }
 
+  /** Whether the active result was computed from any of these columns. */
+  reads(changed: ReadonlySet<ColumnId>): boolean {
+    const { state } = this;
+    if (!state) return false;
+    const { query, filter, sort } = state;
+    // These cover whichever columns are defined, so even a new column can matter.
+    if (query.grouping.length > 0) return true;
+    if (query.globalFilter && !query.globalFilter.columns) return true;
+    if (filter.deps === null) return true;
+    for (const id of changed) if (filter.deps.has(id) || sort.deps.has(id)) return true;
+    return false;
+  }
+
   /** Expansion state changed outside the query (children loaded, detail loaded). */
   refresh(): PipelineState<TData> | null {
     const state = this.state;
@@ -588,7 +601,6 @@ function unionDeps(
   return new Set([...a, ...b]);
 }
 
-/** Runs a time-sliceable generator to completion synchronously. */
 /** Ids (in their given order) whose record passes `test`, time-sliced. */
 function* keepMatching<TData>(
   ctx: EngineContext<TData>,
@@ -608,6 +620,7 @@ function* keepMatching<TData>(
   return out;
 }
 
+/** Runs a time-sliceable generator to completion synchronously. */
 export function drain<T>(generator: Generator<void, T>): T {
   for (;;) {
     const step = generator.next();

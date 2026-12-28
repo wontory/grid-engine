@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createGridEngine, isGridEngineError } from '../src';
+import type { EngineQuery } from '../src';
 import { createInlineWorker } from '../src/worker';
 import type { Person } from './helpers';
 import { makePeople, visibleIds, waitFor } from './helpers';
@@ -297,5 +298,106 @@ describe('regressions', () => {
     expect(engine.access.rows.getCount()).toBe(
       data.filter((row) => String(row.at).includes('2020')).length,
     );
+  });
+});
+
+describe('column definitions that change under a query', () => {
+  interface Item {
+    id: number;
+    up: number;
+    down: number;
+  }
+  const items = (count: number): Item[] =>
+    Array.from({ length: count }, (_, i) => ({ id: i, up: i, down: count - i }));
+  const query: EngineQuery<Item> = {
+    filters: [{ columnId: 'value', operator: 'lt', value: 20 }],
+    sorting: [{ columnId: 'value' }],
+  };
+
+  it('recomputes the active query', () => {
+    const engine = createGridEngine<Item>({
+      data: items(100),
+      columns: [{ id: 'value', accessorKey: 'up' }],
+      query,
+    });
+    expect(visibleIds(engine)[0]).toBe(0);
+    engine.access.columns.setColumns([{ id: 'value', accessorKey: 'down' }]);
+    expect(engine.access.rows.getCount()).toBe(19);
+    expect(visibleIds(engine)[0]).toBe(99);
+  });
+
+  it('sends the new values to the worker', async () => {
+    const engine = createGridEngine<Item>({
+      data: items(2000),
+      columns: [{ id: 'value', accessorKey: 'up' }],
+      execution: { worker: createInlineWorker, workerThreshold: 1000 },
+    });
+    await engine.query.execute(query);
+    engine.query.set({});
+    engine.access.columns.setColumns([{ id: 'value', accessorKey: 'down' }]);
+    const result = await engine.query.execute(query);
+    expect(result.location).toBe('worker');
+    expect(visibleIds(engine)[0]).toBe(1999);
+  });
+
+  it('starts a time-sliced run over', async () => {
+    const engine = createGridEngine<Item>({
+      data: items(30_000),
+      columns: [{ id: 'value', accessorKey: 'up' }],
+      execution: { asyncThreshold: 1000, scheduler: { sliceMs: 0 } },
+    });
+    await atFirstYield(
+      () => engine.query.execute(query),
+      () => engine.access.columns.setColumns([{ id: 'value', accessorKey: 'down' }]),
+    );
+    expect(engine.access.rows.getCount()).toBe(19);
+    expect(visibleIds(engine)[0]).toBe(29_999);
+  });
+});
+
+describe('runs that end early', () => {
+  it('rejects a task scheduled with an aborted signal', async () => {
+    const engine = createGridEngine<Person>();
+    const signal = AbortSignal.abort(new Error('too late'));
+    await expect(engine.execution.schedule(() => 1, { signal }).promise).rejects.toThrow(
+      'too late',
+    );
+  });
+
+  it('settles whenIdle when the engine is destroyed', async () => {
+    const engine = createGridEngine<Person>({
+      data: makePeople(2000),
+      execution: { asyncThreshold: 1000 },
+    });
+    engine.query.set({ sorting: [{ columnId: 'name' }] });
+    const idle = engine.execution.whenIdle();
+    engine.destroy();
+    await expect(idle).resolves.toBeUndefined();
+  });
+
+  it.each([
+    ['worker', { worker: createInlineWorker, workerThreshold: 1000 }],
+    ['main thread', { asyncThreshold: 1000 }],
+  ])('reports a predicate that throws on the %s path like a sync query', async (_, execution) => {
+    const errors: unknown[] = [];
+    const engine = createGridEngine<Person>({
+      data: makePeople(2000),
+      execution,
+      onError: (error) => errors.push(error),
+    });
+    const run = engine.query.execute({
+      filters: [{ columnId: 'age', operator: 'gt', value: 20 }],
+      customFilters: [
+        {
+          key: 'throws',
+          predicate: () => {
+            throw new Error('broken predicate');
+          },
+        },
+      ],
+    });
+    await expect(run).rejects.toMatchObject({ code: 'QUERY' });
+    expect(engine.query.getState().status).toBe('error');
+    expect(errors).toHaveLength(1);
   });
 });

@@ -61,6 +61,8 @@ export class WorkerExecutor<TData> {
   private readonly numericColumns = new Set<string>();
   /** Columns holding values the replica cannot represent like the main thread (e.g. Dates). */
   private readonly unsupportedColumns = new Set<string>();
+  /** Slots of rows deleted by the running commit, for clearing them in the replica. */
+  private readonly deletedSlots = new Map<RowId, number>();
   private epoch = -1;
   private contextKey: string | undefined;
   private seq = 0;
@@ -211,6 +213,17 @@ export class WorkerExecutor<TData> {
     });
   }
 
+  /** Drops columns whose definition changed; the next query that needs one sends it again. */
+  onColumnsChanged(changed: ReadonlySet<string>): void {
+    let used = false;
+    for (const id of changed) {
+      if (this.replicaColumns.delete(id)) used = true;
+      this.numericColumns.delete(id);
+      this.unsupportedColumns.delete(id);
+    }
+    if (used) this.rejectPending('A column definition changed while the worker was running.');
+  }
+
   /** Mirrors a committed change set into the replica. */
   onCommit(changes: ChangeSet<TData>): void {
     if (this.destroyed || this.epoch === -1) return;
@@ -278,8 +291,6 @@ export class WorkerExecutor<TData> {
     this.worker.terminate?.();
   }
 
-  private readonly deletedSlots = new Map<RowId, number>();
-
   private slotOf(id: RowId, deleted: boolean): number {
     if (!deleted) return this.ctx.store.position(id);
     return this.deletedSlots.get(id) ?? -1;
@@ -323,9 +334,13 @@ export class WorkerExecutor<TData> {
       transfer,
     );
     // Results computed against the previous epoch can no longer be mapped back to ids.
+    this.rejectPending('The worker replica was reset.');
+  }
+
+  private rejectPending(reason: string): void {
     for (const [id, pending] of this.pending) {
       this.pending.delete(id);
-      pending.reject(new GridEngineError('STALE', 'The worker replica was reset.'));
+      pending.reject(new GridEngineError('STALE', reason));
     }
   }
 
