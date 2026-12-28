@@ -406,6 +406,7 @@ export function TradeGrid({
                   layout={layout}
                   layoutKey={layoutKey}
                   selected={row.kind === 'data' && isSelected(row.id)}
+                  expanded={row.isExpanded}
                   editing={editing !== null && editing.rowId === row.id ? editing.columnId : null}
                   dragged={dragging?.ids.join(',') ?? ''}
                   onToggleRow={toggleRow}

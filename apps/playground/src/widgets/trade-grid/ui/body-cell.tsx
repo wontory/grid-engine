@@ -65,6 +65,7 @@ interface BodyCellProps {
   onEdit: (rowId: RowId, columnId: string) => void;
   onDone: () => void;
   onToggle: (id: string) => void;
+  expanded: boolean;
   dragged: boolean;
 }
 
@@ -82,10 +83,10 @@ function BodyCellView(props: BodyCellProps) {
           <button
             type="button"
             className={s.groupToggle}
-            aria-expanded={row.isExpanded}
+            aria-expanded={props.expanded}
             onClick={() => props.onToggle(String(row.id))}
           >
-            <span className={s.chevron} data-open={row.isExpanded ? '' : undefined}>
+            <span className={s.chevron} data-open={props.expanded ? '' : undefined}>
               <Icon name="chevronRight" />
             </span>
             <span>{String(row.groupingValue)}</span>
@@ -171,6 +172,7 @@ export const BodyCell = memo(BodyCellView, (a, b) => {
     a.x === b.x &&
     a.first === b.first &&
     a.editing === b.editing &&
+    a.expanded === b.expanded &&
     a.dragged === b.dragged &&
     a.info === b.info &&
     a.engine === b.engine &&

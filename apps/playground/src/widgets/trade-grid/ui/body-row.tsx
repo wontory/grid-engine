@@ -39,6 +39,8 @@ export interface BodyRowProps {
   /** Changes whenever `layout` does; compared instead of the layout arrays themselves. */
   layoutKey: string;
   selected: boolean;
+  /** Whether a group row is open. The row's view object stays the same when this changes. */
+  expanded: boolean;
   /** Column being edited in this row, if any. */
   editing: string | null;
   /** Columns being dragged, joined; dragged cells are highlighted. */
@@ -91,6 +93,7 @@ function BodyRowView(props: BodyRowProps) {
               onEdit={props.onEdit}
               onDone={props.onDone}
               onToggle={props.onToggleExpanded}
+              expanded={props.expanded}
               dragged={dragged.includes(column.id)}
             />
           ))
@@ -113,6 +116,7 @@ export const BodyRow = memo(BodyRowView, (a, b) => {
     a.width === b.width &&
     a.layoutKey === b.layoutKey &&
     a.selected === b.selected &&
+    a.expanded === b.expanded &&
     a.editing === b.editing &&
     a.dragged === b.dragged &&
     a.engine === b.engine &&
