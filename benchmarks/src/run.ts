@@ -449,9 +449,9 @@ function accessBenchmarks(rowsCount: number, extraColumns: number): void {
   const rows = makeRows(rowsCount, extraColumns);
   const columns = [
     ...baseColumns,
-    ...Array.from({ length: extraColumns }, (_, index) => ({
-      id: `c${index}`,
-      accessorKey: `c${index}`,
+    ...Array.from({ length: extraColumns }, (_, i) => ({
+      id: `c${i}`,
+      accessorKey: `c${i}`,
       size: 100,
     })),
   ];
@@ -466,9 +466,9 @@ function accessBenchmarks(rowsCount: number, extraColumns: number): void {
   // Virtualizers are created once; only reading the visible data is timed.
   const rowV = headless(rowVirtualizerOptions(engine), offset);
   const colV = headless(columnVirtualizerOptions(engine), 100 * Math.floor(extraColumns / 2));
-  const allColumns = Array.from({ length: engine.access.columns.getCount() }, (_, index) => {
-    const column = engine.access.columns.getByIndex(index);
-    if (!column) throw new Error(`No column at index ${index}.`);
+  const allColumns = Array.from({ length: engine.access.columns.getCount() }, (_, i) => {
+    const column = engine.access.columns.getByIndex(i);
+    if (!column) throw new Error(`No column at index ${i}.`);
     return column;
   });
 

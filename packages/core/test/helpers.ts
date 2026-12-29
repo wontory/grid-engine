@@ -8,10 +8,10 @@ export interface Person {
   score: number | null;
 }
 
-const personKeys: ReadonlySet<string> = new Set(['id', 'name', 'age', 'team', 'score']);
+const PERSON_KEYS: ReadonlySet<string> = new Set(['id', 'name', 'age', 'team', 'score']);
 
 function isPersonKey(key: string): key is keyof Person {
-  return personKeys.has(key);
+  return PERSON_KEYS.has(key);
 }
 
 /** Value of a column of `Person`, whose column ids are its keys. */
@@ -26,8 +26,8 @@ export function defined<T>(value: T | undefined, label = 'value'): T {
   return value;
 }
 
-const teams = ['red', 'green', 'blue', 'gold'];
-const names = ['ada', 'bob', 'cy', 'dee', 'eve', 'fay', 'gus', 'hal', 'ivy', 'jon'];
+const TEAMS = ['red', 'green', 'blue', 'gold'];
+const NAMES = ['ada', 'bob', 'cy', 'dee', 'eve', 'fay', 'gus', 'hal', 'ivy', 'jon'];
 
 /** Random numbers from 0 up to 1 (mulberry32); the same seed gives the same sequence. */
 export function createRandom(seed: number): () => number {
@@ -49,9 +49,9 @@ export function makePeople(count: number, seed = 1): Person[] {
 export function makePerson(id: number, random: () => number): Person {
   return {
     id,
-    name: `${names[Math.floor(random() * names.length)]}${Math.floor(random() * 100)}`,
+    name: `${NAMES[Math.floor(random() * NAMES.length)]}${Math.floor(random() * 100)}`,
     age: 18 + Math.floor(random() * 50),
-    team: defined(teams[Math.floor(random() * teams.length)], 'team'),
+    team: defined(TEAMS[Math.floor(random() * TEAMS.length)], 'team'),
     score: random() < 0.1 ? null : Math.round(random() * 1000) / 10,
   };
 }

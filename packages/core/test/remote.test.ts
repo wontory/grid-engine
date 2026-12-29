@@ -48,7 +48,7 @@ describe('remote data', () => {
     });
     await engine.execution.whenIdle();
     expect(calls.at(-1)?.filters).toHaveLength(1);
-    expect(calls.at(-1)?.sorting).toHaveLength(0);
+    expect(calls.at(-1)?.sorting).toEqual([]);
     const ages = engine.access.rows
       .getRange(0, engine.access.rows.getCount())
       .map((row) => defined(row.data?.age, 'age'));
@@ -90,7 +90,7 @@ describe('remote data', () => {
     await engine.execution.whenIdle();
     engine.query.set(blue);
     await engine.execution.whenIdle();
-    expect(calls.length).toBe(before + 1);
+    expect(calls).toHaveLength(before + 1);
     expect(engine.getMetrics().remote.cacheHits).toBeGreaterThanOrEqual(1);
   });
 

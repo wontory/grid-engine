@@ -322,10 +322,10 @@ describe('worker and async execution', () => {
   it('sorts with named comparators in the worker, the index and on the main thread', async () => {
     const data = makePeople(3000, 17);
     // Teams in a fixed business order.
-    const ORDER = ['gold', 'blue', 'red', 'green'];
+    const order = ['gold', 'blue', 'red', 'green'];
     const teamOrder: NamedComparator = {
       name: 'teamOrder',
-      key: (value) => ORDER.indexOf(String(value)),
+      key: (value) => order.indexOf(String(value)),
       compare: (a, b) => Number(a) - Number(b),
     };
     // Gold always last, whatever the direction; the others by name in the rule's direction.

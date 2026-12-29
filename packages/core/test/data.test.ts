@@ -61,7 +61,7 @@ describe('data management', () => {
         engine.data.insert({ id: 50, name: 'x', age: 1, team: 'red', score: 1 });
         engine.data.update(999, { age: 1 });
       }),
-    ).toThrow(/No row/);
+    ).toThrow('No row');
     expect(engine.data.get(0)?.age).toBe(age);
     expect(engine.data.has(1)).toBe(true);
     expect(engine.data.has(50)).toBe(false);
@@ -74,7 +74,7 @@ describe('data management', () => {
       expect.toSatisfy((error) => isGridEngineError(error, 'DUPLICATE_ID')),
     );
     engine.data.update(0, { age: 5 });
-    expect(() => engine.data.update(0, { age: 6 }, { expectedVersion: 1 })).toThrow(/expected 1/);
+    expect(() => engine.data.update(0, { age: 6 }, { expectedVersion: 1 })).toThrow('expected 1');
   });
 
   it('replaces with a keyed diff and keeps unchanged identity', () => {
@@ -105,7 +105,7 @@ describe('data management', () => {
     const engine = createGridEngine<Person>({ data: makePeople(3), memory: { maxRows: 4 } });
     expect(() =>
       engine.data.insert(makePeople(2, 9).map((person, i) => ({ ...person, id: 100 + i }))),
-    ).toThrow(/maxRows/);
+    ).toThrow('maxRows');
   });
 
   it('throws after destroy', () => {
@@ -113,7 +113,7 @@ describe('data management', () => {
     engine.destroy();
     expect(engine.isDestroyed).toBe(true);
     const person = defined(makePeople(1)[0]);
-    expect(() => engine.data.insert(person)).toThrow(/destroyed/);
+    expect(() => engine.data.insert(person)).toThrow('destroyed');
   });
 
   it('deletes a parent with hundreds of thousands of children', () => {

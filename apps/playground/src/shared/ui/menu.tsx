@@ -281,13 +281,13 @@ export function Menu({ anchor, groups, onSelect, onClose, 'aria-label': ariaLabe
     <Portal>
       <div {...api.getPositionerProps()} className={s.positioner}>
         <div {...api.getContentProps()} className={s.content}>
-          {groups.map((group, index) => (
-            <Fragment key={group.label ?? index}>
-              {index > 0 && <hr {...api.getSeparatorProps()} className={s.separator} />}
-              <div {...api.getItemGroupProps({ id: String(index) })} className={s.itemGroup}>
+          {groups.map((group, i) => (
+            <Fragment key={group.label ?? i}>
+              {i > 0 && <hr {...api.getSeparatorProps()} className={s.separator} />}
+              <div {...api.getItemGroupProps({ id: String(i) })} className={s.itemGroup}>
                 {group.label && (
                   <div
-                    {...api.getItemGroupLabelProps({ htmlFor: String(index) })}
+                    {...api.getItemGroupLabelProps({ htmlFor: String(i) })}
                     className={s.itemGroupLabel}
                   >
                     {group.label}

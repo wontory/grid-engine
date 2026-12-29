@@ -245,7 +245,7 @@ describe('query processing', () => {
     engine.query.set(b);
     engine.data.update(5, { team: 'gold' });
     engine.query.set(a);
-    expect(engine.getMetrics().queries.lastStrategy).toMatch(/filter:scan/);
+    expect(engine.getMetrics().queries.lastStrategy).toContain('filter:scan');
     const data = engine.data.getRootData();
     expect(visibleIds(engine)).toEqual(reference(data, a));
   });
@@ -254,7 +254,7 @@ describe('query processing', () => {
     const engine = createGridEngine<Person>({ data: makePeople(1000) });
     engine.query.set({ filters: [{ columnId: 'name', value: 'a' }] });
     engine.query.set({ filters: [{ columnId: 'name', value: 'ad' }] });
-    expect(engine.getMetrics().queries.lastStrategy).toMatch(/filter:narrow/);
+    expect(engine.getMetrics().queries.lastStrategy).toContain('filter:narrow');
     const data = engine.data.getRootData();
     expect(visibleIds(engine)).toEqual(
       reference(data, { filters: [{ columnId: 'name', operator: 'contains', value: 'ad' }] }),

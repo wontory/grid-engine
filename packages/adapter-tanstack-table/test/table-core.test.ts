@@ -176,7 +176,7 @@ describe('TanStack Table v9 adapter — engine mode', () => {
     const { table, engine, disconnect } = engineTable();
     disconnect();
     table.setSorting([{ id: 'score', desc: true }]);
-    expect(engine.query.get().sorting ?? []).toHaveLength(0);
+    expect(engine.query.get().sorting ?? []).toEqual([]);
   });
 });
 

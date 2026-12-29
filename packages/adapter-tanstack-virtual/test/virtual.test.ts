@@ -16,9 +16,9 @@ type Row = Record<string, number> & { id: number };
 
 const COLUMN_COUNT = 200;
 const columns = Array.from({ length: COLUMN_COUNT }, (_, i) => ({ id: `c${i}`, size: 100 }));
-const data: Row[] = Array.from({ length: 10_000 }, (_, index) => {
-  const row: Row = { id: index };
-  for (let column = 0; column < COLUMN_COUNT; column++) row[`c${column}`] = index * 1000 + column;
+const data: Row[] = Array.from({ length: 10_000 }, (_, i) => {
+  const row: Row = { id: i };
+  for (let column = 0; column < COLUMN_COUNT; column++) row[`c${column}`] = i * 1000 + column;
   return row;
 });
 

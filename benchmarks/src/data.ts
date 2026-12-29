@@ -10,9 +10,9 @@ export interface BenchRow {
   [key: string]: number | string;
 }
 
-const teams = ['red', 'green', 'blue', 'gold', 'black', 'white', 'pink', 'gray'];
-const statuses = ['active', 'pending', 'closed', 'archived'];
-const words = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf', 'hotel', 'india'];
+const TEAMS = ['red', 'green', 'blue', 'gold', 'black', 'white', 'pink', 'gray'];
+const STATUSES = ['active', 'pending', 'closed', 'archived'];
+const WORDS = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf', 'hotel', 'india'];
 
 function pick<T>(items: readonly T[], random: () => number): T {
   const item = items[Math.floor(random() * items.length)];
@@ -39,9 +39,9 @@ export function makeRows(count: number, extraColumns = 0, seed = 1): BenchRow[] 
   for (let i = 0; i < count; i++) {
     const row: BenchRow = {
       id: i,
-      name: `${pick(words, random)}-${Math.floor(random() * 100_000)}`,
-      team: pick(teams, random),
-      status: pick(statuses, random),
+      name: `${pick(WORDS, random)}-${Math.floor(random() * 100_000)}`,
+      team: pick(TEAMS, random),
+      status: pick(STATUSES, random),
       age: 18 + Math.floor(random() * 60),
       score: Math.round(random() * 10_000) / 100,
       amount: Math.floor(random() * 1_000_000),

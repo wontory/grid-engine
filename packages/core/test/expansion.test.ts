@@ -135,7 +135,7 @@ describe('tree expansion', () => {
   });
 
   it('ignores children that arrive after the parent was deleted', async () => {
-    let resolve!: (rows: Node[]) => void;
+    let resolve: ((rows: Node[]) => void) | undefined;
     const engine = createGridEngine<Node>({
       data: [{ id: 'p', name: 'parent', size: 1 }],
       tree: {
@@ -146,7 +146,7 @@ describe('tree expansion', () => {
     const load = engine.expansion.loadChildren('p');
     await flush();
     engine.data.delete('p');
-    resolve([{ id: 'late', name: 'late', size: 1 }]);
+    resolve?.([{ id: 'late', name: 'late', size: 1 }]);
     await load;
     expect(engine.data.has('late')).toBe(false);
     expect(engine.expansion.getChildrenState('p').status).toBe('idle');
