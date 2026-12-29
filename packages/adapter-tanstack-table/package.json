@@ -1,6 +1,6 @@
 {
   "name": "@grid-engine/adapter-tanstack-table",
-  "version": "0.3.5",
+  "version": "0.3.6",
   "description": "TanStack Table v9 integration for Grid Engine.",
   "keywords": [
     "data-grid",
