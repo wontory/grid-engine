@@ -29,8 +29,8 @@ export function defined<T>(value: T | undefined, label = 'value'): T {
 const teams = ['red', 'green', 'blue', 'gold'];
 const names = ['ada', 'bob', 'cy', 'dee', 'eve', 'fay', 'gus', 'hal', 'ivy', 'jon'];
 
-/** Deterministic pseudo random generator (mulberry32). */
-export function random(seed: number): () => number {
+/** Random numbers from 0 up to 1 (mulberry32); the same seed gives the same sequence. */
+export function createRandom(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
     state = (state + 0x6d2b79f5) >>> 0;
@@ -42,17 +42,17 @@ export function random(seed: number): () => number {
 }
 
 export function makePeople(count: number, seed = 1): Person[] {
-  const next = random(seed);
-  return Array.from({ length: count }, (_, i) => makePerson(i, next));
+  const random = createRandom(seed);
+  return Array.from({ length: count }, (_, i) => makePerson(i, random));
 }
 
-export function makePerson(id: number, next: () => number): Person {
+export function makePerson(id: number, random: () => number): Person {
   return {
     id,
-    name: `${names[Math.floor(next() * names.length)]}${Math.floor(next() * 100)}`,
-    age: 18 + Math.floor(next() * 50),
-    team: defined(teams[Math.floor(next() * teams.length)], 'team'),
-    score: next() < 0.1 ? null : Math.round(next() * 1000) / 10,
+    name: `${names[Math.floor(random() * names.length)]}${Math.floor(random() * 100)}`,
+    age: 18 + Math.floor(random() * 50),
+    team: defined(teams[Math.floor(random() * teams.length)], 'team'),
+    score: random() < 0.1 ? null : Math.round(random() * 1000) / 10,
   };
 }
 

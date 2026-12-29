@@ -24,7 +24,7 @@ const results: Measurement[] = [];
 
 function sampleAt(times: readonly number[], index: number): number {
   const time = times[index];
-  if (time === undefined) throw new RangeError(`No sample at index ${index}.`);
+  if (time === undefined) throw new Error(`No sample at index ${index}.`);
   return time;
 }
 

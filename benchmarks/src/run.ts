@@ -42,7 +42,7 @@ import {
 } from 'table-core-v8';
 import type { TableState as TableStateV8, Updater as UpdaterV8 } from 'table-core-v8';
 
-import { baseColumns, makeRows } from './data';
+import { baseColumns, createRandom, makeRows } from './data';
 import type { BenchRow } from './data';
 import { allResults, measure, record, toMarkdown } from './harness';
 
@@ -67,7 +67,7 @@ function nativeQuery(rows: readonly BenchRow[]): BenchRow[] {
 
 function rowAt(rows: readonly BenchRow[], index: number): BenchRow {
   const row = rows[index];
-  if (!row) throw new RangeError(`No row at index ${index}.`);
+  if (!row) throw new Error(`No row at index ${index}.`);
   return row;
 }
 
@@ -272,6 +272,7 @@ function rowModelBenchmarks(count: number): void {
     table.getRowModel();
     // Only `score` changes per edit, so every edit can start from the same row.
     const editedRow = rowAt(data, 5);
+    const random = createRandom(7);
     let desc = false;
     measure(
       group,
@@ -288,7 +289,7 @@ function rowModelBenchmarks(count: number): void {
       'v9 default row models: 1 row edited (new data array)',
       () => {
         data = data.slice();
-        data[5] = { ...editedRow, score: Math.random() };
+        data[5] = { ...editedRow, score: random() };
         table.setOptions((previous) => ({ ...previous, data }));
         return table.getRowModel().rows.length;
       },
@@ -434,9 +435,9 @@ function headless(options: Partial<VirtualizerOptions<Element, Element>>, offset
     getScrollElement: () => null,
     initialRect: { width: 1600, height: 1080 },
     initialOffset: offset,
-    observeElementRect: () => undefined,
-    observeElementOffset: () => undefined,
-    scrollToFn: () => undefined,
+    observeElementRect: () => {},
+    observeElementOffset: () => {},
+    scrollToFn: () => {},
     overscan: 2,
     ...options,
   });
@@ -444,7 +445,7 @@ function headless(options: Partial<VirtualizerOptions<Element, Element>>, offset
 
 function accessBenchmarks(rowsCount: number, extraColumns: number): void {
   const totalColumns = baseColumns.length + extraColumns;
-  const group = `Access: ${label(rowsCount)} rows × ${totalColumns} columns (${((rowsCount * totalColumns) / 1e6).toFixed(1)}M cells)`;
+  const group = `Access: ${label(rowsCount)} rows × ${totalColumns} columns (${((rowsCount * totalColumns) / 1_000_000).toFixed(1)}M cells)`;
   const rows = makeRows(rowsCount, extraColumns);
   const columns = [
     ...baseColumns,
@@ -467,7 +468,7 @@ function accessBenchmarks(rowsCount: number, extraColumns: number): void {
   const colV = headless(columnVirtualizerOptions(engine), 100 * Math.floor(extraColumns / 2));
   const allColumns = Array.from({ length: engine.access.columns.getCount() }, (_, index) => {
     const column = engine.access.columns.getByIndex(index);
-    if (!column) throw new RangeError(`No column at index ${index}.`);
+    if (!column) throw new Error(`No column at index ${index}.`);
     return column;
   });
 
@@ -505,14 +506,14 @@ function accessBenchmarks(rowsCount: number, extraColumns: number): void {
     { iterations: 200 },
   );
 
-  let i = 0;
+  const random = createRandom(7);
+  const indexes = Array.from({ length: 10_000 }, () => Math.floor(random() * rowsCount));
   measure(
     group,
     '10,000 random getByIndex + getValue',
     () => {
       let sum = 0;
-      for (let k = 0; k < 10_000; k++) {
-        i = (i * 1_103_515_245 + 12_345) % rowsCount;
+      for (const i of indexes) {
         const value = engine.access.rows.getByIndex(i)?.getValue('amount');
         if (typeof value === 'number') sum += value;
       }

@@ -29,7 +29,7 @@ const items = (): Item[] => [
 
 afterEach(cleanup);
 
-describe('React hooks', () => {
+describe('hooks', () => {
   it('creates an engine once and does not destroy it on unmount', () => {
     let created = 0;
     const { result, rerender, unmount } = renderHook(() =>

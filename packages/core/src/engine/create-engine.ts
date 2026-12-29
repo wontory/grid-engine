@@ -1226,7 +1226,8 @@ export function createGridEngine<TData, TDetail = unknown>(
   let snapshot: EngineSnapshot<TData> | undefined;
   let snapshotVersion = -1;
   const getSnapshot = (): EngineSnapshot<TData> => {
-    if (snapshot && snapshotVersion === versions.result + versions.columns * 1e9) return snapshot;
+    if (snapshot && snapshotVersion === versions.result + versions.columns * 1_000_000_000)
+      return snapshot;
     const frozenView = view;
     const frozenQuery = query.raw;
     const version = versionSnapshot();
@@ -1244,7 +1245,7 @@ export function createGridEngine<TData, TDetail = unknown>(
       getIndexById: (id) => frozenView.indexOf(id),
       getValue: (index, columnId) => cellValue(frozenView.entryAt(index), columnId),
     };
-    snapshotVersion = versions.result + versions.columns * 1e9;
+    snapshotVersion = versions.result + versions.columns * 1_000_000_000;
     return snapshot;
   };
 

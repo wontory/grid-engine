@@ -1,3 +1,5 @@
+export type { WorkerLike, WorkerScopeLike } from '../execution/protocol';
+export { createInlineWorker } from './inline';
 export { startWorkerRuntime } from './runtime';
 export type {
   WorkerComparator,
@@ -5,5 +7,3 @@ export type {
   WorkerRows,
   WorkerRuntimeOptions,
 } from './runtime';
-export { createInlineWorker } from './inline';
-export type { WorkerLike, WorkerScopeLike } from '../execution/protocol';

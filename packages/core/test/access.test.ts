@@ -86,8 +86,8 @@ describe('access layer', () => {
     const engine = createGridEngine<Person>({ data: makePeople(2), columns: [{ id: 'age' }] });
     const listener = vi.fn<() => void>();
     // Another column keeps the row's subscriptions alive in between.
-    engine.access.cells.subscribe(1, 'name', () => undefined);
-    const unsubscribe = engine.access.cells.subscribe(1, 'age', () => undefined);
+    engine.access.cells.subscribe(1, 'name', () => {});
+    const unsubscribe = engine.access.cells.subscribe(1, 'age', () => {});
     unsubscribe();
     engine.access.cells.subscribe(1, 'age', listener);
     unsubscribe();

@@ -112,7 +112,7 @@ export class KeyedLoader<K extends string | number, V> {
       resolveFlight = resolve;
       rejectFlight = reject;
     });
-    promise.catch(() => undefined);
+    promise.catch(() => {});
     this.flights.set(key, { token, controller, promise });
     const previous = this.states.get(key);
     this.update(key, {

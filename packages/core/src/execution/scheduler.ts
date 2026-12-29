@@ -89,8 +89,8 @@ export class Scheduler {
       const promise = Promise.reject(
         new GridEngineError('DESTROYED', 'The scheduler was destroyed.'),
       );
-      promise.catch(() => undefined);
-      return { id: 'destroyed', promise, cancel: () => undefined };
+      promise.catch(() => {});
+      return { id: 'destroyed', promise, cancel: () => {} };
     }
     this.seq++;
     const id = `task-${this.seq}`;

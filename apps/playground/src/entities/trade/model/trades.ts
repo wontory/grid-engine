@@ -69,30 +69,30 @@ function rowTemplate(): Trade {
   return template;
 }
 
-function pick<T>(list: readonly T[], next: () => number): T {
-  const value = list[Math.floor(next() * list.length)];
+function pick<T>(list: readonly T[], random: () => number): T {
+  const value = list[Math.floor(random() * list.length)];
   if (value === undefined) throw new Error('Cannot pick from an empty list.');
   return value;
 }
 
 function makeTrades(count: number): Trade[] {
-  const next = createRandom(7);
+  const random = createRandom(7);
   const template = rowTemplate();
   const rows: Trade[] = [];
   for (let id = 0; id < count; id++) {
     const row: Trade = {
       ...template,
       id,
-      symbol: pick(SYMBOLS, next),
-      desk: pick(DESKS, next),
-      side: next() < 0.5 ? 'buy' : 'sell',
-      trader: pick(TRADERS, next),
-      quantity: 1 + Math.floor(next() * 5000),
-      price: Math.round(next() * 100_000) / 100,
-      pnl: Math.round((next() - 0.5) * 2_000_000) / 100,
+      symbol: pick(SYMBOLS, random),
+      desk: pick(DESKS, random),
+      side: random() < 0.5 ? 'buy' : 'sell',
+      trader: pick(TRADERS, random),
+      quantity: 1 + Math.floor(random() * 5000),
+      price: Math.round(random() * 100_000) / 100,
+      pnl: Math.round((random() - 0.5) * 2_000_000) / 100,
     };
     for (let metric = 0; metric < METRIC_COLUMNS; metric++)
-      row[`m${metric}`] = Math.floor(next() * 10_000);
+      row[`m${metric}`] = Math.floor(random() * 10_000);
     rows.push(row);
   }
   return rows;

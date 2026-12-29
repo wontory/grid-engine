@@ -14,14 +14,14 @@ const teams = ['red', 'green', 'blue', 'gold', 'black', 'white', 'pink', 'gray']
 const statuses = ['active', 'pending', 'closed', 'archived'];
 const words = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf', 'hotel', 'india'];
 
-function pick<T>(items: readonly T[], next: () => number): T {
-  const item = items[Math.floor(next() * items.length)];
-  if (item === undefined) throw new RangeError('Random index out of range.');
+function pick<T>(items: readonly T[], random: () => number): T {
+  const item = items[Math.floor(random() * items.length)];
+  if (item === undefined) throw new Error('Random index out of range.');
   return item;
 }
 
-/** Seeded generator, so every run measures the same rows. */
-function random(seed: number): () => number {
+/** Random numbers from 0 up to 1 (mulberry32); the same seed gives the same sequence. */
+export function createRandom(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
     state = (state + 0x6d2b79f5) >>> 0;
@@ -34,21 +34,21 @@ function random(seed: number): () => number {
 
 /** Deterministic rows; `extraColumns` adds numeric columns `c0…cN` for wide-grid scenarios. */
 export function makeRows(count: number, extraColumns = 0, seed = 1): BenchRow[] {
-  const next = random(seed);
+  const random = createRandom(seed);
   const rows: BenchRow[] = new Array(count);
   for (let i = 0; i < count; i++) {
     const row: BenchRow = {
       id: i,
-      name: `${pick(words, next)}-${Math.floor(next() * 100_000)}`,
-      team: pick(teams, next),
-      status: pick(statuses, next),
-      age: 18 + Math.floor(next() * 60),
-      score: Math.round(next() * 10_000) / 100,
-      amount: Math.floor(next() * 1_000_000),
-      created: 1_600_000_000_000 + Math.floor(next() * 100_000_000_000),
+      name: `${pick(words, random)}-${Math.floor(random() * 100_000)}`,
+      team: pick(teams, random),
+      status: pick(statuses, random),
+      age: 18 + Math.floor(random() * 60),
+      score: Math.round(random() * 10_000) / 100,
+      amount: Math.floor(random() * 1_000_000),
+      created: 1_600_000_000_000 + Math.floor(random() * 100_000_000_000),
     };
     for (let column = 0; column < extraColumns; column++)
-      row[`c${column}`] = Math.floor(next() * 1000);
+      row[`c${column}`] = Math.floor(random() * 1000);
     rows[i] = row;
   }
   return rows;

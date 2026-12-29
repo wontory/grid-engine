@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createGridEngine } from '../src';
 import type { EngineQuery } from '../src';
-import { defined, makePeople, makePerson, personField, random, visibleIds } from './helpers';
+import { createRandom, defined, makePeople, makePerson, personField, visibleIds } from './helpers';
 import type { Person } from './helpers';
 
 function numberValue(value: unknown): number {
@@ -262,7 +262,7 @@ describe('query processing', () => {
   });
 
   it('keeps the active query correct under random mutations (incremental vs reference)', () => {
-    const next = random(42);
+    const random = createRandom(42);
     const data = makePeople(400, 7);
     const engine = createGridEngine<Person>({
       data,
@@ -290,19 +290,19 @@ describe('query processing', () => {
       engine.query.set(query);
       for (let step = 0; step < 150; step++) {
         const ids = engine.data.getRootData().map((row) => row.id);
-        const roll = next();
+        const roll = random();
         engine.data.batch(() => {
           if (roll < 0.3) {
-            engine.data.insert(makePerson(nextId, next));
+            engine.data.insert(makePerson(nextId, random));
             nextId++;
           } else if (roll < 0.5 && ids.length > 10) {
-            engine.data.delete(defined(ids[Math.floor(next() * ids.length)]));
+            engine.data.delete(defined(ids[Math.floor(random() * ids.length)]));
           } else {
-            const id = defined(ids[Math.floor(next() * ids.length)]);
+            const id = defined(ids[Math.floor(random() * ids.length)]);
             const key = defined(
-              (['age', 'team', 'score', 'name'] as const)[Math.floor(next() * 4)],
+              (['age', 'team', 'score', 'name'] as const)[Math.floor(random() * 4)],
             );
-            engine.data.update(id, patchOf(key, makePerson(id, next)));
+            engine.data.update(id, patchOf(key, makePerson(id, random)));
           }
         });
         expect(visibleIds(engine)).toEqual(reference(engine.data.getRootData(), query));
@@ -312,7 +312,7 @@ describe('query processing', () => {
   });
 
   it('maintains aggregates incrementally', () => {
-    const next = random(3);
+    const random = createRandom(3);
     const engine = createGridEngine<Person>({
       data: makePeople(300, 11),
       columns: [
@@ -327,13 +327,13 @@ describe('query processing', () => {
     });
     for (let step = 0; step < 100; step++) {
       const ids = engine.data.getRootData().map((row) => row.id);
-      const id = defined(ids[Math.floor(next() * ids.length)]);
-      if (next() < 0.2) engine.data.delete(id);
+      const id = defined(ids[Math.floor(random() * ids.length)]);
+      if (random() < 0.2) engine.data.delete(id);
       else
         engine.data.update(id, {
-          score: Math.round(next() * 100),
-          team: next() < 0.2 ? 'red' : defined(engine.data.get(id)).team,
-          age: 18 + Math.floor(next() * 40),
+          score: Math.round(random() * 100),
+          team: random() < 0.2 ? 'red' : defined(engine.data.get(id)).team,
+          age: 18 + Math.floor(random() * 40),
         });
       const rows = engine.data.getRootData().filter((person) => person.age >= 30);
       for (const group of engine.access.rows.getRange(0, engine.access.rows.getCount())) {

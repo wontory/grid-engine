@@ -235,12 +235,20 @@ function reference(
   return table;
 }
 
-function randomPeople(count: number, seed: number): Person[] {
-  let value = seed;
-  const random = () => {
-    value = (value * 16_807) % 2_147_483_647;
-    return value / 2_147_483_647;
+/** Random numbers from 0 up to 1 (mulberry32); the same seed gives the same sequence. */
+function createRandom(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let mixed = state;
+    mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
+    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4_294_967_296;
   };
+}
+
+function randomPeople(count: number, seed: number): Person[] {
+  const random = createRandom(seed);
   const teams = ['red', 'blue', 'green', 'gold'];
   const parts = ['a', 'B', 'z', 'é', '-', '0', '7', '10', '0042', 'Item'];
   return Array.from({ length: count }, (_, i) => {

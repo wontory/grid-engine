@@ -202,12 +202,12 @@ export interface EngineQuery<TData = unknown> {
 
 /** Plain-data view of a query, sent to data sources. Functions are stripped. */
 export interface RemoteQuery {
-  filters: ColumnFilter[];
-  globalFilter: GlobalFilter | undefined;
-  sorting: SortRule[];
-  grouping: ColumnId[];
-  pagination: PaginationQuery | undefined;
-  projection: ColumnId[] | undefined;
+  readonly filters: ColumnFilter[];
+  readonly globalFilter: GlobalFilter | undefined;
+  readonly sorting: SortRule[];
+  readonly grouping: ColumnId[];
+  readonly pagination: PaginationQuery | undefined;
+  readonly projection: ColumnId[] | undefined;
 }
 
 export type RowKind = 'data' | 'group' | 'detail' | 'placeholder';

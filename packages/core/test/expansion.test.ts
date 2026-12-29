@@ -115,7 +115,7 @@ describe('tree expansion', () => {
     let calls = 0;
     const engine = createGridEngine<Node>({
       data: [{ id: 'p', name: 'parent', size: 1, hasChildren: true }],
-      onError: () => undefined,
+      onError: () => {},
       tree: {
         getRowCanExpand: () => true,
         childDataSource: {

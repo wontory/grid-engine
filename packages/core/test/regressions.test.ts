@@ -474,7 +474,7 @@ describe('a worker that fails', () => {
     return {
       fail: () => listeners.get('error')?.({ type: 'error' }),
       worker: {
-        postMessage: () => undefined,
+        postMessage: () => {},
         addEventListener: (type: string, listener: (event: { data?: unknown }) => void) => {
           listeners.set(type, listener);
         },
@@ -508,7 +508,7 @@ describe('a worker that fails', () => {
     const engine = createGridEngine<Person>({
       data: makePeople(2000),
       execution: { worker: () => worker, workerThreshold: 1000 },
-      onError: () => undefined,
+      onError: () => {},
     });
     fail();
     await expect(engine.query.execute(query)).resolves.toMatchObject({ location: 'main' });
