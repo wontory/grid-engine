@@ -4,8 +4,8 @@ import { createGridEngine, isGridEngineError, Scheduler } from '../src';
 import type { EngineColumn, NamedComparator } from '../src';
 import { createInlineWorker } from '../src/worker';
 import type { WorkerExtension } from '../src/worker';
-import type { Person } from './helpers';
 import { makePeople, visibleIds } from './helpers';
+import type { Person } from './helpers';
 
 describe('scheduler', () => {
   it('runs by priority and cancels superseded keyed tasks', async () => {
@@ -36,8 +36,8 @@ describe('scheduler', () => {
     const scheduler = new Scheduler({ sliceMs: 0 });
     let steps = 0;
     function* work(): Generator<void, number> {
-      for (let i = 0; i < 1000; i += 1) {
-        steps += 1;
+      for (let i = 0; i < 1000; i++) {
+        steps++;
         yield;
       }
       return steps;

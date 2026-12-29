@@ -64,7 +64,7 @@ export class SubscriptionHub<TData> {
     const fire = (listeners: Set<Listener> | undefined, kind: 'rows' | 'cells') => {
       if (!listeners) return;
       for (const listener of Array.from(listeners)) {
-        this.metrics.data.notifications[kind] += 1;
+        this.metrics.data.notifications[kind]++;
         listener();
       }
     };
@@ -88,7 +88,7 @@ export class SubscriptionHub<TData> {
       for (const [columnId, set] of byColumn) {
         if (update && current) {
           const column = this.columns.get(columnId);
-          const before = this.columns.readValue(column, update.prev.data);
+          const before = this.columns.readValue(column, update.previous.data);
           const after = this.columns.readValue(column, current.data);
           if (Object.is(before, after)) continue;
         }

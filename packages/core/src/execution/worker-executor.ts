@@ -7,6 +7,7 @@ import type { NormalizedQuery } from '../query/normalize';
 import type { CompiledSort } from '../query/sort-stage';
 import type { RowId } from '../types';
 import { now } from '../utils/yield';
+import { FIELD_PREFIX, isFromWorkerMessage } from './protocol';
 import type {
   ColumnPayload,
   SerializedFilter,
@@ -16,7 +17,6 @@ import type {
   WorkerLike,
   WorkerMessageEvent,
 } from './protocol';
-import { FIELD_PREFIX, isFromWorkerMessage } from './protocol';
 
 /**
  * How a query splits between the worker and the main thread: the worker runs the serializable
@@ -182,9 +182,9 @@ export class WorkerExecutor<TData> {
     }));
     const sortedWith = plan.sort?.rules.map((rule) => rule.builtIn);
 
-    this.seq += 1;
+    this.seq++;
     const id = `q${this.seq}`;
-    this.ctx.metrics.data.worker.requests += 1;
+    this.ctx.metrics.data.worker.requests++;
     return new Promise<WorkerQueryResult>((resolve, reject) => {
       this.pending.set(id, {
         resolve,
@@ -324,7 +324,7 @@ export class WorkerExecutor<TData> {
     this.replicaColumns.clear();
     const alive = new Uint8Array(store.slotCount);
     const root = new Uint8Array(store.slotCount);
-    for (let slot = 0; slot < store.slotCount; slot += 1) {
+    for (let slot = 0; slot < store.slotCount; slot++) {
       const record = store.recordAtSlot(slot);
       if (record === undefined) continue;
       alive[slot] = 1;
@@ -376,7 +376,7 @@ export class WorkerExecutor<TData> {
       // Raw field values, null and undefined kept apart: custom functions see them as stored.
       const field = columnId.slice(FIELD_PREFIX.length);
       const values = new Array<unknown>(store.slotCount);
-      for (let slot = 0; slot < store.slotCount; slot += 1) {
+      for (let slot = 0; slot < store.slotCount; slot++) {
         const record = store.recordAtSlot(slot);
         if (record !== undefined) values[slot] = readField(record.data, field);
       }
@@ -387,7 +387,7 @@ export class WorkerExecutor<TData> {
     let numeric = true;
     // A numeric replica stores null and undefined alike (NaN); keep them apart when sorts tell them apart.
     const keepNull = keepsNull(column.def);
-    for (let slot = 0; slot < store.slotCount; slot += 1) {
+    for (let slot = 0; slot < store.slotCount; slot++) {
       const record = store.recordAtSlot(slot);
       if (record === undefined) continue;
       const original = this.ctx.columns.readValue(column, record.data);
@@ -407,7 +407,7 @@ export class WorkerExecutor<TData> {
     }
     this.numericColumns.add(columnId);
     const values = new Float64Array(store.slotCount).fill(Number.NaN);
-    for (let slot = 0; slot < raw.length; slot += 1) {
+    for (let slot = 0; slot < raw.length; slot++) {
       const value = raw[slot];
       if (typeof value === 'number') values[slot] = value;
     }
@@ -446,7 +446,7 @@ export class WorkerExecutor<TData> {
     }
     const { store } = this.ctx;
     if (message.epoch !== store.slotEpoch) {
-      this.ctx.metrics.data.worker.staleDiscards += 1;
+      this.ctx.metrics.data.worker.staleDiscards++;
       pending.reject(
         new GridEngineError('STALE', 'The slot layout changed while the worker was running.'),
       );
@@ -454,7 +454,7 @@ export class WorkerExecutor<TData> {
     }
     const toIds = (slots: Int32Array): RowId[] => {
       const out: RowId[] = [];
-      for (let i = 0; i < slots.length; i += 1) {
+      for (let i = 0; i < slots.length; i++) {
         const slot = slots[i];
         if (slot === undefined) continue;
         const id = store.slotAt(slot);

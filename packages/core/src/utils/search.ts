@@ -41,18 +41,18 @@ export function mergeSorted<T extends NonNullable<unknown> | null>(
     if (a === undefined || b === undefined) break;
     if (compare(a, b) <= 0) {
       out[k] = a;
-      i += 1;
+      i++;
     } else {
       out[k] = b;
-      j += 1;
+      j++;
     }
-    k += 1;
+    k++;
   }
-  for (; i < target.length; i += 1, k += 1) {
+  for (; i < target.length; i++, k++) {
     const a = target[i];
     if (a !== undefined) out[k] = a;
   }
-  for (; j < items.length; j += 1, k += 1) {
+  for (; j < items.length; j++, k++) {
     const b = items[j];
     if (b !== undefined) out[k] = b;
   }

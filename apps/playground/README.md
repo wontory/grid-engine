@@ -5,7 +5,7 @@ The example app for [Grid Engine](../../README.md), live at https://grid-engine-
 It shows 10K, 200K or 1M generated trades in 66 columns, using TanStack Table v9 and TanStack Virtual through the adapters:
 
 - Virtualized rows and columns, with pinned columns on either side
-- Sorting, a filter per column, and search over the whole table
+- Sorting, a filter per column and search over the whole table
 - Nested grouping with aggregates
 - Column menu, column visibility and row selection
 - Live updates: 500 random rows changed ten times a second

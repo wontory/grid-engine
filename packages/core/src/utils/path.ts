@@ -1,6 +1,6 @@
 /** Any non-nullish value supports property reads (primitives through their wrapper objects). */
 function isPropertyReadable(value: unknown): value is Readonly<Record<string, unknown>> {
-  return value != null;
+  return value !== null && value !== undefined;
 }
 
 /** Reads `a.b.c` style paths. Keys without dots take the fast path. */

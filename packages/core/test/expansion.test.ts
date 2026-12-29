@@ -120,7 +120,7 @@ describe('tree expansion', () => {
         getRowCanExpand: () => true,
         childDataSource: {
           getChildren: async () => {
-            calls += 1;
+            calls++;
             if (calls === 1) throw new Error('boom');
             return [{ id: 'k', name: 'kid', size: 1 }];
           },

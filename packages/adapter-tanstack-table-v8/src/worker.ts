@@ -1,18 +1,19 @@
+import { GridEngineError } from '@grid-engine/core';
+import { startWorkerRuntime } from '@grid-engine/core/worker';
 import type {
   WorkerComparator,
   WorkerExtension,
   WorkerRows,
   WorkerScopeLike,
 } from '@grid-engine/core/worker';
-import { startWorkerRuntime } from '@grid-engine/core/worker';
 import { filterFns as builtInFilterFns } from '@tanstack/table-core';
 
-import type { ColumnDefLike } from './columns';
 import { columnIdOf, leafColumns } from './columns';
-import type { EngineRow, EngineRowSource } from './engine-row';
+import type { ColumnDefLike } from './columns';
 import { createEngineRow, createEngineRowSource } from './engine-row';
-import type { FilterFnLike, SortFnLike } from './fns';
+import type { EngineRow, EngineRowSource } from './engine-row';
 import { isFilterFnLike, isSortFnLike } from './fns';
+import type { FilterFnLike, SortFnLike } from './fns';
 
 export { getEngineContext } from './engine-row';
 export type { EngineRow } from './engine-row';
@@ -70,7 +71,8 @@ export function createTableWorkerExtension<TData>(
     const record = rows.record(slot);
     let row = rowsByRecord.get(record);
     if (row === undefined) {
-      if (!isRowData<TData>(record)) throw new Error('Unreachable.');
+      if (!isRowData<TData>(record))
+        throw new GridEngineError('WORKER', 'A row in the worker must be an object.');
       const id = options.getRowId ? options.getRowId(record) : String(slot);
       row = createEngineRow<TData>(id, slot, record, source);
       rowsByRecord.set(record, row);
@@ -81,7 +83,10 @@ export function createTableWorkerExtension<TData>(
   const filterFn = (name: unknown): FilterFnLike => {
     const fn = registered(options.filterFns, name) ?? registered(builtInFilterFns, name);
     if (!isFilterFnLike(fn))
-      throw new Error(`filterFn '${String(name)}' is not registered in the worker.`);
+      throw new GridEngineError(
+        'WORKER',
+        `filterFn '${String(name)}' is not registered in the worker.`,
+      );
     return fn;
   };
 
@@ -114,7 +119,10 @@ export function createTableWorkerExtension<TData>(
         fieldOf(spec, 'name') ?? defs.get(columnId)?.sortingFn,
       );
       if (!isSortFnLike(fn))
-        throw new Error(`sortingFn for column '${columnId}' is not registered in the worker.`);
+        throw new GridEngineError(
+          'WORKER',
+          `sortingFn for column '${columnId}' is not registered in the worker.`,
+        );
       const sortFn: SortFnLike = fn;
       const nil = fieldOf(spec, 'nil') === true;
       return {

@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { createGridEngine } from '../src';
-import type { Person } from './helpers';
 import { defined, makePeople } from './helpers';
+import type { Person } from './helpers';
 
 describe('access layer', () => {
   it('materializes row views lazily and keeps their identity', () => {

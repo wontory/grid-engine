@@ -116,7 +116,7 @@ export class ColumnRegistry<TData> {
     for (const [id, column] of next) this.byId.set(id, column);
     this.ordered = ordered;
     if (changed.size > 0) this.valueCache = new WeakMap();
-    this.definitionVersion += 1;
+    this.definitionVersion++;
     return changed;
   }
 
@@ -201,7 +201,7 @@ export class ColumnRegistry<TData> {
   }
 
   private nextVersion(): number {
-    this.versionCounter += 1;
+    this.versionCounter++;
     return this.versionCounter;
   }
 }

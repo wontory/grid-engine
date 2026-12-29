@@ -94,7 +94,7 @@ export class Scheduler {
       promise.catch(() => undefined);
       return { id: 'destroyed', promise, cancel: () => undefined };
     }
-    this.seq += 1;
+    this.seq++;
     const id = `task-${this.seq}`;
     const controller = new AbortController();
     const entry: Entry<T> = {
@@ -118,7 +118,7 @@ export class Scheduler {
         this.cancelEntry(superseded, new GridEngineError('STALE', 'Superseded by a newer task.'));
       this.byKey.set(options.key, entry);
     }
-    this.stats.scheduled += 1;
+    this.stats.scheduled++;
     this.queue.push(entry);
     this.queue.sort((a, b) => a.priority - b.priority || a.seq - b.seq);
     this.enforceLimit();
@@ -173,7 +173,7 @@ export class Scheduler {
           victim = entry;
         }
       }
-      this.stats.rejected += 1;
+      this.stats.rejected++;
       this.cancelEntry(victim, new GridEngineError('BACKPRESSURE', 'The task queue is full.'));
     }
   }
@@ -186,7 +186,7 @@ export class Scheduler {
     if (!entry.controller.signal.aborted) {
       entry.controller.abort(error);
       if (!(error instanceof GridEngineError && error.code === 'BACKPRESSURE'))
-        this.stats.cancelled += 1;
+        this.stats.cancelled++;
     }
     entry.reject(error);
     this.running.delete(entry);
@@ -220,12 +220,12 @@ export class Scheduler {
     try {
       const value = await entry.run(ctx);
       if (!signal.aborted) {
-        this.stats.completed += 1;
+        this.stats.completed++;
         entry.resolve(value);
       }
     } catch (error) {
       if (!signal.aborted) {
-        this.stats.failed += 1;
+        this.stats.failed++;
         entry.reject(error);
       }
     } finally {

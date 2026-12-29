@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { createGridEngine, isGridEngineError } from '../src';
-import type { Person } from './helpers';
 import { defined, makePeople, visibleIds } from './helpers';
+import type { Person } from './helpers';
 
 describe('data management', () => {
   it('keeps row identity independent from position', () => {

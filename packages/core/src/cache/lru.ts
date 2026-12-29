@@ -30,10 +30,10 @@ export class LruCache<V> {
   get(key: string): V | undefined {
     const value = this.entries.get(key);
     if (value === undefined) {
-      this.misses += 1;
+      this.misses++;
       return undefined;
     }
-    this.hits += 1;
+    this.hits++;
     this.entries.delete(key);
     this.entries.set(key, value);
     return value;
@@ -86,7 +86,7 @@ export class LruCache<V> {
       const [key, value] = oldest.value;
       this.entries.delete(key);
       this.totalCost -= this.costOf(value);
-      this.evictions += 1;
+      this.evictions++;
       this.options.onEvict?.(key, value);
     }
   }

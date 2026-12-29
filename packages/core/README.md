@@ -1,6 +1,6 @@
 # @grid-engine/core
 
-Framework-agnostic data engine for large data grids: row storage with stable identity, an incremental query pipeline (filter, sort, group, aggregate, expand, paginate), indexes, dependency-based caching, a scheduler with Web Worker execution, remote data sources, tree and detail expansion, and row / column / cell access for virtualization.
+Framework-agnostic data engine for large data grids: row storage with stable identity, an incremental query pipeline (filter, sort, group, aggregate, expand, paginate), indexes, dependency-based caching, a scheduler with Web Worker execution, remote data sources, tree and detail expansion and row / column / cell access for virtualization.
 
 Part of [Grid Engine](https://github.com/wontory/grid-engine): a data engine that cuts the cost of storing, processing and querying data in large data grids, under TanStack Table and TanStack Virtual.
 

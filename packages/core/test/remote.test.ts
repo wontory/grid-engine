@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { DataSource, RemoteQuery } from '../src';
 import { compareBasic, createGridEngine } from '../src';
-import type { Person } from './helpers';
+import type { DataSource, RemoteQuery } from '../src';
 import { defined, makePeople, visibleIds, waitFor } from './helpers';
+import type { Person } from './helpers';
 
 const people = makePeople(250, 5);
 

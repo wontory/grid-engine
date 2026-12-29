@@ -81,7 +81,7 @@ export class ArrayResultView<TData> implements ResultView<TData> {
       let i = 0;
       for (const entry of this.entries) {
         map.set(entry.id, i);
-        i += 1;
+        i++;
       }
       this.index = map;
     }

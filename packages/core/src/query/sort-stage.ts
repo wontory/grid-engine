@@ -1,10 +1,9 @@
-import type { ColumnRegistry, CompiledColumn } from '../data/columns';
 import { dependsOnAny } from '../data/columns';
+import type { ColumnRegistry, CompiledColumn } from '../data/columns';
 import type { RowRecord } from '../data/record';
 import type { EngineContext } from '../engine/context';
 import { GridEngineError } from '../errors';
 import type { ColumnId, NamedComparator, RowId, SortRule, WorkerFunctionSpec } from '../types';
-import type { Comparator } from './compare';
 import {
   compareAlphanumeric,
   compareBasic,
@@ -13,6 +12,7 @@ import {
   isNil,
   resolveComparator,
 } from './compare';
+import type { Comparator } from './compare';
 import { CHUNK_SIZE } from './filter-stage';
 
 export type SerializableSortingFn = 'basic' | 'text' | 'alphanumeric' | 'datetime';
@@ -186,10 +186,10 @@ export function* runSort<TData>(
         };
         let nils = 0;
         if (first.desc) {
-          while (nils < out.length && isNilAt(nils)) nils += 1;
+          while (nils < out.length && isNilAt(nils)) nils++;
           if (nils > 0) out = out.slice(nils).concat(out.slice(0, nils));
         } else {
-          while (nils < out.length && isNilAt(out.length - 1 - nils)) nils += 1;
+          while (nils < out.length && isNilAt(out.length - 1 - nils)) nils++;
           if (nils > 0) out = out.slice(out.length - nils).concat(out.slice(0, out.length - nils));
         }
       }
@@ -206,11 +206,11 @@ export function* runSort<TData>(
   }));
   for (let start = 0; start < count; start += CHUNK_SIZE) {
     const stop = Math.min(start + CHUNK_SIZE, count);
-    for (let i = start; i < stop; i += 1) {
+    for (let i = start; i < stop; i++) {
       const id = ids[i];
       // A time-sliced run can see rows deleted between chunks; they sort as nil and are pruned later.
       const record = id === undefined ? undefined : store.get(id);
-      for (let rule = 0; rule < extracts.length; rule += 1) {
+      for (let rule = 0; rule < extracts.length; rule++) {
         const extract = extracts[rule];
         if (extract === undefined) continue;
         let value = record ? columns.readValue(extract.rule.column, record.data) : undefined;
@@ -227,13 +227,13 @@ export function* runSort<TData>(
   }
   const comparers = extracts.map(({ rule, keys }) => keyComparator(rule, keys));
   const order = new Array<number>(count);
-  for (let i = 0; i < count; i += 1) order[i] = i;
+  for (let i = 0; i < count; i++) order[i] = i;
   const single = comparers.length === 1 ? comparers[0] : undefined;
   if (single !== undefined) {
     order.sort((i, j) => single(i, j) || i - j);
   } else {
     order.sort((i, j) => {
-      for (let rule = 0; rule < comparers.length; rule += 1) {
+      for (let rule = 0; rule < comparers.length; rule++) {
         const compare = comparers[rule];
         if (compare === undefined) continue;
         const result = compare(i, j);
@@ -250,7 +250,7 @@ export function* runSort<TData>(
       throw new GridEngineError('QUERY', `Sort permutation index ${index} is out of range.`);
     }
     out[k] = id;
-    k += 1;
+    k++;
   }
   return { ids: out, strategy: 'sort' };
 }
@@ -281,7 +281,7 @@ function keyComparator<TData>(
   if (basic) {
     let numbers = true;
     let strings = true;
-    for (let i = 0; i < keys.length && (numbers || strings); i += 1) {
+    for (let i = 0; i < keys.length && (numbers || strings); i++) {
       const key = keys[i];
       if (key === null || key === undefined) continue;
       if (typeof key !== 'number' || Number.isNaN(key)) numbers = false;
@@ -289,7 +289,7 @@ function keyComparator<TData>(
     }
     if (numbers) {
       const values = new Float64Array(keys.length);
-      for (let i = 0; i < keys.length; i += 1) {
+      for (let i = 0; i < keys.length; i++) {
         const key = keys[i];
         values[i] = typeof key === 'number' ? key : Number.NaN;
       }
@@ -330,7 +330,7 @@ function reverseKeepingTies<TData>(
   const ascending: CompiledRule<TData> = { ...rule, desc: false };
   let start = 0;
   let previous: unknown;
-  for (let i = 0; i <= ids.length; i += 1) {
+  for (let i = 0; i <= ids.length; i++) {
     const id = ids[i];
     const current =
       id === undefined ? undefined : ctx.columns.readValue(rule.column, ctx.store.require(id).data);
@@ -342,7 +342,7 @@ function reverseKeepingTies<TData>(
       let k = start;
       for (const runId of ids.slice(start, i).reverse()) {
         ids[k] = runId;
-        k += 1;
+        k++;
       }
     }
     start = i;

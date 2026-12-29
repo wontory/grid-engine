@@ -2,8 +2,8 @@ import { LruCache } from '../cache/lru';
 import type { RowStore } from '../data/store';
 import type { Metrics } from '../engine/metrics';
 import { cancelledError, GridEngineError, isAbortLike } from '../errors';
-import type { NormalizedQuery } from '../query/normalize';
 import { normalizeQuery, toRemoteQuery } from '../query/normalize';
+import type { NormalizedQuery } from '../query/normalize';
 import type { OutputEntry, PlaceholderNode, ResultView } from '../query/result';
 import type { ColumnId, EngineQuery, RemoteQuery, RemoteStage, RowId } from '../types';
 import { stableSignature } from '../utils/signature';
@@ -181,36 +181,36 @@ export class RemoteController<TData> {
       // Back to the data already shown: a request for another query still in flight is obsolete.
       if (this.flight) {
         this.cancelFlight();
-        this.generation += 1;
+        this.generation++;
         this.host.onStatus(this.loading);
       }
       return false;
     }
     const cached = this.cache.peek(split.remoteKey);
     if (cached && this.isFresh(split.remoteKey)) {
-      this.host.metrics.data.remote.cacheHits += 1;
+      this.host.metrics.data.remote.cacheHits++;
       this.cancelFlight();
-      this.generation += 1;
+      this.generation++;
       this.apply(split.remoteKey, cached.result);
       this.host.onStatus(this.loading);
       return true;
     }
     if (this.flight?.key === split.remoteKey) {
-      this.host.metrics.data.remote.deduped += 1;
+      this.host.metrics.data.remote.deduped++;
       return false;
     }
     this.cancelFlight();
-    this.generation += 1;
+    this.generation++;
     const generation = this.generation;
     const controller = new AbortController();
     const requestId = this.nextRequestId();
-    this.host.metrics.data.remote.requests += 1;
-    this.host.metrics.data.queries.remote += 1;
+    this.host.metrics.data.remote.requests++;
+    this.host.metrics.data.queries.remote++;
     const promise = this.options.dataSource
       .fetch(split.remote, { requestId, signal: controller.signal })
       .then((result) => {
         if (generation !== this.generation || controller.signal.aborted) {
-          this.host.metrics.data.remote.staleDiscards += 1;
+          this.host.metrics.data.remote.staleDiscards++;
           return;
         }
         this.flight = undefined;
@@ -257,9 +257,7 @@ export class RemoteController<TData> {
     this.cache.clear();
   }
 
-  // -------------------------------------------------------------------------------------------
-  // Range mode
-  // -------------------------------------------------------------------------------------------
+  // ---------- range mode ----------
 
   get blockSize(): number {
     return this.options.blockSize ?? 100;
@@ -273,7 +271,7 @@ export class RemoteController<TData> {
     for (
       let block = Math.floor(Math.max(0, start) / size);
       block <= Math.floor(Math.max(0, last) / size);
-      block += 1
+      block++
     ) {
       this.loadBlock(block);
     }
@@ -315,7 +313,7 @@ export class RemoteController<TData> {
   }
 
   private resetBlocks(): void {
-    this.generation += 1;
+    this.generation++;
     for (const flight of this.blockFlights.values()) {
       flight.controller.abort(cancelledError());
       this.options.dataSource.cancel?.(flight.requestId);
@@ -326,7 +324,7 @@ export class RemoteController<TData> {
     this.placeholders.clear();
     this.totalCount = undefined;
     if (evicted.length > 0) this.host.mergeRows([], evicted, 0);
-    this.rangeVersion += 1;
+    this.rangeVersion++;
   }
 
   private loadBlock(block: number): void {
@@ -347,12 +345,12 @@ export class RemoteController<TData> {
     const generation = this.generation;
     const controller = new AbortController();
     const requestId = this.nextRequestId();
-    this.host.metrics.data.remote.requests += 1;
+    this.host.metrics.data.remote.requests++;
     const promise = this.options.dataSource
       .fetch(query, { requestId, signal: controller.signal, range })
       .then((result) => {
         if (generation !== this.generation || controller.signal.aborted) {
-          this.host.metrics.data.remote.staleDiscards += 1;
+          this.host.metrics.data.remote.staleDiscards++;
           return;
         }
         this.blockFlights.delete(block);
@@ -363,7 +361,7 @@ export class RemoteController<TData> {
         this.blocks.set(block, ids);
         const evicted = this.evictBlocks(block);
         this.host.mergeRows(result.rows, evicted, range.start);
-        this.rangeVersion += 1;
+        this.rangeVersion++;
         this.host.onStatus(this.loading);
         this.host.onLoaded();
       })
@@ -404,7 +402,7 @@ export class RemoteController<TData> {
     return evicted.filter((id) => !kept.has(id));
   }
 
-  // -------------------------------------------------------------------------------------------
+  // ---------- internals ----------
 
   private apply(key: string, result: FetchResult<TData>): void {
     this.loadedKey = key;
@@ -425,12 +423,12 @@ export class RemoteController<TData> {
     if (!this.flight) return;
     this.flight.controller.abort(cancelledError());
     this.options.dataSource.cancel?.(this.flight.requestId);
-    this.host.metrics.data.remote.cancelled += 1;
+    this.host.metrics.data.remote.cancelled++;
     this.flight = undefined;
   }
 
   private nextRequestId(): string {
-    this.seq += 1;
+    this.seq++;
     return `remote-${this.seq}`;
   }
 }

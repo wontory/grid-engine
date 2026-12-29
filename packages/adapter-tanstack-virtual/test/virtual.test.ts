@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createGridEngine } from '@grid-engine/core';
-import type { VirtualizerOptions } from '@tanstack/virtual-core';
 import { Virtualizer } from '@tanstack/virtual-core';
+import type { VirtualizerOptions } from '@tanstack/virtual-core';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -18,8 +18,7 @@ const COLUMN_COUNT = 200;
 const columns = Array.from({ length: COLUMN_COUNT }, (_, i) => ({ id: `c${i}`, size: 100 }));
 const data: Row[] = Array.from({ length: 10_000 }, (_, index) => {
   const row: Row = { id: index };
-  for (let column = 0; column < COLUMN_COUNT; column += 1)
-    row[`c${column}`] = index * 1000 + column;
+  for (let column = 0; column < COLUMN_COUNT; column++) row[`c${column}`] = index * 1000 + column;
   return row;
 });
 
@@ -35,10 +34,10 @@ function headless(
     count: 0,
     estimateSize: () => 36,
     getScrollElement: () => scrollElement,
-    observeElementRect: (_instance, cb) => cb(viewport),
-    observeElementOffset: (_instance, cb) => {
-      notify = cb;
-      cb(offset, false);
+    observeElementRect: (_instance, callback) => callback(viewport),
+    observeElementOffset: (_instance, callback) => {
+      notify = callback;
+      callback(offset, false);
     },
     scrollToFn: () => undefined,
     overscan: 0,
@@ -117,10 +116,10 @@ describe('TanStack Virtual adapter', () => {
     const engine = createGridEngine<Row>({ data, columns });
     engine.access.columns.setLayout({ pinning: { left: ['c0'] } });
     const rows = headless(rowVirtualizerOptions(engine), { width: 800, height: 360 });
-    const cols = headless(columnVirtualizerOptions(engine), { width: 800, height: 360 });
+    const columnAxis = headless(columnVirtualizerOptions(engine), { width: 800, height: 360 });
     rows.scrollTo(36 * 1000);
-    cols.scrollTo(100 * 50);
-    const window = getGridWindow(engine, rows.virtualizer, cols.virtualizer);
+    columnAxis.scrollTo(100 * 50);
+    const window = getGridWindow(engine, rows.virtualizer, columnAxis.virtualizer);
     expect(window.rows).toHaveLength(10);
     expect(window.left.map((column) => column.id)).toEqual(['c0']);
     expect(window.columns.length).toBeLessThan(12);

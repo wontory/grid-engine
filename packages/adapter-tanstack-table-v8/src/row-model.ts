@@ -1,7 +1,8 @@
+import { GridEngineError } from '@grid-engine/core';
 import type { GridEngine, RowView } from '@grid-engine/core';
 
-import type { EngineRowData } from './markers';
 import { createEngineOriginal } from './markers';
+import type { EngineRowData } from './markers';
 
 /** The row fields the builder reads or writes; TanStack rows of v8 and v9 both satisfy it. */
 export interface RowLike {
@@ -72,9 +73,10 @@ export function createEngineRowModelBuilder<TData, TRow extends RowLike>(
     const nextGroups = new Map<string, CachedRow<TRow> & { view: RowView<TData> }>();
     const parents: TRow[] = [];
 
-    for (let i = 0; i < count; i += 1) {
+    for (let i = 0; i < count; i++) {
       const view = accessor.getByIndex(i);
-      if (view === undefined) throw new Error(`Missing engine row at index ${i} of ${count}.`);
+      if (view === undefined)
+        throw new GridEngineError('NOT_FOUND', `Missing engine row at index ${i} of ${count}.`);
       const id = String(view.id);
       const depth = view.depth;
       const data = view.data;

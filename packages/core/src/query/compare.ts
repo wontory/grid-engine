@@ -56,7 +56,7 @@ export const compareAlphanumeric: Comparator = (a, b) => {
   const x = String(a).toLowerCase().split(chunkPattern);
   const y = String(b).toLowerCase().split(chunkPattern);
   const length = Math.min(x.length, y.length);
-  for (let i = 0; i < length; i += 1) {
+  for (let i = 0; i < length; i++) {
     const left = x[i];
     const right = y[i];
     if (left === right || left === undefined || right === undefined) continue;

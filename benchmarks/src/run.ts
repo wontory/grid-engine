@@ -16,8 +16,8 @@ import {
   getGridWindow,
   rowVirtualizerOptions,
 } from '@grid-engine/adapter-tanstack-virtual';
-import type { EngineQuery, GridEngine } from '@grid-engine/core';
 import { createGridEngine } from '@grid-engine/core';
+import type { EngineQuery, GridEngine } from '@grid-engine/core';
 import {
   columnFilteringFeature,
   constructTable,
@@ -31,9 +31,8 @@ import {
   tableFeatures,
 } from '@tanstack/table-core';
 import { storeReactivityBindings } from '@tanstack/table-core/store-reactivity-bindings';
-import type { VirtualizerOptions } from '@tanstack/virtual-core';
 import { Virtualizer } from '@tanstack/virtual-core';
-import type { TableState as TableStateV8, Updater as UpdaterV8 } from 'table-core-v8';
+import type { VirtualizerOptions } from '@tanstack/virtual-core';
 import {
   createTable as createTableV8,
   functionalUpdate as functionalUpdateV8,
@@ -41,9 +40,10 @@ import {
   getFilteredRowModel as getFilteredRowModelV8,
   getSortedRowModel as getSortedRowModelV8,
 } from 'table-core-v8';
+import type { TableState as TableStateV8, Updater as UpdaterV8 } from 'table-core-v8';
 
-import type { BenchRow } from './data';
 import { baseColumns, makeRows } from './data';
+import type { BenchRow } from './data';
 import { allResults, measure, record, toMarkdown } from './harness';
 
 const quick = process.argv.includes('--quick');
@@ -71,9 +71,7 @@ function rowAt(rows: readonly BenchRow[], index: number): BenchRow {
   return row;
 }
 
-// ---------------------------------------------------------------------------------------------
-// 1. Query processing
-// ---------------------------------------------------------------------------------------------
+// ---------- query processing ----------
 
 function queryBenchmarks(count: number): void {
   const group = `Query: filter + sort, ${label(count)} rows`;
@@ -232,9 +230,7 @@ function groupBenchmarks(count: number): void {
   live.destroy();
 }
 
-// ---------------------------------------------------------------------------------------------
-// 2. Row model: TanStack default vs engine (Optimized Row Model Path)
-// ---------------------------------------------------------------------------------------------
+// ---------- row model: TanStack default vs engine (Optimized Row Model Path) ----------
 
 function rowModelBenchmarks(count: number): void {
   const group = `TanStack Table row model, ${label(count)} rows`;
@@ -420,9 +416,7 @@ function rowModelBenchmarks(count: number): void {
   }
 }
 
-// ---------------------------------------------------------------------------------------------
-// 3. Access and two-dimensional virtualization
-// ---------------------------------------------------------------------------------------------
+// ---------- access and two-dimensional virtualization ----------
 
 function headless(options: Partial<VirtualizerOptions<Element, Element>>, offset: number) {
   // No DOM in Node: without a scroll element the virtualizer reads its viewport size and scroll
@@ -522,9 +516,7 @@ function accessBenchmarks(rowsCount: number, extraColumns: number): void {
   engine.destroy();
 }
 
-// ---------------------------------------------------------------------------------------------
-// 4. Memory
-// ---------------------------------------------------------------------------------------------
+// ---------- memory ----------
 
 function heapUsed(): number {
   // `gc` is only defined when Node runs with --expose-gc.
@@ -569,7 +561,7 @@ function memoryBenchmarks(count: number): void {
   );
 }
 
-// ---------------------------------------------------------------------------------------------
+// ---------- run ----------
 
 const started = Date.now();
 for (const count of sizes) queryBenchmarks(count);

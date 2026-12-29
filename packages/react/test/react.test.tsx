@@ -34,7 +34,7 @@ describe('React binding', () => {
     let created = 0;
     const { result, rerender, unmount } = renderHook(() =>
       useGridEngine(() => {
-        created += 1;
+        created++;
         return createGridEngine<Item>({ data: items() });
       }),
     );

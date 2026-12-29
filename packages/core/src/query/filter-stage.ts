@@ -1,13 +1,13 @@
 import type { ChangeSet } from '../data/changes';
-import type { ColumnRegistry, CompiledColumn } from '../data/columns';
 import { dependsOnAny } from '../data/columns';
+import type { ColumnRegistry, CompiledColumn } from '../data/columns';
 import type { RowRecord } from '../data/record';
 import type { EngineContext } from '../engine/context';
 import type { ColumnId, FilterOperator, RowId, WorkerFunctionSpec } from '../types';
 import { lowerBound, without } from '../utils/search';
 import type { NormalizedFilter, NormalizedQuery } from './normalize';
-import type { PreparedFilter } from './operators';
 import { inferOperator, matchGlobal, matchPrepared, prepareFilter } from './operators';
+import type { PreparedFilter } from './operators';
 
 export const CHUNK_SIZE = 8192;
 
@@ -145,7 +145,7 @@ export function compileFilter<TData>(
       : only !== undefined
         ? only.test
         : (record: RowRecord<TData>) => {
-            for (let i = 0; i < parts.length; i += 1) {
+            for (let i = 0; i < parts.length; i++) {
               const part = parts[i];
               if (part !== undefined && !part.test(record)) return false;
             }
@@ -188,9 +188,7 @@ export function filterTouched<TData>(
   return false;
 }
 
-// ---------------------------------------------------------------------------------------------
-// Access path planning
-// ---------------------------------------------------------------------------------------------
+// ---------- access path planning ----------
 
 export type AccessPath =
   | { type: 'scan' }
@@ -306,9 +304,7 @@ export function describePath(path: AccessPath): string {
   return path.type === 'scan' ? 'scan' : `${path.type}(${path.columnId})~${path.estimate}`;
 }
 
-// ---------------------------------------------------------------------------------------------
-// Execution
-// ---------------------------------------------------------------------------------------------
+// ---------- execution ----------
 
 export interface FilterResult {
   /** Root row ids that pass (or have passing descendants), in base order. */
@@ -340,7 +336,7 @@ export function* runFilter<TData>(
     for (const id of candidates) {
       const record = store.get(id);
       if (record && filter.test(record)) ids.push(record.id);
-      seen += 1;
+      seen++;
       if (seen % CHUNK_SIZE === 0) yield;
     }
     return { ids, visible: null };
@@ -351,7 +347,7 @@ export function* runFilter<TData>(
   const test = filter.test;
   for (let start = 0; start < slots; start += CHUNK_SIZE) {
     const end = Math.min(start + CHUNK_SIZE, slots);
-    for (let slot = start; slot < end; slot += 1) {
+    for (let slot = start; slot < end; slot++) {
       const record = store.recordAtSlot(slot);
       if (record !== undefined && test(record)) ids.push(record.id);
     }
@@ -371,7 +367,7 @@ function* runTreeFilter<TData>(
   for (const id of store.allIds()) {
     const record = store.get(id);
     if (record && filter.test(record)) matched.add(record.id);
-    seen += 1;
+    seen++;
     if (seen % CHUNK_SIZE === 0) yield;
   }
   let visible: Set<RowId>;
@@ -460,10 +456,10 @@ function mergeByPosition(
     const b = items[j];
     if (a !== undefined && (b === undefined || position(a) < position(b))) {
       out.push(a);
-      i += 1;
+      i++;
     } else if (b !== undefined) {
       out.push(b);
-      j += 1;
+      j++;
     } else {
       break;
     }

@@ -3,7 +3,7 @@ import type { RowRecord } from './record';
 
 export interface RowUpdate<TData> {
   /** Record before the first update in this change set. */
-  readonly prev: RowRecord<TData>;
+  readonly previous: RowRecord<TData>;
   /** Top-level fields that changed, or `null` when unknown (treat as all fields). */
   fields: Set<string> | null;
 }
@@ -54,14 +54,14 @@ export class ChangeSet<TData> {
     const update = this.updated.get(id);
     if (update) {
       this.updated.delete(id);
-      this.deleted.set(id, update.prev);
+      this.deleted.set(id, update.previous);
       return;
     }
     if (!this.deleted.has(id)) this.deleted.set(id, record);
   }
 
-  recordUpdate(prev: RowRecord<TData>, fields: Iterable<string> | null): void {
-    const { id } = prev;
+  recordUpdate(previous: RowRecord<TData>, fields: Iterable<string> | null): void {
+    const { id } = previous;
     if (this.inserted.has(id)) return;
     const existing = this.updated.get(id);
     if (existing) {
@@ -73,7 +73,7 @@ export class ChangeSet<TData> {
       for (const field of fields) existing.fields.add(field);
       return;
     }
-    this.updated.set(id, { prev, fields: fields === null ? null : new Set(fields) });
+    this.updated.set(id, { previous, fields: fields === null ? null : new Set(fields) });
   }
 
   merge(other: ChangeSet<TData>): void {
@@ -81,7 +81,7 @@ export class ChangeSet<TData> {
     if (other.reordered) this.reordered = true;
     for (const [, record] of other.deleted) this.recordDelete(record);
     for (const id of other.inserted) this.recordInsert(id);
-    for (const [, update] of other.updated) this.recordUpdate(update.prev, update.fields);
+    for (const [, update] of other.updated) this.recordUpdate(update.previous, update.fields);
   }
 
   /** Union of updated fields, or `null` when any update touched unknown fields. */

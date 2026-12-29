@@ -33,7 +33,7 @@ export function identityKey(value: object): number {
   let id = objectIds.get(value);
   if (id === undefined) {
     id = nextObjectId;
-    nextObjectId += 1;
+    nextObjectId++;
     objectIds.set(value, id);
   }
   return id;

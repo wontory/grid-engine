@@ -1,12 +1,11 @@
 import type { ChangeSet } from '../data/changes';
-import type { CompiledColumn } from '../data/columns';
 import { dependsOnAny } from '../data/columns';
+import type { CompiledColumn } from '../data/columns';
 import type { RowRecord } from '../data/record';
 import type { EngineContext } from '../engine/context';
 import { GridEngineError } from '../errors';
 import type { AggregationFn, ColumnId, RowId } from '../types';
 import { stableSignature } from '../utils/signature';
-import type { SumState } from './aggregate';
 import {
   addToSum,
   aggregate,
@@ -16,10 +15,11 @@ import {
   finishSum,
   isInvertible,
 } from './aggregate';
+import type { SumState } from './aggregate';
 import { normalizeKey, toComparableNumber } from './compare';
 import type { NormalizedQuery } from './normalize';
-import type { CompiledSort } from './sort-stage';
 import { compareWithNil } from './sort-stage';
+import type { CompiledSort } from './sort-stage';
 
 export interface GroupNode {
   readonly kind: 'group';
@@ -180,14 +180,14 @@ export function* groupStage<TData>(input: GroupInput<TData>): Generator<void, Gr
   const valueOf = (record: RowRecord<TData>, columnId: ColumnId) =>
     columns.readValue(aggColumns.get(columnId) ?? columns.get(columnId), record.data);
   const previousRecord = (id: RowId): RowRecord<TData> | undefined =>
-    changes?.updated.get(id)?.prev ?? changes?.deleted.get(id) ?? store.get(id);
+    changes?.updated.get(id)?.previous ?? changes?.deleted.get(id) ?? store.get(id);
 
   // Records of innermost groups, when the partition was just built (saves an id lookup per leaf).
   const leafRecords = new Map<string, RowRecord<TData>[]>();
   const leavesOf = (node: GroupNode): readonly RowRecord<TData>[] =>
     leafRecords.get(node.id) ?? node.leafIds.map((id) => store.require(id));
 
-  // ------------------------------------------------------------------------------- structure
+  // ---------- structure ----------
   let roots: readonly GroupNode[];
   let rowGroup: RowGroupIndex;
   if (reuseStructure) {
@@ -202,7 +202,7 @@ export function* groupStage<TData>(input: GroupInput<TData>): Generator<void, Gr
     for (const id of ids) {
       records[position] = store.require(id);
       all[position] = position;
-      position += 1;
+      position++;
     }
     const build = (
       level: number,
@@ -236,7 +236,7 @@ export function* groupStage<TData>(input: GroupInput<TData>): Generator<void, Gr
           const leafId = ids[row];
           if (leafId === undefined) throw missingPosition(row);
           leafIds[k] = leafId;
-          k += 1;
+          k++;
         }
         if (last) {
           const leaves = new Array<RowRecord<TData>>(count);
@@ -245,7 +245,7 @@ export function* groupStage<TData>(input: GroupInput<TData>): Generator<void, Gr
             const record = records[row];
             if (record === undefined) throw missingPosition(row);
             leaves[k] = record;
-            k += 1;
+            k++;
           }
           leafRecords.set(id, leaves);
         }
@@ -268,7 +268,7 @@ export function* groupStage<TData>(input: GroupInput<TData>): Generator<void, Gr
     rowGroup = new RowGroupIndex(() => leafGroupsOf(built));
   }
 
-  // ------------------------------------------------------------------------------- aggregates
+  // ---------- aggregates ----------
   const sums = new Map<string, ReadonlyMap<ColumnId, SumState>>();
   const previousGroup = (id: RowId) => previous?.rowGroup.get(id);
 
@@ -348,8 +348,8 @@ export function* groupStage<TData>(input: GroupInput<TData>): Generator<void, Gr
       );
     }
     sums.set(node.id, nodeSums);
-    if (full) stats.recomputed += 1;
-    else if (delta) stats.delta += 1;
+    if (full) stats.recomputed++;
+    else if (delta) stats.delta++;
     const remote = remoteAggregates?.get(node.id);
     return remote ? { ...out, ...remote } : out;
   };
@@ -362,7 +362,7 @@ export function* groupStage<TData>(input: GroupInput<TData>): Generator<void, Gr
       if (reuseStructure && prevNode === node && !isDirty(node, prevNode)) {
         // Untouched subtree: keep the very same objects (row models key their caches on them).
         copySums(node, previous, sums);
-        stats.reused += 1;
+        stats.reused++;
         out.push(node);
         continue;
       }
@@ -370,7 +370,7 @@ export function* groupStage<TData>(input: GroupInput<TData>): Generator<void, Gr
       const prevSums = previous?.sums.get(node.id);
       if (!reuseStructure && prevNode && prevSums && !isDirty(node, prevNode)) {
         sums.set(node.id, prevSums);
-        stats.reused += 1;
+        stats.reused++;
         out.push({ ...node, children, aggregates: prevNode.aggregates });
         continue;
       }

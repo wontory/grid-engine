@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import type { EngineQuery } from '../src';
 import { createGridEngine } from '../src';
-import type { Person } from './helpers';
+import type { EngineQuery } from '../src';
 import { defined, makePeople, makePerson, random, visibleIds } from './helpers';
+import type { Person } from './helpers';
 
 const personKeys: ReadonlySet<string> = new Set(['id', 'name', 'age', 'team', 'score']);
 
@@ -299,13 +299,13 @@ describe('query processing', () => {
     let nextId = 10_000;
     for (const query of queries) {
       engine.query.set(query);
-      for (let step = 0; step < 150; step += 1) {
+      for (let step = 0; step < 150; step++) {
         const ids = engine.data.getRootData().map((row) => row.id);
         const roll = next();
         engine.data.batch(() => {
           if (roll < 0.3) {
             engine.data.insert(makePerson(nextId, next));
-            nextId += 1;
+            nextId++;
           } else if (roll < 0.5 && ids.length > 10) {
             engine.data.delete(defined(ids[Math.floor(next() * ids.length)]));
           } else {
@@ -336,7 +336,7 @@ describe('query processing', () => {
       grouping: ['team'],
       filters: [{ columnId: 'age', operator: 'gte', value: 30 }],
     });
-    for (let step = 0; step < 100; step += 1) {
+    for (let step = 0; step < 100; step++) {
       const ids = engine.data.getRootData().map((row) => row.id);
       const id = defined(ids[Math.floor(next() * ids.length)]);
       if (next() < 0.2) engine.data.delete(id);

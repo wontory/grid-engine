@@ -1,10 +1,10 @@
 import type { ChangeSet } from '../data/changes';
-import type { ColumnRegistry, CompiledColumn } from '../data/columns';
 import { dependsOnAny } from '../data/columns';
+import type { ColumnRegistry, CompiledColumn } from '../data/columns';
 import type { RowRecord } from '../data/record';
 import type { RowStore } from '../data/store';
-import type { Comparator } from '../query/compare';
 import { isNil, normalizeKey, resolveComparator, toComparableNumber } from '../query/compare';
+import type { Comparator } from '../query/compare';
 import type { ColumnId, IndexKind, RowId } from '../types';
 import { lowerBound, mergeSorted, without } from '../utils/search';
 
@@ -54,7 +54,7 @@ export class HashIndex<TData> {
       if (!dependsOnAny(this.column, update.fields)) continue;
       const current = this.ctx.store.get(id);
       if (!current) continue;
-      const before = valueOf(this.ctx, this.column, update.prev);
+      const before = valueOf(this.ctx, this.column, update.previous);
       const after = valueOf(this.ctx, this.column, current);
       if (normalizeKey(before) === normalizeKey(after)) continue;
       this.remove(id, before);
@@ -215,7 +215,7 @@ export class SortedIndex<TData> {
     this.ids = ids;
     this.pending.clear();
     this.stale = false;
-    this.rebuilds += 1;
+    this.rebuilds++;
   }
 }
 
@@ -265,7 +265,7 @@ export class BlockIndex<TData> {
     this.ensure();
     const { store } = this.ctx;
     const out: RowId[] = [];
-    for (let block = 0; block < this.mins.length; block += 1) {
+    for (let block = 0; block < this.mins.length; block++) {
       if (!this.hasValues[block]) continue;
       const blockMin = this.mins[block];
       const blockMax = this.maxs[block];
@@ -273,7 +273,7 @@ export class BlockIndex<TData> {
       if (min !== undefined && blockMax < min) continue;
       if (max !== undefined && blockMin > max) continue;
       const end = Math.min((block + 1) * BLOCK_SIZE, store.slotCount);
-      for (let slot = block * BLOCK_SIZE; slot < end; slot += 1) {
+      for (let slot = block * BLOCK_SIZE; slot < end; slot++) {
         const record = store.recordAtSlot(slot);
         if (record === undefined) continue;
         if (rootsOnly && record.parentId !== null) continue;
@@ -290,7 +290,7 @@ export class BlockIndex<TData> {
     this.mins = new Float64Array(blocks).fill(Number.POSITIVE_INFINITY);
     this.maxs = new Float64Array(blocks).fill(Number.NEGATIVE_INFINITY);
     this.hasValues = new Uint8Array(blocks);
-    for (let slot = 0; slot < store.slotCount; slot += 1) {
+    for (let slot = 0; slot < store.slotCount; slot++) {
       const record = store.recordAtSlot(slot);
       if (record === undefined) continue;
       const value = toComparableNumber(valueOf(this.ctx, this.column, record));

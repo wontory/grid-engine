@@ -84,7 +84,7 @@ export class KeyedLoader<K extends string | number, V> {
     this.fns.set(key, fn);
     const flight = this.flights.get(key);
     if (flight && !options.force) {
-      this.stats.deduped += 1;
+      this.stats.deduped++;
       return flight.promise;
     }
     const state = this.states.get(key);
@@ -152,7 +152,7 @@ export class KeyedLoader<K extends string | number, V> {
   }
 
   private async start(key: K, fn: (ctx: LoadContext) => Promise<V>): Promise<V> {
-    this.token += 1;
+    this.token++;
     const token = this.token;
     const controller = new AbortController();
     let resolveFlight: (value: V) => void = noop;
@@ -179,8 +179,8 @@ export class KeyedLoader<K extends string | number, V> {
     try {
       for (;;) {
         if (controller.signal.aborted) throw controller.signal.reason ?? cancelledError();
-        attempt += 1;
-        this.stats.requests += 1;
+        attempt++;
+        this.stats.requests++;
         try {
           const data = await fn({
             signal: controller.signal,
@@ -188,7 +188,7 @@ export class KeyedLoader<K extends string | number, V> {
             requestId: `${String(key)}#${token}`,
           });
           if (!this.isCurrent(key, token)) {
-            this.stats.staleDiscards += 1;
+            this.stats.staleDiscards++;
             throw new GridEngineError('STALE', 'A newer load replaced this one.');
           }
           this.flights.delete(key);
@@ -212,7 +212,7 @@ export class KeyedLoader<K extends string | number, V> {
       if (this.isCurrent(key, token)) {
         this.flights.delete(key);
         if (!controller.signal.aborted && !isAbortLike(error)) {
-          this.stats.failures += 1;
+          this.stats.failures++;
           this.update(key, {
             status: 'error',
             data: this.states.get(key)?.data,
@@ -241,19 +241,19 @@ export class KeyedLoader<K extends string | number, V> {
   private acquire(): Promise<void> {
     const limit = this.options.concurrency ?? 6;
     if (this.active < limit) {
-      this.active += 1;
+      this.active++;
       return Promise.resolve();
     }
     return new Promise((resolve) =>
       this.waiting.push(() => {
-        this.active += 1;
+        this.active++;
         resolve();
       }),
     );
   }
 
   private release(): void {
-    this.active -= 1;
+    this.active--;
     const next = this.waiting.shift();
     if (next) next();
   }

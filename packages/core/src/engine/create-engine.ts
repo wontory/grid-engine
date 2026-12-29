@@ -1,30 +1,30 @@
-import type { ColumnAccessor } from '../access/column-accessor';
 import { ColumnAccessorImpl } from '../access/column-accessor';
+import type { ColumnAccessor } from '../access/column-accessor';
 import { RowViewCache } from '../access/row-view';
 import { SubscriptionHub } from '../access/subscriptions';
 import { ChangeSet } from '../data/changes';
 import { ColumnRegistry } from '../data/columns';
-import type { RowRecord } from '../data/record';
 import { createRecord } from '../data/record';
+import type { RowRecord } from '../data/record';
 import { RowStore } from '../data/store';
 import { GridEngineError, isAbortLike, isGridEngineError } from '../errors';
 import type { WorkerLike } from '../execution/protocol';
-import type { SchedulerOptions, TaskPriority } from '../execution/scheduler';
 import { Scheduler } from '../execution/scheduler';
+import type { SchedulerOptions, TaskPriority } from '../execution/scheduler';
 import { WorkerExecutor } from '../execution/worker-executor';
-import type { DetailOptions, TreeOptions } from '../expansion/expansion-controller';
 import { ExpansionController, resolveId } from '../expansion/expansion-controller';
+import type { DetailOptions, TreeOptions } from '../expansion/expansion-controller';
 import { IndexManager } from '../index/indexes';
 import { compileFilter } from '../query/filter-stage';
-import type { NormalizedQuery } from '../query/normalize';
 import { isExpanded, normalizeQuery } from '../query/normalize';
-import type { PipelineState, PrecomputedStages, QueryPlan } from '../query/pipeline';
+import type { NormalizedQuery } from '../query/normalize';
 import { drain, QueryPipeline } from '../query/pipeline';
-import type { OutputEntry, ResultView } from '../query/result';
+import type { PipelineState, PrecomputedStages, QueryPlan } from '../query/pipeline';
 import { ArrayResultView, EMPTY_VIEW } from '../query/result';
+import type { OutputEntry, ResultView } from '../query/result';
 import { compileSort } from '../query/sort-stage';
-import type { QuerySplit, RemoteOptions } from '../remote/remote-controller';
 import { RemoteController } from '../remote/remote-controller';
+import type { QuerySplit, RemoteOptions } from '../remote/remote-controller';
 import type {
   ChangeEvent,
   ChangeReason,
@@ -40,12 +40,10 @@ import type {
 } from '../types';
 import { now } from '../utils/yield';
 import type { EngineContext } from './context';
-import type { EngineMetrics } from './metrics';
 import { Metrics } from './metrics';
+import type { EngineMetrics } from './metrics';
 
-// ---------------------------------------------------------------------------------------------
-// Public types
-// ---------------------------------------------------------------------------------------------
+// ---------- public types ----------
 
 export interface ExecutionOptions {
   /**
@@ -236,9 +234,7 @@ export interface GridEngine<TData, TDetail = unknown> {
   destroy(): void;
 }
 
-// ---------------------------------------------------------------------------------------------
-// Implementation
-// ---------------------------------------------------------------------------------------------
+// ---------- implementation ----------
 
 interface InFlight<TData> {
   requestId: string;
@@ -266,11 +262,11 @@ function toList<T>(value: T | readonly T[]): readonly T[] {
   return isList(value) ? value : [value];
 }
 
-const defaultGetRowId = (row: unknown, index: number): RowId => {
+function defaultGetRowId(row: unknown, index: number): RowId {
   const id = readField(row, 'id');
   if (typeof id === 'string' || typeof id === 'number') return id;
   return index;
-};
+}
 
 export function createGridEngine<TData, TDetail = unknown>(
   options: GridEngineOptions<TData, TDetail> = {},
@@ -380,7 +376,7 @@ export function createGridEngine<TData, TDetail = unknown>(
     const event: ChangeEvent = { reasons: pendingReasons, version: versionSnapshot() };
     pendingReasons = new Set();
     for (const listener of Array.from(changeListeners)) {
-      metrics.data.notifications.global += 1;
+      metrics.data.notifications.global++;
       listener(event);
     }
   };
@@ -392,16 +388,16 @@ export function createGridEngine<TData, TDetail = unknown>(
     if (a instanceof ArrayResultView && b instanceof ArrayResultView && a.layout === b.layout) {
       return true;
     }
-    for (let i = 0; i < a.count; i += 1) {
+    for (let i = 0; i < a.count; i++) {
       if (a.entryAt(i)?.id !== b.entryAt(i)?.id) return false;
     }
     return true;
   };
   const setView = (next: ResultView<TData>) => {
     if (next !== view) {
-      if (!sameOrder(view, next)) orderVersion += 1;
+      if (!sameOrder(view, next)) orderVersion++;
       view = next;
-      versions.result += 1;
+      versions.result++;
     }
   };
 
@@ -409,7 +405,7 @@ export function createGridEngine<TData, TDetail = unknown>(
     queryState = next;
   };
 
-  // ------------------------------------------------------------------------- expansion
+  // ---------- expansion ----------
 
   const insertRecords = (
     rows: readonly TData[],
@@ -514,7 +510,7 @@ export function createGridEngine<TData, TDetail = unknown>(
         if (destroyed) return;
         const state = pipeline.refresh();
         if (state && remote?.mode !== 'range') setView(state.view);
-        else versions.result += 1;
+        else versions.result++;
         emit('loading');
       },
       onError: reportError,
@@ -523,7 +519,7 @@ export function createGridEngine<TData, TDetail = unknown>(
     options.detail,
   );
 
-  // ------------------------------------------------------------------------- remote
+  // ---------- remote ----------
 
   const remote = options.remote
     ? new RemoteController<TData>(
@@ -545,7 +541,7 @@ export function createGridEngine<TData, TDetail = unknown>(
           onLoaded: () => {
             if (remote?.mode === 'range') {
               setView(remote.view());
-              versions.result += 1;
+              versions.result++;
               emit('remote');
             }
           },
@@ -568,25 +564,25 @@ export function createGridEngine<TData, TDetail = unknown>(
       )
     : undefined;
 
-  // ------------------------------------------------------------------------- commits
+  // ---------- commits ----------
 
   const commit = (changes: ChangeSet<TData>) => {
     if (changes.isEmpty) return;
     const started = now();
-    versions.data += 1;
+    versions.data++;
     childDataCache.clear();
-    if (changes.isStructural) versions.structure += 1;
+    if (changes.isStructural) versions.structure++;
     if (changes.reset) columns.bumpAll();
     else if (changes.updated.size > 0) columns.bump(changes.touchedFields());
     indexes.apply(changes);
     worker?.onCommit(changes);
     if (changes.deleted.size > 0) expansion.onRowsDeleted(changes.deleted.keys());
     if (inflight) inflight.changes.merge(changes);
-    notifyDepth += 1;
+    notifyDepth++;
     try {
       if (remote?.mode === 'range') {
         setView(remote.view());
-        versions.result += 1;
+        versions.result++;
       } else if (pipeline.state) {
         const state = pipeline.applyChanges(changes);
         if (state) setView(state.view);
@@ -596,14 +592,14 @@ export function createGridEngine<TData, TDetail = unknown>(
       else subscriptions.notify(changes);
       // Compaction moves slot numbers; the worker replica resyncs on its next use.
       store.maybeCompact();
-      metrics.data.mutations.commits += 1;
+      metrics.data.mutations.commits++;
       metrics.data.mutations.rows += changes.size;
       metrics.data.mutations.lastCommitMs = now() - started;
       metrics.data.memory.rows = store.size;
       if (changes.inserted.size > 0) expansion.onRowsInserted(changes.inserted);
       emit('data');
     } finally {
-      notifyDepth -= 1;
+      notifyDepth--;
     }
     flushEmit();
   };
@@ -612,16 +608,16 @@ export function createGridEngine<TData, TDetail = unknown>(
   const mutate = <R>(fn: () => R): R => {
     assertAlive();
     if (batchDepth === 0) store.lockCompaction();
-    batchDepth += 1;
+    batchDepth++;
     const mark = undo.length;
     let result: R;
     try {
       result = fn();
     } catch (error) {
-      batchDepth -= 1;
+      batchDepth--;
       try {
         // Undo exactly what this (possibly nested) call did.
-        for (let i = undo.length - 1; i >= mark; i -= 1) undo[i]?.();
+        for (let i = undo.length - 1; i >= mark; i--) undo[i]?.();
       } finally {
         undo.length = mark;
         if (batchDepth === 0) {
@@ -637,7 +633,7 @@ export function createGridEngine<TData, TDetail = unknown>(
       }
       throw error;
     }
-    batchDepth -= 1;
+    batchDepth--;
     if (batchDepth === 0) {
       const changes = pending;
       pending = new ChangeSet();
@@ -665,33 +661,33 @@ export function createGridEngine<TData, TDetail = unknown>(
     mutationOptions: MutationOptions | undefined,
     allowIdChange = false,
   ) => {
-    const prev = store.get(id);
-    if (!prev) {
+    const previous = store.get(id);
+    if (!previous) {
       if (onMissing === 'ignore') return;
       throw new GridEngineError('NOT_FOUND', `No row with id "${String(id)}".`);
     }
     if (
       mutationOptions?.expectedVersion !== undefined &&
-      mutationOptions.expectedVersion !== prev.version
+      mutationOptions.expectedVersion !== previous.version
     ) {
       throw new GridEngineError(
         'MUTATION_CONFLICT',
-        `Row "${String(id)}" is at version ${prev.version}, expected ${mutationOptions.expectedVersion}.`,
+        `Row "${String(id)}" is at version ${previous.version}, expected ${mutationOptions.expectedVersion}.`,
       );
     }
     let next: TData;
     let fields: Set<string> | null;
     if (typeof patch === 'function') {
-      next = patch(prev.data);
-      if (next === prev.data) return;
-      fields = shallowDiff(prev.data, next);
+      next = patch(previous.data);
+      if (next === previous.data) return;
+      fields = shallowDiff(previous.data, next);
     } else {
       fields = new Set<string>();
       for (const key of Object.keys(patch)) {
-        if (!Object.is(readField(prev.data, key), readField(patch, key))) fields.add(key);
+        if (!Object.is(readField(previous.data, key), readField(patch, key))) fields.add(key);
       }
       if (fields.size === 0) return;
-      next = { ...prev.data, ...patch };
+      next = { ...previous.data, ...patch };
     }
     if (fields && fields.size === 0) return;
     if (!allowIdChange && getRowId(next, store.position(id)) !== id && options.getRowId) {
@@ -703,13 +699,13 @@ export function createGridEngine<TData, TDetail = unknown>(
     const record: RowRecord<TData> = createRecord(
       id,
       next,
-      prev.parentId,
-      prev.depth,
-      prev.version + 1,
+      previous.parentId,
+      previous.depth,
+      previous.version + 1,
     );
     store.replace(record);
-    pending.recordUpdate(prev, fields);
-    undo.push(() => store.replace(prev));
+    pending.recordUpdate(previous, fields);
+    undo.push(() => store.replace(previous));
   };
 
   const dataOf = (ids: readonly RowId[]): TData[] => {
@@ -873,7 +869,7 @@ export function createGridEngine<TData, TDetail = unknown>(
     // Rewrite the base order when the provided order differs (lazy children follow their parent).
     const current = store.allIds().filter((id) => providedIds.has(id));
     let same = current.length === provided.length;
-    for (let i = 0; same && i < current.length; i += 1)
+    for (let i = 0; same && i < current.length; i++)
       if (current[i] !== provided[i]?.id) same = false;
     if (!same) {
       const order: RowId[] = [];
@@ -900,10 +896,10 @@ export function createGridEngine<TData, TDetail = unknown>(
     }
   };
 
-  // ------------------------------------------------------------------------- queries
+  // ---------- queries ----------
 
   const nextRequestId = () => {
-    requestSeq += 1;
+    requestSeq++;
     return `query-${requestSeq}`;
   };
 
@@ -1019,7 +1015,7 @@ export function createGridEngine<TData, TDetail = unknown>(
       const controller = new AbortController();
       const filter = compileFilter(target, columns);
       const sort = compileSort(ctx, target.sorting, store.rootIds().slice(0, 64));
-      metrics.data.queries.worker += 1;
+      metrics.data.queries.worker++;
       let followUp: { cancel(): void } | undefined;
       const plan = worker.plan(target, filter, sort);
       const run = plan
@@ -1152,7 +1148,7 @@ export function createGridEngine<TData, TDetail = unknown>(
     getRemoteTotalCount: () => remote?.totalCount,
   };
 
-  // ------------------------------------------------------------------------- access
+  // ---------- access ----------
 
   const viewAt = (index: number): RowView<TData> | undefined => {
     const entry = view.entryAt(index);
@@ -1176,7 +1172,7 @@ export function createGridEngine<TData, TDetail = unknown>(
     getIndexById: (id) => view.indexOf(id),
     getRange: (start, end) => {
       const out: RowView<TData>[] = [];
-      for (let i = Math.max(0, start); i < Math.min(end, view.count); i += 1) {
+      for (let i = Math.max(0, start); i < Math.min(end, view.count); i++) {
         const row = viewAt(i);
         if (row !== undefined) out.push(row);
       }
@@ -1189,10 +1185,10 @@ export function createGridEngine<TData, TDetail = unknown>(
   const columnAccessor = new ColumnAccessorImpl<TData>(
     columns,
     (changed) => {
-      versions.columns += 1;
+      versions.columns++;
       indexes.sync(changed);
       if (changed.size > 0) {
-        definitionSeq += 1;
+        definitionSeq++;
         worker?.onColumnsChanged(changed);
         pipeline.clearCache();
         if (pipeline.reads(changed)) {
@@ -1203,7 +1199,7 @@ export function createGridEngine<TData, TDetail = unknown>(
       emit('columns');
     },
     () => {
-      versions.columns += 1;
+      versions.columns++;
       emit('columns');
     },
   );
@@ -1232,7 +1228,7 @@ export function createGridEngine<TData, TDetail = unknown>(
       subscriptions.subscribeCell(rowId, columnId, listener),
   };
 
-  // ------------------------------------------------------------------------- snapshot
+  // ---------- snapshot ----------
 
   let snapshot: EngineSnapshot<TData> | undefined;
   let snapshotVersion = -1;
@@ -1259,7 +1255,7 @@ export function createGridEngine<TData, TDetail = unknown>(
     return snapshot;
   };
 
-  // ------------------------------------------------------------------------- engine
+  // ---------- engine ----------
 
   function on(event: 'error', listener: (error: unknown) => void): () => void;
   function on(event: 'change', listener: (event: ChangeEvent) => void): () => void;
@@ -1283,7 +1279,7 @@ export function createGridEngine<TData, TDetail = unknown>(
       hasWorker: worker !== undefined,
       schedule: (run, scheduleOptions) => scheduler.schedule(run, scheduleOptions),
       whenIdle: async () => {
-        for (let i = 0; i < 100; i += 1) {
+        for (let i = 0; i < 100; i++) {
           const running = inflight;
           if (remote) await remote.whenIdle();
           if (running) await running.settled;
@@ -1319,11 +1315,11 @@ export function createGridEngine<TData, TDetail = unknown>(
     },
     getRowId: (row, index = 0) => getRowId(row, index),
     deferEvents: (fn) => {
-      deferDepth += 1;
+      deferDepth++;
       try {
         return fn();
       } finally {
-        deferDepth -= 1;
+        deferDepth--;
         if (
           deferDepth === 0 &&
           !deferredFlush &&
@@ -1364,7 +1360,7 @@ export function createGridEngine<TData, TDetail = unknown>(
     },
   };
 
-  // ------------------------------------------------------------------------- init
+  // ---------- init ----------
 
   const initialData = options.data;
   if (initialData && initialData.length > 0) {

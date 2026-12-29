@@ -1,11 +1,11 @@
 import type { GridEngine } from '@grid-engine/core';
 
-import type { ColumnDefLike } from './columns';
 import { columnIdOf, leafColumns, sourceDefOf } from './columns';
-import type { EngineRow, EngineRowSource } from './engine-row';
+import type { ColumnDefLike } from './columns';
 import { createEngineRow, createEngineRowSource } from './engine-row';
-import type { FilterFnLike, SortFnLike } from './fns';
+import type { EngineRow, EngineRowSource } from './engine-row';
 import { isFilterFnLike, isSortFnLike } from './fns';
+import type { FilterFnLike, SortFnLike } from './fns';
 
 /**
  * What custom engine stages need from a table: engine rows for data objects and the filter and

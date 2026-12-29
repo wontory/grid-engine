@@ -1,7 +1,7 @@
 import type { WorkerLike, WorkerMessageEvent, WorkerScopeLike } from '../execution/protocol';
 import type { NamedComparator } from '../types';
-import type { WorkerExtension } from './runtime';
 import { startWorkerRuntime } from './runtime';
+import type { WorkerExtension } from './runtime';
 
 type Listener = (event: WorkerMessageEvent) => void;
 

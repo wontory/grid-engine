@@ -9,8 +9,8 @@ import type {
 } from '@grid-engine/core';
 import type { RowData } from '@tanstack/table-core';
 
-import type { EngineRowData } from './markers';
 import { engineViewOf, isEngineOriginal } from './markers';
+import type { EngineRowData } from './markers';
 
 /**
  * The column definition fields the adapter reads, for rows of type `TData`. TanStack v8 column
@@ -267,7 +267,7 @@ function firstValue<TData>(
   let checked = 0;
   for (const row of engine.data.getRootData()) {
     if (checked >= limit) break;
-    checked += 1;
+    checked++;
     const value = read(row);
     if (value !== null && value !== undefined) return value;
   }
@@ -279,7 +279,7 @@ function readPath(key: string): (row: unknown) => unknown {
   return (row) => {
     let current: unknown = row;
     for (const part of parts) {
-      if (current == null) return undefined;
+      if (current === null || current === undefined) return undefined;
       current = Reflect.get(Object(current), part);
     }
     return current;

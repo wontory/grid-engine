@@ -5,8 +5,8 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import { StrictMode, useEffect, useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { EngineRow } from '../src/functions';
 import { engineFunctions } from '../src/functions';
+import type { EngineRow } from '../src/functions';
 import { useEngineTable } from '../src/react';
 
 interface Item {

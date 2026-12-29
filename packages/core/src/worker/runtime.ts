@@ -1,3 +1,5 @@
+import { GridEngineError } from '../errors';
+import { FIELD_PREFIX, isToWorkerMessage } from '../execution/protocol';
 import type {
   ColumnPayload,
   FromWorkerMessage,
@@ -6,9 +8,8 @@ import type {
   WorkerMessageEvent,
   WorkerScopeLike,
 } from '../execution/protocol';
-import { FIELD_PREFIX, isToWorkerMessage } from '../execution/protocol';
-import type { Comparator } from '../query/compare';
 import { compareAlphanumeric, compareBasic, compareDatetime, isNil } from '../query/compare';
+import type { Comparator } from '../query/compare';
 import { matchGlobal, matchPrepared, prepareFilter } from '../query/operators';
 import type { NamedComparator, SortContext } from '../types';
 
@@ -151,7 +152,7 @@ class Replica {
     );
     const passing: number[] = [];
     const cells: unknown[] = [];
-    for (let slot = 0; slot < this.slotCount; slot += 1) {
+    for (let slot = 0; slot < this.slotCount; slot++) {
       if (!this.alive[slot] || !this.root[slot]) continue;
       let ok = true;
       for (const filter of prepared) {
@@ -160,7 +161,7 @@ class Replica {
           break;
         }
       }
-      for (let at = 0; ok && at < custom.length; at += 1) {
+      for (let at = 0; ok && at < custom.length; at++) {
         const test = custom[at];
         if (test !== undefined && !test(slot)) ok = false;
       }
@@ -184,7 +185,7 @@ class Replica {
         const comparator = this.requireExtension().sort(rule.custom, this.rows, {
           desc: rule.desc,
         });
-        for (let i = 0; i < count; i += 1) {
+        for (let i = 0; i < count; i++) {
           const slot = slots[i];
           if (slot !== undefined) keys[i] = comparator.key(slot);
         }
@@ -199,9 +200,12 @@ class Replica {
       const nil = rule.nil === 'none' ? () => false : isNil;
       const named = rule.named ? this.comparators.get(rule.fn) : undefined;
       if (rule.named && !named)
-        throw new Error(`Comparator '${rule.fn}' is not registered in the worker.`);
+        throw new GridEngineError(
+          'WORKER',
+          `Comparator '${rule.fn}' is not registered in the worker.`,
+        );
       const toKey = named ? named.key : undefined;
-      for (let i = 0; i < count; i += 1) {
+      for (let i = 0; i < count; i++) {
         const slot = slots[i];
         if (slot === undefined) continue;
         let value = this.value(rule.columnId, slot);
@@ -219,10 +223,10 @@ class Replica {
       return { rule, keys, compare, nil, final: named?.handlesDirection === true };
     });
     const order = new Int32Array(count);
-    for (let i = 0; i < count; i += 1) order[i] = i;
+    for (let i = 0; i < count; i++) order[i] = i;
     const indexes = Array.from(order);
     indexes.sort((i, j) => {
-      for (let rule = 0; rule < keyed.length; rule += 1) {
+      for (let rule = 0; rule < keyed.length; rule++) {
         const sortKeys = keyed[rule];
         if (sortKeys === undefined) continue;
         const a = sortKeys.keys[i];
@@ -239,7 +243,7 @@ class Replica {
       return i - j;
     });
     const out = new Int32Array(count);
-    for (let i = 0; i < count; i += 1) {
+    for (let i = 0; i < count; i++) {
       const index = indexes[i];
       const slot = index === undefined ? undefined : slots[index];
       if (slot !== undefined) out[i] = slot;
@@ -252,7 +256,8 @@ class Replica {
   }
 
   private requireExtension(): WorkerExtension {
-    if (!this.extension) throw new Error('Custom stages need a worker runtime extension.');
+    if (!this.extension)
+      throw new GridEngineError('INVALID_STATE', 'Custom stages need a worker runtime extension.');
     return this.extension;
   }
 
@@ -299,7 +304,10 @@ function comparatorFor(fn: string): Comparator {
 function globalWorkerScope(): WorkerScopeLike {
   const global: unknown = globalThis;
   if (!isWorkerScope(global)) {
-    throw new Error('startWorkerRuntime() without a scope must run inside a Web Worker.');
+    throw new GridEngineError(
+      'INVALID_STATE',
+      'startWorkerRuntime() without a scope must run inside a Web Worker.',
+    );
   }
   return global;
 }

@@ -1,11 +1,11 @@
 import { createGridEngine } from '@grid-engine/core';
-import type { TableState, Updater } from '@tanstack/table-core';
 import {
   createTable,
   functionalUpdate,
   getCoreRowModel,
   getSortedRowModel,
 } from '@tanstack/table-core';
+import type { TableState, Updater } from '@tanstack/table-core';
 import { describe, expect, it } from 'vitest';
 
 import {

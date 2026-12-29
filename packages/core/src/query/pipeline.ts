@@ -5,7 +5,6 @@ import type { EngineContext } from '../engine/context';
 import type { ColumnId, RowId } from '../types';
 import { mergeSorted, without } from '../utils/search';
 import { now } from '../utils/yield';
-import type { CompiledFilter, FilterResult } from './filter-stage';
 import {
   CHUNK_SIZE,
   compileFilter,
@@ -17,14 +16,15 @@ import {
   planAccess,
   runFilter,
 } from './filter-stage';
-import type { GroupNode, GroupResult } from './group-stage';
+import type { CompiledFilter, FilterResult } from './filter-stage';
 import { groupStage, runGroup } from './group-stage';
-import type { NormalizedQuery } from './normalize';
+import type { GroupNode, GroupResult } from './group-stage';
 import { isExpanded } from './normalize';
-import type { DetailNode, OutputEntry } from './result';
+import type { NormalizedQuery } from './normalize';
 import { ArrayResultView } from './result';
-import type { CompiledSort } from './sort-stage';
+import type { DetailNode, OutputEntry } from './result';
 import { compileSort, runSort, sortTouched } from './sort-stage';
+import type { CompiledSort } from './sort-stage';
 
 export interface PipelineState<TData> {
   readonly query: NormalizedQuery<TData>;
@@ -124,7 +124,7 @@ export class QueryPipeline<TData> {
 
   clearCache(): void {
     this.cache.clear();
-    this.ctx.metrics.data.cache.invalidations += 1;
+    this.ctx.metrics.data.cache.invalidations++;
   }
 
   /** Static description of how a query would run right now. */
@@ -181,7 +181,7 @@ export class QueryPipeline<TData> {
         (sameShape(previous.query, query) && previous.query.pagination !== query.pagination)
           ? this.paginate(previous.view, query)
           : this.flatten(query, previous.sort, previous.filtered, previous.sorted, previous.groups);
-      ctx.metrics.data.queries.incremental += 1;
+      ctx.metrics.data.queries.incremental++;
       return this.commit({ ...previous, query, view, strategy: 'reflatten' }, started, {
         filter: 0,
         sort: 0,
@@ -189,7 +189,7 @@ export class QueryPipeline<TData> {
       });
     }
 
-    ctx.metrics.data.queries.full += 1;
+    ctx.metrics.data.queries.full++;
     const filter = compileFilter(query, ctx.columns);
     const t0 = now();
     let filtered: FilterResult;
@@ -197,7 +197,7 @@ export class QueryPipeline<TData> {
     if (filterEntry) {
       filtered = { ids: filterEntry.ids, visible: filterEntry.visible };
       strategy.push('filter:cache');
-      ctx.metrics.data.queries.cacheHits += 1;
+      ctx.metrics.data.queries.cacheHits++;
     } else if (pre?.filtered) {
       const ids = pre.residual
         ? yield* keepMatching(ctx, pre.filtered, pre.residual)
@@ -217,7 +217,7 @@ export class QueryPipeline<TData> {
       const path = planAccess(ctx, filter);
       filtered = yield* runFilter(ctx, query, filter, path);
       strategy.push(filter.empty ? 'filter:none' : `filter:${describePath(path)}`);
-      if (!filter.empty) ctx.metrics.data.queries.cacheMisses += 1;
+      if (!filter.empty) ctx.metrics.data.queries.cacheMisses++;
     }
     if (!filterEntry && !filter.empty && consistent()) {
       this.store(`f:${query.filterKey}`, filtered.ids, filtered.visible, filter.deps);
@@ -233,7 +233,7 @@ export class QueryPipeline<TData> {
     } else if (sortEntry) {
       sorted = sortEntry.ids;
       strategy.push('sort:cache');
-      ctx.metrics.data.queries.cacheHits += 1;
+      ctx.metrics.data.queries.cacheHits++;
     } else if (
       pre?.sorted &&
       (pre.sortedWith === undefined ||
@@ -389,7 +389,7 @@ export class QueryPipeline<TData> {
         unionDeps(state.filter.deps, state.sort.deps),
       );
 
-    ctx.metrics.data.queries.incremental += 1;
+    ctx.metrics.data.queries.incremental++;
     return this.commit(
       {
         ...state,
@@ -466,7 +466,7 @@ export class QueryPipeline<TData> {
         : entry.deps.every((id, i) => columns.versionOf(id) === entry.versions[i]));
     if (!valid) {
       this.cache.delete(key);
-      this.ctx.metrics.data.cache.invalidations += 1;
+      this.ctx.metrics.data.cache.invalidations++;
       return undefined;
     }
     return entry;
@@ -610,7 +610,7 @@ function* keepMatching<TData>(
   const out: RowId[] = [];
   for (let start = 0; start < ids.length; start += CHUNK_SIZE) {
     const stop = Math.min(start + CHUNK_SIZE, ids.length);
-    for (let i = start; i < stop; i += 1) {
+    for (let i = start; i < stop; i++) {
       const id = ids[i];
       const record = id === undefined ? undefined : ctx.store.get(id);
       if (record !== undefined && test(record)) out.push(record.id);

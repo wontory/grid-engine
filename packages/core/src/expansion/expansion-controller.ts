@@ -1,8 +1,8 @@
 import type { RowStore } from '../data/store';
 import { isAbortLike } from '../errors';
 import type { ExpandedState, LoadState, RowId } from '../types';
-import type { LoadContext, LoaderOptions } from './loader';
 import { KeyedLoader } from './loader';
+import type { LoadContext, LoaderOptions } from './loader';
 
 export interface ChildDataSource<TData> {
   getChildren(parentId: RowId, context: LoadContext): Promise<readonly TData[]>;

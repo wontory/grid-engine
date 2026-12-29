@@ -6,8 +6,8 @@ import type {
   GridEngine,
 } from '@grid-engine/core';
 
-import type { ColumnDefLike, TableOptionsLike } from './columns';
 import { columnIdOf, engineMeta, hasAccessor, resolvedLeafColumns } from './columns';
+import type { ColumnDefLike, TableOptionsLike } from './columns';
 import type { EngineExtensionHooks } from './extension';
 
 /** Structural subset of TanStack table state (identical in v8 and v9). */

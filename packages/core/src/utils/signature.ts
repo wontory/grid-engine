@@ -5,7 +5,7 @@ function functionToken(fn: object): string {
   let id = functionIds.get(fn);
   if (id === undefined) {
     id = nextFunctionId;
-    nextFunctionId += 1;
+    nextFunctionId++;
     functionIds.set(fn, id);
   }
   return `fn#${id}`;

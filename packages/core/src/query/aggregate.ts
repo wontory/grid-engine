@@ -90,7 +90,7 @@ export function aggregateRows<TRow extends object>(
       }
       return undefined;
     case 'last':
-      for (let i = rows.length - 1; i >= 0; i -= 1) {
+      for (let i = rows.length - 1; i >= 0; i--) {
         const row = rows[i];
         if (row === undefined) continue;
         const value = read(row);
@@ -155,7 +155,7 @@ export function aggregate(fn: AggregationFn, values: readonly unknown[]): unknow
     case 'first':
       return values.find((value) => !isNil(value));
     case 'last': {
-      for (let i = values.length - 1; i >= 0; i -= 1) if (!isNil(values[i])) return values[i];
+      for (let i = values.length - 1; i >= 0; i--) if (!isNil(values[i])) return values[i];
       return undefined;
     }
   }

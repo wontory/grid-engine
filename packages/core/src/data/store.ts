@@ -91,7 +91,7 @@ export class RowStore<TData> {
   /** All row ids in base order (roots and children). */
   allIds(): RowId[] {
     const out: RowId[] = [];
-    for (let i = 0; i < this.slots.length; i += 1) {
+    for (let i = 0; i < this.slots.length; i++) {
       const id = this.slots[i];
       if (id !== undefined) out.push(id);
     }
@@ -104,7 +104,7 @@ export class RowStore<TData> {
     this.slots.push(record.id);
     this.slotRecords.push(record);
     if (record.parentId !== null) {
-      this.nonRootCount += 1;
+      this.nonRootCount++;
       let list = this.childLists.get(record.parentId);
       if (!list) {
         list = [];
@@ -129,11 +129,11 @@ export class RowStore<TData> {
     if (position !== undefined) {
       this.slots[position] = undefined;
       this.slotRecords[position] = undefined;
-      this.holes += 1;
+      this.holes++;
     }
     this.positions.delete(id);
     if (record.parentId !== null) {
-      this.nonRootCount -= 1;
+      this.nonRootCount--;
       const list = this.childLists.get(record.parentId);
       if (list) {
         const at = list.indexOf(id);
@@ -155,14 +155,14 @@ export class RowStore<TData> {
       this.slots[position] = record.id;
       this.slotRecords[position] = record;
       this.positions.set(record.id, position);
-      this.holes -= 1;
+      this.holes--;
     } else {
       this.positions.set(record.id, this.slots.length);
       this.slots.push(record.id);
       this.slotRecords.push(record);
     }
     if (record.parentId !== null) {
-      this.nonRootCount += 1;
+      this.nonRootCount++;
       let list = this.childLists.get(record.parentId);
       if (!list) {
         list = [];
@@ -181,21 +181,21 @@ export class RowStore<TData> {
     let position = 0;
     for (const id of ids) {
       this.positions.set(id, position);
-      position += 1;
+      position++;
     }
     this.holes = 0;
     for (const list of this.childLists.values()) {
       list.sort((a, b) => (this.positions.get(a) ?? 0) - (this.positions.get(b) ?? 0));
     }
-    this.slotEpoch += 1;
+    this.slotEpoch++;
   }
 
   lockCompaction(): void {
-    this.compactionLocks += 1;
+    this.compactionLocks++;
   }
 
   unlockCompaction(): void {
-    this.compactionLocks -= 1;
+    this.compactionLocks--;
   }
 
   /** Compacts holes when they are a large share of the slots. Returns true when slots moved. */
@@ -213,7 +213,7 @@ export class RowStore<TData> {
     this.slots = next;
     this.slotRecords = nextRecords;
     this.holes = 0;
-    this.slotEpoch += 1;
+    this.slotEpoch++;
     return true;
   }
 
@@ -225,7 +225,7 @@ export class RowStore<TData> {
     this.slotRecords = [];
     this.holes = 0;
     this.nonRootCount = 0;
-    this.slotEpoch += 1;
+    this.slotEpoch++;
   }
 
   /** Ids of `id` and all its descendants, parents first. */

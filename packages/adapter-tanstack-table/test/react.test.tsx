@@ -1,18 +1,18 @@
 // @vitest-environment jsdom
 import { createGridEngine } from '@grid-engine/core';
-import type { ColumnDef, ReactTable } from '@tanstack/react-table';
 import {
   columnFilteringFeature,
   rowExpandingFeature,
   rowSortingFeature,
   tableFeatures,
 } from '@tanstack/react-table';
+import type { ColumnDef, ReactTable } from '@tanstack/react-table';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { StrictMode, useEffect, useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { EngineRow } from '../src/functions';
 import { engineFunctions } from '../src/functions';
+import type { EngineRow } from '../src/functions';
 import { useEngineTable } from '../src/react';
 
 interface Item {

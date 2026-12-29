@@ -116,7 +116,7 @@ export class ColumnAccessorImpl<TData> implements ColumnAccessor<TData> {
 
   invalidate(): void {
     this.computed = null;
-    this.version += 1;
+    this.version++;
   }
 
   private sizeOf(column: CompiledColumn<TData>): number {

@@ -162,7 +162,7 @@ describe('TanStack Table v9 adapter — engine mode', () => {
     let built = 0;
     const original = table.getCoreRowModel.bind(table);
     table.getCoreRowModel = () => {
-      built += 1;
+      built++;
       return original();
     };
     table.getColumn('score')?.toggleSorting();

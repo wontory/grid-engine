@@ -1,16 +1,16 @@
 import type { ColumnLayout, GridEngine, RowId } from '@grid-engine/core';
-import type { Row, RowData, RowModel, Table, TableFeatures } from '@tanstack/table-core';
 import { constructRow } from '@tanstack/table-core';
+import type { Row, RowData, RowModel, Table, TableFeatures } from '@tanstack/table-core';
 
-import type { ColumnDefLike } from './columns';
 import { resolvedLeafColumns } from './columns';
-import type { EngineExtension } from './extension';
+import type { ColumnDefLike } from './columns';
 import { setupExtensions } from './extension';
-import type { EngineRowData } from './markers';
+import type { EngineExtension } from './extension';
 import { getEngineRowView } from './markers';
+import type { EngineRowData } from './markers';
 import { createEngineRowModelBuilder } from './row-model';
-import type { EngineProcessing, TableStateLike, ToEngineQueryOptions } from './state';
 import { createQuerySync, ENGINE_OWNS_ALL } from './state';
+import type { EngineProcessing, TableStateLike, ToEngineQueryOptions } from './state';
 
 /**
  * How the table and the engine split the work.

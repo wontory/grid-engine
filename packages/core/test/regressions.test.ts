@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { createGridEngine, isGridEngineError } from '../src';
 import type { EngineQuery } from '../src';
 import { createInlineWorker } from '../src/worker';
-import type { Person } from './helpers';
 import { makePeople, visibleIds, waitFor } from './helpers';
+import type { Person } from './helpers';
 
 interface Sale {
   id: number;
@@ -253,7 +253,7 @@ describe('regressions', () => {
   it('recomputes a column filterFn when only another field of the row changes', () => {
     let calls = 0;
     const openOnly = (_value: unknown, _filter: unknown, row: Sale) => {
-      calls += 1;
+      calls++;
       return row.status === 'open';
     };
     const query = { filters: [{ columnId: 'region', value: true }] };

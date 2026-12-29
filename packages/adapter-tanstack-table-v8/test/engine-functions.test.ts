@@ -1,6 +1,14 @@
 import { createGridEngine } from '@grid-engine/core';
 import type { GridEngine, GridEngineOptions } from '@grid-engine/core';
 import { createInlineWorker } from '@grid-engine/core/worker';
+import {
+  sortingFns as builtInSortingFns,
+  createTable,
+  functionalUpdate,
+  getCoreRowModel,
+  getFilteredRowModel,
+  getSortedRowModel,
+} from '@tanstack/table-core';
 import type {
   ColumnDef,
   ColumnFiltersState,
@@ -13,25 +21,17 @@ import type {
   TableState,
   Updater,
 } from '@tanstack/table-core';
-import {
-  sortingFns as builtInSortingFns,
-  createTable,
-  functionalUpdate,
-  getCoreRowModel,
-  getFilteredRowModel,
-  getSortedRowModel,
-} from '@tanstack/table-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { EngineExtension, EngineProcessing } from '../src';
 import {
   createEngineTableOptions,
   createTableSync,
   toEngineColumns,
   withEngineAccessors,
 } from '../src';
-import type { EngineRow } from '../src/functions';
+import type { EngineExtension, EngineProcessing } from '../src';
 import { engineCustomFilters, engineFunctions, getEngineContext } from '../src/functions';
+import type { EngineRow } from '../src/functions';
 import { createTableWorkerExtension } from '../src/worker';
 
 interface Person {
@@ -244,7 +244,7 @@ function randomPeople(count: number, seed: number): Person[] {
   const parts = ['a', 'B', 'z', 'é', '-', '0', '7', '10', '0042', 'Item'];
   return Array.from({ length: count }, (_, i) => {
     let name = '';
-    for (let left = Math.floor(random() * 4); left >= 0; left -= 1)
+    for (let left = Math.floor(random() * 4); left >= 0; left--)
       name += parts[Math.floor(random() * parts.length)] ?? '';
     return {
       id: `r${i}`,

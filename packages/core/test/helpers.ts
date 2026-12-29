@@ -46,7 +46,7 @@ export function makePerson(id: number, next: () => number): Person {
 
 export function visibleIds<TData>(engine: GridEngine<TData>): RowId[] {
   const out: RowId[] = [];
-  for (let i = 0; i < engine.access.rows.getCount(); i += 1)
+  for (let i = 0; i < engine.access.rows.getCount(); i++)
     out.push(defined(engine.access.rows.getIdAt(i), `id at ${i}`));
   return out;
 }

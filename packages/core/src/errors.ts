@@ -12,6 +12,7 @@ export type GridEngineErrorCode =
   | 'DUPLICATE_ID'
   | 'MEMORY_LIMIT'
   | 'INVALID_ARGUMENT'
+  | 'INVALID_STATE'
   | 'UNSUPPORTED';
 
 export class GridEngineError extends Error {
