@@ -57,7 +57,7 @@ engine.data.update(personId, { age: 31 });
 
 ## Playground
 
-A larger example lives in [`apps/playground`](apps/playground) and runs at [grid-engine-playground.vercel.app](https://grid-engine-playground.vercel.app). It covers 2D virtualization, pinned columns, worker sorting, grouping, search and live updates on 200K to 1M rows and 66 columns.
+A larger example lives in [`apps/playground`](apps/playground) and runs at [grid-engine-playground.vercel.app](https://grid-engine-playground.vercel.app). It covers 2D virtualization, pinned columns, worker sorting, grouping, search and live updates on up to 1M rows and 47 columns.
 
 ## Documentation
 

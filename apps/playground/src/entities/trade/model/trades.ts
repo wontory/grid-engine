@@ -1,3 +1,5 @@
+import { createRandom } from '@/shared/lib';
+
 export interface Trade {
   id: number;
   symbol: string;
@@ -74,15 +76,7 @@ function pick<T>(list: readonly T[], next: () => number): T {
 }
 
 function makeTrades(count: number): Trade[] {
-  // mulberry32: integer math only, so the sequence does not degenerate like a float LCG.
-  let seed = 7;
-  const next = () => {
-    seed = (seed + 0x6d2b79f5) >>> 0;
-    let state = seed;
-    state = Math.imul(state ^ (state >>> 15), state | 1);
-    state ^= state + Math.imul(state ^ (state >>> 7), state | 61);
-    return ((state ^ (state >>> 14)) >>> 0) / 4294967296;
-  };
+  const next = createRandom(7);
   const template = rowTemplate();
   const rows: Trade[] = [];
   for (let id = 0; id < count; id++) {
