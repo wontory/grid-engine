@@ -38,7 +38,7 @@ const columns = [
   { accessorKey: 'score', header: 'Score', aggregationFn: 'sum' as const },
 ];
 
-/** Vanilla v8 table with self-managed state, as in TanStack's framework-free examples. */
+/** Vanilla v8 table with self-managed state, as in TanStack's framework-agnostic examples. */
 function vanillaTable(mode: 'engine' | 'compatibility') {
   const engine = createGridEngine<Item>({ data: items, columns: toEngineColumns<Item>(columns) });
   let state: Partial<TableState> = {};

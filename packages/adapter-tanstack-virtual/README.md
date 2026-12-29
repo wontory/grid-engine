@@ -24,7 +24,7 @@ function Grid() {
 - Row keys are row ids, so measured heights follow rows across sorting and expansion.
 - The center region is virtualized horizontally; pinned widths become `paddingStart/End`.
 - In remote range mode the visible range loads rows (`engine.access.rows.ensureRange`).
-- Framework-free: `rowVirtualizerOptions`, `columnVirtualizerOptions`, `bindVirtualizer`, `getGridWindow`.
+- Framework-agnostic: `rowVirtualizerOptions`, `columnVirtualizerOptions`, `bindVirtualizer`, `getGridWindow`.
 
 Documentation, examples and the demo: https://github.com/wontory/grid-engine
 

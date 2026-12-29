@@ -4,6 +4,7 @@
   "description": "TanStack Virtual integration for Grid Engine: row, column and two-dimensional virtualization.",
   "keywords": [
     "data-grid",
+    "grid-engine",
     "tanstack-virtual",
     "virtualization"
   ],

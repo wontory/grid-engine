@@ -26,6 +26,7 @@ export class GridEngineError extends Error {
   }
 }
 
+/** Whether an error comes from Grid Engine, optionally with a given code. */
 export function isGridEngineError(
   error: unknown,
   code?: GridEngineErrorCode,

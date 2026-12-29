@@ -4,6 +4,7 @@
   "description": "Framework-agnostic data engine for large data grids: storage, query processing, indexing, caching and execution.",
   "keywords": [
     "data-grid",
+    "grid-engine",
     "incremental",
     "query-engine",
     "table",

@@ -44,6 +44,7 @@ export function useEngineSnapshot<TData>(engine: GridEngine<TData>): EngineSnaps
   return useSyncExternalStore(engine.subscribe, engine.getSnapshot, engine.getSnapshot);
 }
 
+/** Number of rows in the current result. */
 export function useEngineRowCount<TData>(engine: GridEngine<TData>): number {
   return useSyncExternalStore(
     engine.subscribe,
@@ -92,6 +93,7 @@ export function useEngineCell<TData>(
   );
 }
 
+/** Whether a query is running, where it ran and how it ended. */
 export function useEngineQueryState<TData>(engine: GridEngine<TData>): QueryState {
   return useSyncExternalStore(engine.subscribe, engine.query.getState, engine.query.getState);
 }
@@ -109,6 +111,7 @@ export function useEngineQuery<TData>(engine: GridEngine<TData>, query: EngineQu
   });
 }
 
+/** Load state of the lazily loaded children of a row. */
 export function useEngineChildrenState<TData>(
   engine: GridEngine<TData>,
   rowId: RowId,
@@ -120,6 +123,7 @@ export function useEngineChildrenState<TData>(
   );
 }
 
+/** Load state of the detail of a row. */
 export function useEngineDetailState<TData, TDetail>(
   engine: GridEngine<TData, TDetail>,
   rowId: RowId,

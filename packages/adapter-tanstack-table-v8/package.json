@@ -4,6 +4,7 @@
   "description": "TanStack Table v8 integration for Grid Engine.",
   "keywords": [
     "data-grid",
+    "grid-engine",
     "react-table",
     "tanstack-table"
   ],

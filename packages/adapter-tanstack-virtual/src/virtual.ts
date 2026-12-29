@@ -91,7 +91,7 @@ export function columnVirtualizerOptions<TData, TScrollElement extends Element |
 }
 
 /**
- * Keeps a framework-free virtualizer in step with the engine: row count, keys and column sizes.
+ * Keeps a framework-agnostic virtualizer in step with the engine: row count, keys and column sizes.
  * Column size or order changes re-measure. Returns an unsubscribe function.
  */
 export function bindVirtualizer<TData, TScrollElement extends Element | Window>(

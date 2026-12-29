@@ -268,6 +268,7 @@ function defaultGetRowId(row: unknown, index: number): RowId {
   return index;
 }
 
+/** Creates an engine and loads the initial data. Call `destroy()` when done. */
 export function createGridEngine<TData, TDetail = unknown>(
   options: GridEngineOptions<TData, TDetail> = {},
 ): GridEngine<TData, TDetail> {

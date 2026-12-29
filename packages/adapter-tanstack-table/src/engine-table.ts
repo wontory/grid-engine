@@ -163,7 +163,7 @@ export function createTableStateSync<TData>(
 }
 
 /**
- * Framework-free wiring: keeps the engine in step with the table store until the returned function
+ * Framework-agnostic wiring: keeps the engine in step with the table store until the returned function
  * is called.
  */
 export function connectTableToEngine<TFeatures extends TableFeatures, TData extends RowData>(

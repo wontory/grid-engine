@@ -161,7 +161,7 @@ export function createTableStateSync<TData>(
 }
 
 /**
- * Framework-free wiring for v8, which has no state store to subscribe to: call the returned
+ * Framework-agnostic wiring for v8, which has no state store to subscribe to: call the returned
  * function after every state change (for example from `onStateChange`).
  */
 export function createTableSync<TData extends RowData>(
