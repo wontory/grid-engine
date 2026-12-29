@@ -1,0 +1,33 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: What you did, what you expected and what happened instead. Include any error message.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: A link to a small repository or sandbox, or the shortest code that shows the problem.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Grid Engine version
+      description: All `@grid-engine/*` packages share one version.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Browser and OS, and the versions of TanStack Table, TanStack Virtual and React you use.
+      placeholder: Chrome 143 on macOS, @tanstack/react-table 9, react 19
+    validations:
+      required: true

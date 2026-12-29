@@ -81,7 +81,7 @@ pnpm bench         # benchmarks (supports --quick: pnpm --filter @grid-engine/be
 pnpm dev           # playground
 ```
 
-Commit messages follow [Conventional Commits](https://www.conventionalcommits.org) (`feat: ...`, `fix: ...`, `docs: ...`). On commit, lefthook runs oxfmt, oxlint, tsc and commitlint.
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org) (`feat: ...`, `fix: ...`, `docs: ...`). On commit, lefthook runs oxfmt, oxlint, tsc and commitlint. See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
 ## Releasing
 
