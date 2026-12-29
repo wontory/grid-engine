@@ -43,7 +43,7 @@ export interface WorkerExtension {
 }
 
 export interface WorkerRuntimeOptions {
-  /** Message scope. Defaults to the worker's global scope. */
+  /** Message scope. Default the worker's global scope. */
   scope?: WorkerScopeLike;
   /** Runs custom stages. Without it, queries with custom stages fail and run on the main thread. */
   extension?: WorkerExtension;
@@ -202,7 +202,7 @@ class Replica {
       if (rule.named && !named)
         throw new GridEngineError(
           'WORKER',
-          `Comparator '${rule.fn}' is not registered in the worker.`,
+          `Comparator "${rule.fn}" is not registered in the worker.`,
         );
       const toKey = named ? named.key : undefined;
       for (let i = 0; i < count; i++) {

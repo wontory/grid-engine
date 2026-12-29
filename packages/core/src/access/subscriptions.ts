@@ -20,10 +20,6 @@ export class SubscriptionHub<TData> {
     private readonly metrics: Metrics,
   ) {}
 
-  get size(): number {
-    return this.rows.size + this.cells.size;
-  }
-
   subscribeRow(id: RowId, listener: Listener): () => void {
     let set = this.rows.get(id);
     if (!set) {
@@ -53,7 +49,7 @@ export class SubscriptionHub<TData> {
     const listeners = set;
     return () => {
       listeners.delete(listener);
-      if (listeners.size === 0) columnMap.delete(columnId);
+      if (listeners.size === 0 && columnMap.get(columnId) === listeners) columnMap.delete(columnId);
       if (columnMap.size === 0 && this.cells.get(id) === columnMap) this.cells.delete(id);
     };
   }

@@ -1,12 +1,11 @@
 import type { GridEngine } from '@grid-engine/core';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import type { Virtualizer, VirtualizerOptions } from '@tanstack/react-virtual';
-import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 
 import { columnVirtualizerOptions, getGridWindow, rowVirtualizerOptions } from '../virtual';
-import type { ColumnVirtualizerInput, GridWindow, RowVirtualizerInput } from '../virtual';
-
-const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+import type { ColumnVirtualizerOptions, GridWindow, RowVirtualizerOptions } from '../virtual';
+import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
 
 type BaseOptions<TScrollElement extends Element> = Omit<
   VirtualizerOptions<TScrollElement, Element>,
@@ -25,8 +24,9 @@ type BaseOptions<TScrollElement extends Element> = Omit<
     >
   >;
 
-function useEngineVersion<TData>(engine: GridEngine<TData>): string {
-  return useSyncExternalStore(
+/** Re-renders when the visible rows or columns of the engine change. */
+function useEngineChanges<TData>(engine: GridEngine<TData>): void {
+  useSyncExternalStore(
     engine.subscribe,
     () => {
       const version = engine.getVersion();
@@ -39,9 +39,9 @@ function useEngineVersion<TData>(engine: GridEngine<TData>): string {
 /** Row virtualizer whose count and keys follow the engine result. */
 export function useEngineRowVirtualizer<TData, TScrollElement extends Element>(
   engine: GridEngine<TData>,
-  options: BaseOptions<TScrollElement> & RowVirtualizerInput<TData>,
+  options: BaseOptions<TScrollElement> & RowVirtualizerOptions<TData>,
 ): Virtualizer<TScrollElement, Element> {
-  useEngineVersion(engine);
+  useEngineChanges(engine);
   const { estimateSize, prefetch, onChange, ...rest } = options;
   const derived = rowVirtualizerOptions<TData, TScrollElement>(engine, { estimateSize, prefetch });
   // oxlint-disable-next-line react/incompatible-library -- TanStack Virtual is not React Compiler compatible
@@ -58,9 +58,9 @@ export function useEngineRowVirtualizer<TData, TScrollElement extends Element>(
 /** Horizontal virtualizer over a pinning region; re-measures when column sizes change. */
 export function useEngineColumnVirtualizer<TData, TScrollElement extends Element>(
   engine: GridEngine<TData>,
-  options: BaseOptions<TScrollElement> & ColumnVirtualizerInput,
+  options: BaseOptions<TScrollElement> & ColumnVirtualizerOptions,
 ): Virtualizer<TScrollElement, Element> {
-  useEngineVersion(engine);
+  useEngineChanges(engine);
   const { region, ...rest } = options;
   // oxlint-disable-next-line react/incompatible-library -- TanStack Virtual is not React Compiler compatible
   const virtualizer = useVirtualizer<TScrollElement, Element>({
@@ -76,9 +76,9 @@ export function useEngineColumnVirtualizer<TData, TScrollElement extends Element
 
 export interface UseEngineGridOptions<TData, TScrollElement extends Element> {
   getScrollElement: () => TScrollElement | null;
-  rows?: Omit<BaseOptions<TScrollElement>, 'getScrollElement'> & RowVirtualizerInput<TData>;
-  columns?: Omit<BaseOptions<TScrollElement>, 'getScrollElement'> & ColumnVirtualizerInput;
-  /** Set to false to render every center column (row virtualization only). Default true. */
+  rows?: Omit<BaseOptions<TScrollElement>, 'getScrollElement'> & RowVirtualizerOptions<TData>;
+  columns?: Omit<BaseOptions<TScrollElement>, 'getScrollElement'> & ColumnVirtualizerOptions;
+  /** Set to false to render every center column (row virtualization only). Default `true`. */
   virtualizeColumns?: boolean;
 }
 

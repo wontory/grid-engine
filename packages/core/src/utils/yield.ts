@@ -28,7 +28,15 @@ export function yieldToMain(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-export const now: () => number =
-  typeof performance !== 'undefined' && typeof performance.now === 'function'
-    ? () => performance.now()
-    : () => Date.now();
+/** Runs a time-sliceable generator to completion synchronously. */
+export function drain<T>(generator: Generator<void, T>): T {
+  for (;;) {
+    const step = generator.next();
+    if (step.done) return step.value;
+  }
+}
+
+/** Current time in ms, for measuring durations. */
+export function now(): number {
+  return globalThis.performance?.now() ?? Date.now();
+}

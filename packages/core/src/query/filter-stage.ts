@@ -47,6 +47,7 @@ function globalColumns<TData>(
   return defined.length > 0 ? defined : null;
 }
 
+/** Turns the filters of a query into parts that test records; a row must pass all of them. */
 export function compileFilter<TData>(
   query: NormalizedQuery<TData>,
   columns: ColumnRegistry<TData>,
@@ -300,6 +301,7 @@ function rangeBounds(
   }
 }
 
+/** Access path as shown in metrics and `explain`, e.g. `hash(status)~120` (estimated rows). */
 export function describePath(path: AccessPath): string {
   return path.type === 'scan' ? 'scan' : `${path.type}(${path.columnId})~${path.estimate}`;
 }
@@ -471,8 +473,11 @@ function mergeByPosition(
 export function isNarrowing<TData>(
   previous: NormalizedQuery<TData>,
   next: NormalizedQuery<TData>,
+  columns: ColumnRegistry<TData>,
 ): boolean {
   if (previous.treeFilterMode !== next.treeFilterMode) return false;
+  // Custom functions read the context, so another one can let other rows pass.
+  if (previous.context?.key !== next.context?.key) return false;
   if (previous.globalFilter && !next.globalFilter) return false;
   if (previous.globalFilter && next.globalFilter) {
     const a = previous.globalFilter;
@@ -489,6 +494,8 @@ export function isNarrowing<TData>(
   const nextFilters = new Set(next.filters.map((filter) => JSON.stringify(filter)));
   for (const filter of previous.filters) {
     if (nextFilters.has(JSON.stringify(filter))) continue;
+    // A column's own `filterFn` may let any row pass for another value.
+    if (filter.operator === undefined && columns.get(filter.columnId).def.filterFn) return false;
     // "contains abc" → "contains abcd" narrows as well.
     const replacement = next.filters.find(
       (candidate) =>

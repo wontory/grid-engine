@@ -12,7 +12,7 @@ import { columnIdOf, leafColumns } from './columns';
 import type { ColumnDefLike } from './columns';
 import { createEngineRow, createEngineRowSource } from './engine-row';
 import type { EngineRow, EngineRowSource } from './engine-row';
-import { isFilterFnLike, isSortFnLike } from './fns';
+import { isFilterFnLike, isSortFnLike, noop } from './fns';
 import type { FilterFnLike, SortFnLike } from './fns';
 
 export { getEngineContext } from './engine-row';
@@ -32,7 +32,7 @@ export interface TableWorkerOptions<TData> {
   /** The table option `globalFilterFn`, as a registered name. */
   globalFilterFn?: string;
   /**
-   * Row id from the replicated fields. Defaults to the storage slot. Functions that read `row.id`
+   * Row id from the replicated fields. Default the storage slot. Functions that read `row.id`
    * need it (and the id field among the fields they read).
    */
   getRowId?: (row: Record<string, unknown>) => string;
@@ -85,7 +85,7 @@ export function createTableWorkerExtension<TData>(
     if (!isFilterFnLike(fn))
       throw new GridEngineError(
         'WORKER',
-        `filterFn '${String(name)}' is not registered in the worker.`,
+        `filterFn "${String(name)}" is not registered in the worker.`,
       );
     return fn;
   };
@@ -121,7 +121,7 @@ export function createTableWorkerExtension<TData>(
       if (!isSortFnLike(fn))
         throw new GridEngineError(
           'WORKER',
-          `sortingFn for column '${columnId}' is not registered in the worker.`,
+          `sortingFn for column "${columnId}" is not registered in the worker.`,
         );
       const sortFn: SortFnLike = fn;
       const nil = fieldOf(spec, 'nil') === true;
@@ -146,8 +146,6 @@ function isRowData<TData>(
 ): _record is Record<string, unknown> & TData {
   return true;
 }
-
-function noop(): void {}
 
 function registered(
   registry: Readonly<Record<string, unknown>> | undefined,

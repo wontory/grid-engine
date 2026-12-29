@@ -72,8 +72,6 @@ export class ColumnRegistry<TData> {
   private ordered: CompiledColumn<TData>[] = [];
   /** Derived values keyed by row data object. A new object (an update) naturally misses. */
   private valueCache = new WeakMap<object, Map<ColumnId, unknown>>();
-  /** Increments when the set of definitions changes. */
-  definitionVersion = 0;
   private versionCounter = 1;
 
   constructor(defs: readonly EngineColumn<TData>[] = []) {
@@ -116,17 +114,12 @@ export class ColumnRegistry<TData> {
     for (const [id, column] of next) this.byId.set(id, column);
     this.ordered = ordered;
     if (changed.size > 0) this.valueCache = new WeakMap();
-    this.definitionVersion++;
     return changed;
   }
 
   /** Explicitly defined columns, in definition order. */
   list(): readonly CompiledColumn<TData>[] {
     return this.ordered;
-  }
-
-  has(id: ColumnId): boolean {
-    return this.byId.has(id);
   }
 
   get(id: ColumnId): CompiledColumn<TData> {
@@ -176,16 +169,7 @@ export class ColumnRegistry<TData> {
     return value;
   }
 
-  /** Columns whose value may depend on any of `fields` (`null` = unknown fields = every column). */
-  affectedBy(fields: ReadonlySet<string> | null): CompiledColumn<TData>[] {
-    const out: CompiledColumn<TData>[] = [];
-    for (const column of this.byId.values()) {
-      if (dependsOnAny(column, fields)) out.push(column);
-    }
-    return out;
-  }
-
-  /** Bumps the version of every column affected by `fields`. */
+  /** Bumps the version of every column affected by `fields` (`null`: unknown fields, so all). */
   bump(fields: ReadonlySet<string> | null): void {
     for (const column of this.byId.values()) {
       if (dependsOnAny(column, fields)) column.version = this.nextVersion();
@@ -210,6 +194,7 @@ function readNothing(): undefined {
   return undefined;
 }
 
+/** Whether a column may read any of `fields`. `null` on either side means unknown, so it may. */
 export function dependsOnAny<TData>(
   column: CompiledColumn<TData>,
   fields: ReadonlySet<string> | null,

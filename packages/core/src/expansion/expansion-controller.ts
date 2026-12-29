@@ -23,7 +23,7 @@ export interface TreeOptions<TData> {
   childDataSource?: ChildDataSource<TData>;
   /** `'lazy'` loads children when a row is expanded; `'eager'` loads all after rows arrive. */
   loading?: 'lazy' | 'eager';
-  /** Deepest level loaded eagerly. Default: unlimited. */
+  /** Deepest level loaded eagerly. Default unlimited. */
   eagerDepth?: number;
   loader?: LoaderOptions;
 }
@@ -33,7 +33,7 @@ export interface DetailOptions<TData, TDetail> {
   getDetail?: (row: TData) => TDetail;
   /** Detail loaded on demand. */
   detailDataSource?: DetailDataSource<TDetail>;
-  /** Which rows have a detail panel. Default: every row. */
+  /** Which rows have a detail panel. Default every row. */
   getRowHasDetail?: (row: TData) => boolean;
   loading?: 'lazy' | 'eager';
   loader?: LoaderOptions;
@@ -56,7 +56,6 @@ export class ExpansionController<TData, TDetail = unknown> {
   private readonly children: KeyedLoader<RowId, number>;
   private readonly details: KeyedLoader<RowId, TDetail>;
   private readonly syncDetails = new Map<RowId, { data: TData; state: LoadState<TDetail> }>();
-  private readonly listeners = new Set<() => void>();
 
   constructor(
     private readonly host: ExpansionHost<TData>,
@@ -65,21 +64,9 @@ export class ExpansionController<TData, TDetail = unknown> {
   ) {
     this.children = new KeyedLoader<RowId, number>(tree.loader);
     this.details = new KeyedLoader<RowId, TDetail>({ maxEntries: 500, ...detail?.loader });
-    const onChange = () => {
-      this.host.refresh();
-      for (const listener of this.listeners) listener();
-    };
+    const onChange = () => this.host.refresh();
     this.children.subscribe(onChange);
     this.details.subscribe(onChange);
-  }
-
-  get detailEnabled(): boolean {
-    return this.detail !== undefined;
-  }
-
-  subscribe(listener: () => void): () => void {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
   }
 
   canExpand(id: RowId): boolean {
@@ -215,11 +202,6 @@ export class ExpansionController<TData, TDetail = unknown> {
     }
   }
 
-  invalidateDetail(id: RowId): void {
-    this.details.invalidate(id);
-    this.syncDetails.delete(id);
-  }
-
   clear(): void {
     this.children.clear();
     this.details.clear();
@@ -229,14 +211,6 @@ export class ExpansionController<TData, TDetail = unknown> {
   destroy(): void {
     this.children.destroy();
     this.details.destroy();
-    this.listeners.clear();
-  }
-
-  get stats(): {
-    children: KeyedLoader<RowId, number>['stats'];
-    details: KeyedLoader<RowId, TDetail>['stats'];
-  } {
-    return { children: this.children.stats, details: this.details.stats };
   }
 }
 

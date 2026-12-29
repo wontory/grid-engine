@@ -29,6 +29,7 @@ export interface ColumnAccessor<TData = unknown> {
   readonly version: number;
 }
 
+/** Width in px of a column that defines no `size`. */
 export const DEFAULT_COLUMN_SIZE = 150;
 
 interface Computed<TData> {
@@ -146,14 +147,14 @@ export class ColumnAccessorImpl<TData> implements ColumnAccessor<TData> {
     const left = this.layout.pinning?.left ?? [];
     const right = this.layout.pinning?.right ?? [];
     const visibleById = new Map(visible.map((column) => [column.id, column]));
-    const leftCols = left
+    const leftColumns = left
       .map((id) => visibleById.get(id))
       .filter((column): column is CompiledColumn<TData> => column !== undefined);
-    const rightCols = right
+    const rightColumns = right
       .map((id) => visibleById.get(id))
       .filter((column): column is CompiledColumn<TData> => column !== undefined);
-    const pinned = new Set([...leftCols, ...rightCols].map((column) => column.id));
-    const centerCols = visible.filter((column) => !pinned.has(column.id));
+    const pinned = new Set([...leftColumns, ...rightColumns].map((column) => column.id));
+    const centerColumns = visible.filter((column) => !pinned.has(column.id));
 
     const all: ColumnView<TData>[] = [];
     const byId = new Map<ColumnId, ColumnView<TData>>();
@@ -181,9 +182,9 @@ export class ColumnAccessorImpl<TData> implements ColumnAccessor<TData> {
       return { columns: views, totalSize: offset };
     };
     const regions = {
-      left: build(leftCols, 'left'),
-      center: build(centerCols, 'center'),
-      right: build(rightCols, 'right'),
+      left: build(leftColumns, 'left'),
+      center: build(centerColumns, 'center'),
+      right: build(rightColumns, 'right'),
     };
     this.computed = { all, byId, regions, starts };
     return this.computed;

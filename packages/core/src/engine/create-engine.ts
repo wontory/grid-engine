@@ -18,12 +18,12 @@ import { IndexManager } from '../index/indexes';
 import { compileFilter } from '../query/filter-stage';
 import { isExpanded, normalizeQuery } from '../query/normalize';
 import type { NormalizedQuery } from '../query/normalize';
-import { drain, QueryPipeline } from '../query/pipeline';
+import { QueryPipeline } from '../query/pipeline';
 import type { PipelineState, PrecomputedStages, QueryPlan } from '../query/pipeline';
-import { ArrayResultView, EMPTY_VIEW } from '../query/result';
+import { EMPTY_VIEW } from '../query/result';
 import type { OutputEntry, ResultView } from '../query/result';
 import { compileSort } from '../query/sort-stage';
-import { RemoteController } from '../remote/remote-controller';
+import { RangeResultView, RemoteController } from '../remote/remote-controller';
 import type { QuerySplit, RemoteOptions } from '../remote/remote-controller';
 import type {
   ChangeEvent,
@@ -38,7 +38,9 @@ import type {
   RowId,
   RowView,
 } from '../types';
-import { now } from '../utils/yield';
+import { noop } from '../utils/noop';
+import { isRecord, readField } from '../utils/object';
+import { drain, now } from '../utils/yield';
 import type { EngineContext } from './context';
 import { Metrics } from './metrics';
 import type { EngineMetrics } from './metrics';
@@ -61,7 +63,7 @@ export interface ExecutionOptions {
 }
 
 export interface GridEngineOptions<TData, TDetail = unknown> {
-  /** Stable row identity. Defaults to `row.id`. */
+  /** Stable row identity. Default `row.id`, or the row's index when it has none. */
   getRowId?: (row: TData, index: number) => RowId;
   data?: readonly TData[];
   columns?: readonly EngineColumn<TData>[];
@@ -150,7 +152,10 @@ export interface ExecutionController {
   readonly hasWorker: boolean;
   /** Runs a task through the engine scheduler (priorities, cancellation, time slicing). */
   schedule: Scheduler['schedule'];
-  /** Waits until queries, remote requests and loads in flight have settled. */
+  /**
+   * Waits until queries and remote requests in flight have settled. Loads of child rows and detail
+   * data are not waited for: `expansion.loadChildren` and `loadDetail` return their own promises.
+   */
   whenIdle(): Promise<void>;
 }
 
@@ -244,16 +249,6 @@ interface InFlight<TData> {
   settled: Promise<void>;
 }
 
-const noop = (): void => undefined;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
-
-function readField(value: unknown, key: string): unknown {
-  return isRecord(value) ? value[key] : undefined;
-}
-
 function isList<T>(value: T | readonly T[]): value is readonly T[] {
   return Array.isArray(value);
 }
@@ -324,7 +319,6 @@ export function createGridEngine<TData, TDetail = unknown>(
   let definitionSeq = 0;
   let remoteLoading = false;
 
-  // Batching
   let batchDepth = 0;
   let pending = new ChangeSet<TData>();
   let undo: Array<() => void> = [];
@@ -386,9 +380,9 @@ export function createGridEngine<TData, TDetail = unknown>(
   let orderVersion = 0;
   const sameOrder = (a: ResultView<TData>, b: ResultView<TData>): boolean => {
     if (a.count !== b.count || a.offset !== b.offset) return false;
-    if (a instanceof ArrayResultView && b instanceof ArrayResultView && a.layout === b.layout) {
-      return true;
-    }
+    if (a.count === 0 || a.layout === b.layout) return true;
+    // The layout of remote ranges says it all; comparing would visit rows that are not loaded.
+    if (a instanceof RangeResultView) return false;
     for (let i = 0; i < a.count; i++) {
       if (a.entryAt(i)?.id !== b.entryAt(i)?.id) return false;
     }
@@ -400,10 +394,6 @@ export function createGridEngine<TData, TDetail = unknown>(
       view = next;
       versions.result++;
     }
-  };
-
-  const setQueryState = (next: QueryState) => {
-    queryState = next;
   };
 
   // ---------- expansion ----------
@@ -548,15 +538,15 @@ export function createGridEngine<TData, TDetail = unknown>(
           },
           onStatus: (loading) => {
             remoteLoading = loading;
-            setQueryState({
+            queryState = {
               ...queryState,
               status: loading ? 'running' : inflight ? 'running' : 'idle',
               location: loading ? 'remote' : queryState.location,
-            });
+            };
             emit('loading');
           },
           onError: (error) => {
-            setQueryState({ ...queryState, status: 'error', error });
+            queryState = { ...queryState, status: 'error', error };
             reportError(error);
             emit('loading');
           },
@@ -582,6 +572,7 @@ export function createGridEngine<TData, TDetail = unknown>(
     notifyDepth++;
     try {
       if (remote?.mode === 'range') {
+        remote.applyChanges(changes);
         setView(remote.view());
         versions.result++;
       } else if (pipeline.state) {
@@ -939,7 +930,7 @@ export function createGridEngine<TData, TDetail = unknown>(
 
   const failQuery = (requestId: string, error: unknown): GridEngineError => {
     const wrapped = new GridEngineError('QUERY', 'The query failed.', { cause: error });
-    setQueryState({ status: 'error', requestId, location: 'main', error: wrapped });
+    queryState = { status: 'error', requestId, location: 'main', error: wrapped };
     reportError(wrapped);
     emit('query');
     return wrapped;
@@ -977,12 +968,12 @@ export function createGridEngine<TData, TDetail = unknown>(
 
     if (remote?.mode === 'range') {
       setView(remote.view());
-      setQueryState({
+      queryState = {
         status: remoteLoading ? 'running' : 'idle',
         requestId,
         location: 'remote',
         error: undefined,
-      });
+      };
       emit('query');
       return { requestId, promise: remote.whenIdle().then(() => result('remote')) };
     }
@@ -992,12 +983,12 @@ export function createGridEngine<TData, TDetail = unknown>(
       try {
         const state = drain(pipeline.compute(localQuery));
         setView(state.view);
-        setQueryState({
+        queryState = {
           status: remoteLoading ? 'running' : 'idle',
           requestId,
           location: remote ? 'remote' : 'main',
           error: undefined,
-        });
+        };
         emit('query');
         return { requestId, promise: Promise.resolve(result(remote ? 'remote' : 'main')) };
       } catch (error) {
@@ -1024,18 +1015,19 @@ export function createGridEngine<TData, TDetail = unknown>(
         : Promise.reject(new GridEngineError('STALE', 'The query no longer fits the worker.'));
       const residual = plan && plan.residual.length > 0 ? plan.residual : undefined;
       const promise = run.then((result) => {
-        const pre: PrecomputedStages<TData> = {
+        const precomputed: PrecomputedStages<TData> = {
           filtered: result.filtered,
           dataVersion: result.dataVersion,
         };
         if (result.sorted) {
-          pre.sorted = result.sorted;
-          if (result.sortedWith) pre.sortedWith = result.sortedWith;
+          precomputed.sorted = result.sorted;
+          if (result.sortedWith) precomputed.sortedWith = result.sortedWith;
         }
-        if (residual) pre.residual = (record) => residual.every((part) => part.test(record));
+        if (residual)
+          precomputed.residual = (record) => residual.every((part) => part.test(record));
         // Grouping and flattening run on the main thread, time-sliced like any large run.
         const scheduled = scheduler.schedule(
-          (taskCtx) => Scheduler.drive(pipeline.compute(target, pre), taskCtx),
+          (taskCtx) => Scheduler.drive(pipeline.compute(target, precomputed), taskCtx),
           {
             key: 'query',
             priority,
@@ -1067,12 +1059,12 @@ export function createGridEngine<TData, TDetail = unknown>(
       settle = resolve;
     });
     inflight = { requestId, changes, cancel: task.cancel, settled };
-    setQueryState({
+    queryState = {
       status: 'running',
       requestId,
       location: location === 'worker' ? 'worker' : 'main',
       error: undefined,
-    });
+    };
     emit('loading');
 
     const promise = task.promise.then(
@@ -1087,12 +1079,12 @@ export function createGridEngine<TData, TDetail = unknown>(
           pipeline.clearCache();
           setView(drain(pipeline.compute(target)).view);
         }
-        setQueryState({
+        queryState = {
           status: remoteLoading ? 'running' : 'idle',
           requestId,
           location: location === 'worker' ? 'worker' : 'main',
           error: undefined,
-        });
+        };
         emit('query');
         return result(location === 'worker' ? 'worker' : 'main');
       },
@@ -1109,7 +1101,7 @@ export function createGridEngine<TData, TDetail = unknown>(
               } catch (cause) {
                 throw failQuery(requestId, cause);
               }
-              setQueryState({ status: 'idle', requestId, location: 'main', error: undefined });
+              queryState = { status: 'idle', requestId, location: 'main', error: undefined };
               emit('query');
               if (!workerStale) reportError(error);
               return result('main');
@@ -1132,7 +1124,7 @@ export function createGridEngine<TData, TDetail = unknown>(
       if (inflight && (requestId === undefined || inflight.requestId === requestId)) {
         inflight.cancel();
         inflight = undefined;
-        setQueryState({ ...queryState, status: 'idle' });
+        queryState = { ...queryState, status: 'idle' };
         emit('loading');
       }
     },

@@ -82,6 +82,20 @@ describe('useEngineTable (v9)', () => {
     expect(rows()).toHaveLength(4);
   });
 
+  it('gives the data to a new engine when the engine changes', () => {
+    function DataGrid({ engine }: { engine: ReturnType<typeof createGridEngine<Item>> }) {
+      const table = useEngineTable<Features, Item>(engine, { features, columns, data: items });
+      return table.getRowModel().rows.map((row) => <p key={row.id} data-testid="row" />);
+    }
+    const { rerender } = render(<DataGrid engine={createGridEngine<Item>()} />);
+    expect(rows()).toHaveLength(3);
+    const next = createGridEngine<Item>();
+    rerender(<DataGrid engine={next} />);
+    expect(next.data.size).toBe(3);
+    act(() => next.data.delete(1));
+    expect(rows()).toHaveLength(2);
+  });
+
   it('does not destroy the engine on unmount', () => {
     const engine = createGridEngine<Item>({ data: items });
     const { unmount } = render(<Grid engine={engine} />);
@@ -142,7 +156,7 @@ describe('useEngineTable (v9)', () => {
       { accessorKey: 'score', header: 'Score' },
     ];
     const engine = createGridEngine<Item>({ execution: { mode: 'sync' } });
-    const renders: Array<{ filter: unknown; ids: string[] }> = [];
+    const renders: { filter: unknown; ids: string[] }[] = [];
     const published: string[][] = [];
     let table: ReactTable<FilterFeatures, Item> | undefined;
     let replaceData: ((data: Item[]) => void) | undefined;

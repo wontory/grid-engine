@@ -12,6 +12,10 @@ export function normalizeKey(value: unknown): {} | null | undefined {
   return value;
 }
 
+/**
+ * A value as a number for ranges and numeric aggregations: numbers, numeric strings, dates (ms),
+ * bigints and booleans. `undefined` for anything else, NaN and blank strings included.
+ */
 export function toComparableNumber(value: unknown): number | undefined {
   if (typeof value === 'number') return Number.isNaN(value) ? undefined : value;
   if (value instanceof Date) return value.getTime();
@@ -24,35 +28,38 @@ export function toComparableNumber(value: unknown): number | undefined {
   return undefined;
 }
 
-export const compareBasic: Comparator = (a, b) => {
+/** Orders values with `>` and `<`; dates compare by time. Returns 0 for equal values. */
+export function compareBasic(a: unknown, b: unknown): number {
   const x = normalizeKey(a);
   const y = normalizeKey(b);
   if (x === y) return 0;
   // A nil operand compares through its numeric value, as the relational operator does.
   if (isNil(x) || isNil(y)) return Number(x) > Number(y) ? 1 : -1;
   return x > y ? 1 : -1;
-};
+}
 
-export const compareText: Comparator = (a, b) => {
+/** Orders values as text, ignoring case. */
+export function compareText(a: unknown, b: unknown): number {
   const x = String(a).toLowerCase();
   const y = String(b).toLowerCase();
   if (x === y) return 0;
   return x > y ? 1 : -1;
-};
+}
 
-export const compareDatetime: Comparator = (a, b) => {
+/** Orders dates, timestamps in ms and date strings by time. */
+export function compareDatetime(a: unknown, b: unknown): number {
   const x =
     a instanceof Date ? a.getTime() : new Date(typeof a === 'string' ? a : Number(a)).getTime();
   const y =
     b instanceof Date ? b.getTime() : new Date(typeof b === 'string' ? b : Number(b)).getTime();
   if (x === y) return 0;
   return x > y ? 1 : -1;
-};
+}
 
 const chunkPattern = /(\d+)/;
 
 /** Natural ordering: "item2" < "item10". */
-export const compareAlphanumeric: Comparator = (a, b) => {
+export function compareAlphanumeric(a: unknown, b: unknown): number {
   const x = String(a).toLowerCase().split(chunkPattern);
   const y = String(b).toLowerCase().split(chunkPattern);
   const length = Math.min(x.length, y.length);
@@ -60,13 +67,14 @@ export const compareAlphanumeric: Comparator = (a, b) => {
     const left = x[i];
     const right = y[i];
     if (left === right || left === undefined || right === undefined) continue;
-    const pn = Number.parseInt(left, 10);
-    const qn = Number.parseInt(right, 10);
-    if (!Number.isNaN(pn) && !Number.isNaN(qn)) return pn > qn ? 1 : -1;
+    const leftNumber = Number.parseInt(left, 10);
+    const rightNumber = Number.parseInt(right, 10);
+    if (!Number.isNaN(leftNumber) && !Number.isNaN(rightNumber))
+      return leftNumber > rightNumber ? 1 : -1;
     return left > right ? 1 : -1;
   }
   return x.length - y.length;
-};
+}
 
 /** Picks a comparator from a sample value (TanStack's `'auto'` behaves the same way). */
 export function inferComparator(sample: unknown): Comparator {
@@ -78,7 +86,8 @@ export function inferComparator(sample: unknown): Comparator {
 }
 
 const ascending = new WeakMap<NamedComparator, Comparator>();
-const ASCENDING = Object.freeze({ desc: false });
+/** Context of a comparator that runs in ascending order. */
+export const ASCENDING = Object.freeze({ desc: false });
 
 /** A named comparator as an ascending value comparator (keys applied); stable per comparator. */
 export function namedComparator(named: NamedComparator): Comparator {
@@ -93,6 +102,7 @@ export function namedComparator(named: NamedComparator): Comparator {
   return compare;
 }
 
+/** The comparator of a column; `'auto'` (or none) picks one from a sample value. */
 export function resolveComparator(
   sortingFn: SortingFn | undefined,
   sample: () => unknown,

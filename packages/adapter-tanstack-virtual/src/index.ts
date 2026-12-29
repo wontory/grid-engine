@@ -8,9 +8,11 @@ export {
 } from './virtual';
 export type {
   ColumnVirtualizerInput,
+  ColumnVirtualizerOptions,
   GridWindow,
   RowSizeEstimate,
   RowVirtualizerInput,
+  RowVirtualizerOptions,
   VirtualColumn,
   VirtualRow,
 } from './virtual';

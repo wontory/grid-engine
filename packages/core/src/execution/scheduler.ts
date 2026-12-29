@@ -1,4 +1,5 @@
-import { cancelledError, GridEngineError } from '../errors';
+import { cancelledError, GridEngineError, isGridEngineError } from '../errors';
+import { noop } from '../utils/noop';
 import { now, yieldToMain } from '../utils/yield';
 
 export type TaskPriority = 'user-blocking' | 'normal' | 'background';
@@ -53,10 +54,7 @@ interface Entry<T = unknown> {
   run(ctx: TaskContext): Promise<T> | T;
   resolve(value: T): void;
   reject(error: unknown): void;
-  started: boolean;
 }
-
-const noop = (): void => undefined;
 
 /**
  * Cooperative task scheduler for main-thread work: priorities, latest-wins keys, cancellation,
@@ -106,7 +104,6 @@ export class Scheduler {
       run,
       resolve: noop,
       reject: noop,
-      started: false,
     };
     const promise = new Promise<T>((resolve, reject) => {
       entry.resolve = resolve;
@@ -180,14 +177,13 @@ export class Scheduler {
 
   private cancelEntry(entry: Entry, error: unknown = cancelledError()): void {
     const queued = this.queue.indexOf(entry);
+    // Already finished or cancelled: nothing is left to cancel.
+    if (queued === -1 && !this.running.has(entry)) return;
     if (queued !== -1) this.queue.splice(queued, 1);
     if (entry.key !== undefined && this.byKey.get(entry.key) === entry)
       this.byKey.delete(entry.key);
-    if (!entry.controller.signal.aborted) {
-      entry.controller.abort(error);
-      if (!(error instanceof GridEngineError && error.code === 'BACKPRESSURE'))
-        this.stats.cancelled++;
-    }
+    entry.controller.abort(error);
+    if (!isGridEngineError(error, 'BACKPRESSURE')) this.stats.cancelled++;
     entry.reject(error);
     this.running.delete(entry);
     queueMicrotask(() => this.pump());
@@ -198,7 +194,6 @@ export class Scheduler {
       const entry = this.queue.shift();
       if (entry === undefined) return;
       if (entry.controller.signal.aborted) continue;
-      entry.started = true;
       this.running.add(entry);
       void this.execute(entry);
     }

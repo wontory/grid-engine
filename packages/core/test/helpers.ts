@@ -8,6 +8,18 @@ export interface Person {
   score: number | null;
 }
 
+const personKeys: ReadonlySet<string> = new Set(['id', 'name', 'age', 'team', 'score']);
+
+function isPersonKey(key: string): key is keyof Person {
+  return personKeys.has(key);
+}
+
+/** Value of a column of `Person`, whose column ids are its keys. */
+export function personField(person: Person, columnId: string): Person[keyof Person] {
+  if (!isPersonKey(columnId)) throw new Error(`Unknown column ${columnId}.`);
+  return person[columnId];
+}
+
 /** Returns `value`, failing the test when it is `undefined`. */
 export function defined<T>(value: T | undefined, label = 'value'): T {
   if (value === undefined) throw new Error(`Expected ${label} to be defined.`);
@@ -58,7 +70,7 @@ export function flush(): Promise<void> {
 export async function waitFor(check: () => boolean, timeout = 2000): Promise<void> {
   const started = Date.now();
   while (!check()) {
-    if (Date.now() - started > timeout) throw new Error('waitFor timed out');
+    if (Date.now() - started > timeout) throw new Error('The condition was not met in time.');
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
 }

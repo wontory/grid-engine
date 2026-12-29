@@ -10,6 +10,7 @@ export function isInvertible(fn: AggregationFn): fn is InvertibleAggregationFn {
   return typeof fn === 'string' && INVERTIBLE.has(fn);
 }
 
+/** Identity of an aggregation in cache keys. */
 export function aggregationKey(fn: AggregationFn): string {
   return typeof fn === 'string' ? fn : `custom:${fn.key}`;
 }
@@ -27,6 +28,7 @@ export function emptySum(): SumState {
   return { sum: 0, numeric: 0, rows: 0 };
 }
 
+/** Adds (`sign` 1) or takes back (-1) a value. Strings count as rows but are never summed. */
 export function addToSum(state: SumState, value: unknown, sign: 1 | -1): void {
   state.rows += sign;
   const numeric = toComparableNumber(value);
@@ -35,6 +37,7 @@ export function addToSum(state: SumState, value: unknown, sign: 1 | -1): void {
   state.numeric += sign;
 }
 
+/** The aggregate a running state stands for; the mean of no numbers is `undefined`. */
 export function finishSum(fn: InvertibleAggregationFn, state: SumState): unknown {
   if (fn === 'count') return state.rows;
   if (fn === 'sum') return state.sum;
@@ -59,23 +62,23 @@ export function aggregateRows<TRow extends object>(
     case 'extent': {
       let min: unknown;
       let max: unknown;
-      let minN = Number.POSITIVE_INFINITY;
-      let maxN = Number.NEGATIVE_INFINITY;
+      let minNumber = Number.POSITIVE_INFINITY;
+      let maxNumber = Number.NEGATIVE_INFINITY;
       for (const row of rows) {
         const value = read(row);
         const numeric =
           typeof value === 'number'
-            ? value === value
-              ? value
-              : undefined
+            ? Number.isNaN(value)
+              ? undefined
+              : value
             : toComparableNumber(value);
         if (numeric === undefined) continue;
-        if (numeric < minN) {
-          minN = numeric;
+        if (numeric < minNumber) {
+          minNumber = numeric;
           min = value;
         }
-        if (numeric > maxN) {
-          maxN = numeric;
+        if (numeric > maxNumber) {
+          maxNumber = numeric;
           max = value;
         }
       }
@@ -102,6 +105,11 @@ export function aggregateRows<TRow extends object>(
   }
 }
 
+/**
+ * Aggregates cell values. Values that are not comparable numbers are skipped by the numeric
+ * aggregations, nil values by `first` and `last`; without any usable value the result is
+ * `undefined` (0 for `sum`).
+ */
 export function aggregate(fn: AggregationFn, values: readonly unknown[]): unknown {
   if (typeof fn !== 'string') return fn.aggregate(values.slice());
   switch (fn) {
@@ -118,17 +126,17 @@ export function aggregate(fn: AggregationFn, values: readonly unknown[]): unknow
     case 'extent': {
       let min: unknown;
       let max: unknown;
-      let minN = Number.POSITIVE_INFINITY;
-      let maxN = Number.NEGATIVE_INFINITY;
+      let minNumber = Number.POSITIVE_INFINITY;
+      let maxNumber = Number.NEGATIVE_INFINITY;
       for (const value of values) {
         const numeric = toComparableNumber(value);
         if (numeric === undefined) continue;
-        if (numeric < minN) {
-          minN = numeric;
+        if (numeric < minNumber) {
+          minNumber = numeric;
           min = value;
         }
-        if (numeric > maxN) {
-          maxN = numeric;
+        if (numeric > maxNumber) {
+          maxNumber = numeric;
           max = value;
         }
       }

@@ -1,7 +1,7 @@
 /**
  * The row custom filter and sort functions receive in engine mode, in the browser and in the
  * worker. It is a structural subset of TanStack's `Row`: functions typed for this row can be used
- * as `filterFn` / `sortFn` / `globalFilterFn` directly. Feature methods (`getIsSelected`, `table`,
+ * as `filterFn` / `sortingFn` / `globalFilterFn` directly. Feature methods (`getIsSelected`, `table`,
  * `getAllCells`, ...) do not exist on it.
  */
 export interface EngineRow<TData> {
@@ -19,7 +19,7 @@ export interface EngineRow<TData> {
   getUniqueValues(columnId: string): readonly unknown[];
 }
 
-/** Sort function typed for engine rows; assignable to TanStack's `sortFn`. */
+/** Sort function typed for engine rows; assignable to TanStack's `sortingFn`. */
 export type EngineSortFn<TData> = (
   rowA: EngineRow<TData>,
   rowB: EngineRow<TData>,

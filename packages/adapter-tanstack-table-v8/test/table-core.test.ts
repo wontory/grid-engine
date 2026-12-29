@@ -44,7 +44,7 @@ function vanillaTable(mode: 'engine' | 'compatibility') {
   let state: Partial<TableState> = {};
   let sync: (() => void) | undefined;
   const options = () => ({
-    columns: mode === 'engine' ? withEngineAccessors(columns) : columns,
+    columns: mode === 'engine' ? withEngineAccessors(columns, engine) : columns,
     getCoreRowModel: getCoreRowModel<Item>(),
     getSortedRowModel: mode === 'compatibility' ? getSortedRowModel<Item>() : undefined,
     ...createEngineTableOptions(engine, { mode }),
@@ -62,11 +62,11 @@ function vanillaTable(mode: 'engine' | 'compatibility') {
   sync = createTableSync(engine, table, { mode });
   sync();
   const refresh = () => table.setOptions((previous) => ({ ...previous, ...options() }));
-  return { engine, table, refresh };
+  return { engine, table, sync, refresh };
 }
 
-describe('TanStack Table v8 adapter', () => {
-  it('renders engine rows and maps sorting state (engine mode)', () => {
+describe('TanStack Table v8 adapter — engine mode', () => {
+  it('renders engine rows and maps sorting state', () => {
     const { table } = vanillaTable('engine');
     expect(table.getRowModel().rows).toHaveLength(30);
     expect(table.getRowModel().rows[0]?.original).toBe(items[0]);
@@ -75,7 +75,7 @@ describe('TanStack Table v8 adapter', () => {
     expect(scores).toEqual([...scores].sort((a, b) => b - a));
   });
 
-  it('groups and expands through table state (engine mode)', () => {
+  it('shows grouped rows with aggregates and expands them through table state', () => {
     const { table, refresh } = vanillaTable('engine');
     table.setGrouping(['team']);
     refresh();
@@ -111,9 +111,73 @@ describe('TanStack Table v8 adapter', () => {
     expect(table.getRowModel().rows.map((row) => row.id)).toEqual(['10', '11', '12', '13', '14']);
   });
 
-  it('keeps TanStack processing in compatibility mode', () => {
-    const { table } = vanillaTable('compatibility');
+  it('keeps the page count current as results change', () => {
+    const { table, engine, sync } = vanillaTable('engine');
+    expect(table.getPageCount()).toBe(3);
+    table.setColumnFilters([{ id: 'team', value: 'red' }]);
+    expect(table.getPageCount()).toBe(2);
+    engine.data.delete([0, 2, 4, 6, 8, 10]);
+    sync();
+    expect(table.getPageCount()).toBe(1);
+  });
+
+  it('mirrors column pinning and sizing into engine column access', () => {
+    const { table, engine } = vanillaTable('engine');
+    table.setColumnPinning({ left: ['score'], right: [] });
+    table.setColumnSizing({ name: 333 });
+    expect(engine.access.columns.getRegion('left').columns.map((column) => column.id)).toEqual([
+      'score',
+    ]);
+    expect(engine.access.columns.getById('name')?.size).toBe(333);
+  });
+
+  it('keeps existing table features such as row selection', () => {
+    const { table } = vanillaTable('engine');
+    table.getRowModel().rows[2]?.toggleSelected(true);
+    expect(table.getState().rowSelection).toEqual({ '2': true });
+  });
+
+  it('reuses row objects for unchanged rows after a mutation', () => {
+    const { table, engine } = vanillaTable('engine');
+    const before = table.getRowModel().rows;
+    engine.data.update(5, { score: 1000 });
+    const after = table.getRowModel().rows;
+    expect(after).not.toBe(before);
+    expect(after[4]).toBe(before[4]);
+    expect(after[5]).not.toBe(before[5]);
+    expect(after[5]?.getValue('score')).toBe(1000);
+  });
+
+  it('reuses every row object when only the order changes', () => {
+    const { table } = vanillaTable('engine');
+    const before = new Set(table.getRowModel().rows);
+    table.setSorting([{ id: 'score', desc: true }]);
+    expect(table.getRowModel().rows.every((row) => before.has(row))).toBe(true);
+  });
+
+  it('infers the first sort direction without building the full row model', () => {
+    const { table } = vanillaTable('engine');
+    let built = 0;
+    const original = table.getCoreRowModel.bind(table);
+    table.getCoreRowModel = () => {
+      built++;
+      return original();
+    };
+    table.getColumn('score')?.toggleSorting();
+    table.getColumn('name')?.getToggleSortingHandler()?.({});
+    expect(built).toBe(0);
+    expect(table.getColumn('score')?.getFirstSortDir()).toBe('desc');
+    expect(table.getColumn('name')?.getFirstSortDir()).toBe('asc');
+  });
+});
+
+describe('TanStack Table v8 adapter — compatibility mode', () => {
+  it("keeps TanStack's own row models and reads data from the engine", () => {
+    const { table, engine, refresh } = vanillaTable('compatibility');
     table.setSorting([{ id: 'name', desc: true }]);
     expect(table.getRowModel().rows[0]?.original.name).toBe('item29');
+    engine.data.insert({ id: 99, name: 'item99', team: 'red', score: 1 });
+    refresh();
+    expect(table.getRowModel().rows[0]?.id).toBe('99');
   });
 });

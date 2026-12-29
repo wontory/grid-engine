@@ -5,18 +5,13 @@ import type {
   ExtractFeatureMapTypes,
   ReactTable,
   RowData,
+  RowModel,
+  Table,
   TableFeatures,
   TableOptions_Core,
   TableOptions_FeatureMap,
 } from '@tanstack/react-table';
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 
 import { resolvedLeafColumns, toEngineColumns, withEngineAccessors } from '../columns';
 import {
@@ -27,15 +22,16 @@ import {
 import type { EngineTableMode } from '../engine-table';
 import { setupExtensions, withExtensionColumns } from '../extension';
 import type { EngineExtension } from '../extension';
+import type { EngineRowData } from '../markers';
+import { RowModelSource } from '../row-model';
 import type { EngineProcessing } from '../state';
-
-const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
 
 interface EngineOnlyOptions<TData = unknown> {
-  /** Defaults to `'engine'`. */
+  /** Default `'engine'`. */
   mode?: EngineTableMode;
   /**
-   * Engine mode: stages the engine owns (default: all). A stage set to `false` stays with the
+   * Engine mode: stages the engine owns. Default all. A stage set to `false` stays with the
    * table, which then needs its row model for it.
    */
   processing?: EngineProcessing;
@@ -52,7 +48,7 @@ interface EngineOnlyOptions<TData = unknown> {
    * Engine mode: same-render consistency for synchronous engines. Table state (and `data`) is
    * applied when the table reads its rows, so with `execution: { mode: 'sync' }` (or a run below
    * the async threshold without a worker) `getRowModel()` reflects new state in the same render.
-   * Engine events it causes are delivered after the render. Defaults to `false`.
+   * Engine events it causes are delivered after the render. Default `false`.
    */
   syncInRender?: boolean;
 }
@@ -110,6 +106,7 @@ class Wiring {
   readSync: (() => void) | undefined;
   /** A result applied while rendering is reported as the version the render started from. */
   alias: { from: number; to: number } | undefined;
+  private engine: object | undefined;
   private columns: unknown;
   private data: unknown;
 
@@ -127,6 +124,13 @@ class Wiring {
     columns: EngineColumn<TData>[],
     data: readonly TData[] | undefined,
   ): void {
+    // A new engine has seen neither the columns nor the data, even when they are the same objects.
+    if (this.engine !== engine) {
+      this.engine = engine;
+      this.columns = undefined;
+      this.data = undefined;
+      this.alias = undefined;
+    }
     if (this.columns !== columns) {
       this.columns = columns;
       engine.access.columns.setColumns(columns);
@@ -173,18 +177,25 @@ export function useEngineTable<TFeatures extends TableFeatures, TData extends Ro
     [resolvedColumns, engine, extensions, mode, wiring],
   );
 
-  const engineFeatures = useMemo(
+  const coreRowModel = useMemo(
     () =>
-      mode === 'engine'
-        ? {
-            ...features,
-            coreRowModel: engineCoreRowModel<TFeatures, TData>(
-              engine,
-              syncInRender ? { beforeRead: () => wiring.readSync?.() } : {},
-            ),
-          }
-        : features,
-    [engine, features, mode, syncInRender, wiring],
+      engineCoreRowModel<TFeatures, TData>(
+        engine,
+        syncInRender ? { beforeRead: () => wiring.readSync?.() } : {},
+      ),
+    [engine, syncInRender, wiring],
+  );
+  const [rowModels] = useState(
+    () =>
+      new RowModelSource<
+        Table<TFeatures, EngineRowData<TData>>,
+        RowModel<TFeatures, EngineRowData<TData>>
+      >(),
+  );
+  rowModels.set(coreRowModel);
+  const engineFeatures = useMemo(
+    () => (mode === 'engine' ? { ...features, coreRowModel: rowModels.rowModel } : features),
+    [features, mode, rowModels],
   );
   const tableColumns = useMemo(
     () =>

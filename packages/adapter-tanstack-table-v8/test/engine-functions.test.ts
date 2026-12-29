@@ -49,6 +49,7 @@ const people: Person[] = [
   { id: 'e', name: 'Eve', team: 'red', age: 25 },
 ];
 
+// Functions typed for engine rows; they are valid TanStack filter / sort functions too.
 const atLeast = (row: EngineRow<Person>, columnId: string, value: number) =>
   Number(row.getValue(columnId) ?? -1) >= value;
 atLeast.resolveFilterValue = (value: unknown) => Number(value);
@@ -264,7 +265,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('engine mode with function filter and sorting functions (v8)', () => {
+describe('engine mode with function filter and sort functions (v8)', () => {
   it('filters with a function filterFn and resolveFilterValue', () => {
     const { table, ids } = setup();
     table.setColumnFilters([{ id: 'age', value: '30' }]);
@@ -392,11 +393,11 @@ describe('engine mode with function filter and sorting functions (v8)', () => {
     ];
     const ours = setup({ data, columns, globalFilterFn: nameOrTeam });
     const ref = reference(data, columns, nameOrTeam);
-    const scenarios: Array<{
+    const scenarios: {
       columnFilters: ColumnFiltersState;
       globalFilter: unknown;
       sorting: SortingState;
-    }> = [
+    }[] = [
       { columnFilters: [], globalFilter: undefined, sorting: [{ id: 'age', desc: true }] },
       { columnFilters: [], globalFilter: undefined, sorting: [{ id: 'exact', desc: false }] },
       { columnFilters: [], globalFilter: undefined, sorting: [{ id: 'exactCase', desc: true }] },
@@ -500,11 +501,11 @@ describe('table options and table state (v8)', () => {
     const ours = setup({ data, columns, table: tableInput });
     const ref = reference(data, columns, undefined, tableInput);
     expect(ours.table.getColumn('age')?.getFilterFn()).toBe(atLeast);
-    const scenarios: Array<{
+    const scenarios: {
       columnFilters: ColumnFiltersState;
       globalFilter: unknown;
       sorting: SortingState;
-    }> = [
+    }[] = [
       { columnFilters: [{ id: 'age', value: '30' }], globalFilter: undefined, sorting: [] },
       { columnFilters: [], globalFilter: undefined, sorting: [{ id: 'name', desc: false }] },
       { columnFilters: [], globalFilter: undefined, sorting: [{ id: 'age', desc: true }] },
@@ -604,7 +605,7 @@ describe('registered functions in the worker (v8)', () => {
     });
   }
 
-  it('runs registered filter, global filter and sorting functions in the worker', async () => {
+  it('runs registered filter, global filter and sort functions in the worker', async () => {
     const context = { teams: ['red', 'gold'] };
     const ours = workerSetup(registeredColumns, context);
     const main = setup({
@@ -692,7 +693,7 @@ describe('registered functions in the worker (v8)', () => {
   });
 
   it('runs functions with undeclared fields on the main thread and says why', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const ours = workerSetup([
       { accessorKey: 'name', filterFn: filterBy('notBlue') },
       { accessorKey: 'team' },
@@ -710,7 +711,7 @@ describe('registered functions in the worker (v8)', () => {
   });
 
   it('falls back to the main thread for inline functions and says why once', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const ours = workerSetup([
       { accessorKey: 'name' },
       { accessorKey: 'team' },

@@ -116,3 +116,29 @@ export function createEngineRowModelBuilder<TData, TRow extends RowLike>(
     return model;
   };
 }
+
+/**
+ * A core row model that can move to another engine. A table asks for its row model once and keeps
+ * it, so a table that outlives its engine would go on showing the rows of the old one.
+ */
+export class RowModelSource<TTable, TModel> {
+  private create: ((table: TTable) => () => TModel) | undefined;
+
+  /** Sets the row model to read from now on. */
+  set(create: (table: TTable) => () => TModel): void {
+    this.create = create;
+  }
+
+  readonly rowModel = (table: TTable): (() => TModel) => {
+    let current: ((table: TTable) => () => TModel) | undefined;
+    let read: (() => TModel) | undefined;
+    return () => {
+      if (!this.create) throw new GridEngineError('INVALID_STATE', 'No row model has been set.');
+      if (!read || current !== this.create) {
+        current = this.create;
+        read = this.create(table);
+      }
+      return read();
+    };
+  };
+}

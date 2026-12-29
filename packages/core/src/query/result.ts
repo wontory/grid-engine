@@ -17,10 +17,6 @@ export interface PlaceholderNode {
 
 export type OutputEntry<TData> = RowRecord<TData> | GroupNode | DetailNode | PlaceholderNode;
 
-export function entryId<TData>(entry: OutputEntry<TData>): RowId {
-  return entry.id;
-}
-
 /**
  * Read-only view over the visible rows. Implementations never mutate their arrays after creation,
  * which is what makes a snapshot consistent while new results are produced.
@@ -34,6 +30,11 @@ export interface ResultView<TData> {
   readonly rootCount: number;
   /** Absolute offset of the page inside the full result. */
   readonly offset: number;
+  /**
+   * Shared by views whose rows are in the same order (record swaps and page changes keep it), so
+   * an unchanged order is recognized without comparing every row.
+   */
+  readonly layout: object;
   entryAt(index: number): OutputEntry<TData> | undefined;
   depthAt(index: number): number;
   /** Page-relative index of a row, or `-1`. */
@@ -52,10 +53,6 @@ export class ArrayResultView<TData> implements ResultView<TData> {
     readonly rootCount: number,
     readonly offset: number,
     private readonly end: number,
-    /**
-     * Shared by views whose rows are in the same order (record swaps and page changes keep it), so
-     * an unchanged order is recognized without comparing every row.
-     */
     readonly layout: object = {},
   ) {}
 

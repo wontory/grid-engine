@@ -17,7 +17,7 @@ import {
 } from './columns';
 import type { ColumnDefLike } from './columns';
 import type { EngineExtension, EngineExtensionContext } from './extension';
-import { identityKey, isFilterFnLike, isSortFnLike, valueKey, warnOnce } from './fns';
+import { identityKey, isFilterFnLike, isSortFnLike, noop, valueKey, warnOnce } from './fns';
 import type { FilterFnLike } from './fns';
 import { FILTER_OPERATORS } from './state';
 import type { TableStateLike } from './state';
@@ -102,8 +102,6 @@ function readNothing(): undefined {
   return undefined;
 }
 
-function noop(): void {}
-
 function fnName(option: unknown, fn: object): string {
   return typeof option === 'string' ? option : `fn#${identityKey(fn)}`;
 }
@@ -113,7 +111,7 @@ function fallback(
   key: string,
   registered: boolean,
   what: string,
-) {
+): void {
   if (!functions.hasWorker) return;
   warnOnce(
     key,

@@ -5,6 +5,7 @@ import type { EngineContext } from '../engine/context';
 import { GridEngineError } from '../errors';
 import type { ColumnId, NamedComparator, RowId, SortRule, WorkerFunctionSpec } from '../types';
 import {
+  ASCENDING,
   compareAlphanumeric,
   compareBasic,
   compareDatetime,
@@ -56,6 +57,7 @@ function builtInName(compare: Comparator): SerializableSortingFn | undefined {
   return undefined;
 }
 
+/** Resolves the comparator and nil placement of every rule. `sampleIds` serve `'auto'` columns. */
 export function compileSort<TData>(
   ctx: EngineContext<TData>,
   rules: readonly SortRule[],
@@ -119,7 +121,6 @@ export function compileSort<TData>(
   };
 }
 
-const ASCENDING = Object.freeze({ desc: false });
 const DESCENDING = Object.freeze({ desc: true });
 
 /** A direction-handling comparator for one direction; its result is final (see `compareWithNil`). */
@@ -131,6 +132,7 @@ function directionalComparator(named: NamedComparator, desc: boolean): Comparato
     : (a, b) => named.compare(a, b, context);
 }
 
+/** Compares two values by a rule: nil placement first, then the comparator in its direction. */
 export function compareWithNil<TData>(rule: CompiledRule<TData>, a: unknown, b: unknown): number {
   const aNil = rule.isNil(a);
   const bNil = rule.isNil(b);
@@ -143,6 +145,7 @@ export function compareWithNil<TData>(rule: CompiledRule<TData>, a: unknown, b: 
   return rule.desc && rule.named?.handlesDirection !== true ? -result : result;
 }
 
+/** True when an update of `fields` can change the order. */
 export function sortTouched<TData>(
   sort: CompiledSort<TData>,
   columns: ColumnRegistry<TData>,
@@ -296,6 +299,7 @@ function keyComparator<TData>(
       return (i, j) => {
         const a = values[i] ?? Number.NaN;
         const b = values[j] ?? Number.NaN;
+        // Only NaN (nil) differs from itself; this runs per comparison, so no calls here.
         if (a !== a || b !== b) {
           if (a !== a && b !== b) return 0;
           return (a !== a ? 1 : -1) * nilSign;

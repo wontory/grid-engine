@@ -151,7 +151,7 @@ describe('regressions', () => {
 
   it('rolls back a failed replace without diff', () => {
     const engine = createGridEngine<{ id: number }>({ data: [{ id: 1 }, { id: 2 }] });
-    expect(() => engine.data.replace([{ id: 3 }, { id: 3 }], { diff: false })).toThrowError(
+    expect(() => engine.data.replace([{ id: 3 }, { id: 3 }], { diff: false })).toThrow(
       expect.toSatisfy((error) => isGridEngineError(error, 'DUPLICATE_ID')),
     );
     expect(engine.data.size).toBe(2);
@@ -210,7 +210,10 @@ describe('regressions', () => {
   });
 
   it('moves a row to its new parent on replace', () => {
-    type Node = { id: number; parentId: number | null };
+    interface Node {
+      id: number;
+      parentId: number | null;
+    }
     const engine = createGridEngine<Node>({
       data: [
         { id: 1, parentId: null },
@@ -282,7 +285,10 @@ describe('regressions', () => {
   });
 
   it('keeps Date columns on the main thread', async () => {
-    type Event = { id: number; at: Date };
+    interface Event {
+      id: number;
+      at: Date;
+    }
     const data: Event[] = Array.from({ length: 200 }, (_, i) => ({
       id: i,
       at: new Date(2020, 0, 1 + i),

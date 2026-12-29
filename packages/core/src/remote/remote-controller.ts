@@ -1,4 +1,6 @@
 import { LruCache } from '../cache/lru';
+import type { ChangeSet } from '../data/changes';
+import type { RowRecord } from '../data/record';
 import type { RowStore } from '../data/store';
 import type { Metrics } from '../engine/metrics';
 import { cancelledError, GridEngineError, isAbortLike } from '../errors';
@@ -68,7 +70,6 @@ export interface QuerySplit<TData> {
   remote: RemoteQuery;
   remoteKey: string;
   local: NormalizedQuery<TData>;
-  stages: ReadonlySet<RemoteStage>;
 }
 
 interface Flight {
@@ -76,6 +77,13 @@ interface Flight {
   controller: AbortController;
   requestId: string;
   promise: Promise<void>;
+}
+
+/** Loaded rows of range mode. Replaced as a whole, so views that hold a block never change. */
+interface Block<TData> {
+  readonly ids: readonly RowId[];
+  /** The rows by position; `undefined` once a row was deleted. */
+  readonly records: readonly (RowRecord<TData> | undefined)[];
 }
 
 interface CachedResult<TData> {
@@ -97,13 +105,15 @@ export class RemoteController<TData> {
   totalCount: number | undefined;
   aggregates: ReadonlyMap<string, Readonly<Record<ColumnId, unknown>>> | undefined;
 
-  // Range mode
+  // The fields below are used in range mode only.
   private rangeKey: string | undefined;
   private rangeQuery: RemoteQuery | undefined;
-  private readonly blocks = new Map<number, RowId[]>();
+  private readonly blocks = new Map<number, Block<TData>>();
   private readonly blockFlights = new Map<number, Flight>();
-  private readonly placeholders = new Map<number, PlaceholderNode>();
-  rangeVersion = 0;
+  /** Shared with the views; replaced (never cleared) when the rows are dropped. */
+  private placeholders = new Map<number, PlaceholderNode>();
+  /** Replaced whenever the sequence of row ids changes (see `ResultView.layout`). */
+  private layout: object = {};
 
   constructor(
     private readonly host: RemoteHost<TData>,
@@ -123,16 +133,18 @@ export class RemoteController<TData> {
 
   /** Splits a query into the part sent to the data source and the part processed locally. */
   split(query: NormalizedQuery<TData>): QuerySplit<TData> {
-    const caps = this.capabilities;
+    const { capabilities } = this;
     const overrides = query.remoteOverrides;
     const range = this.mode === 'range';
     const wants = (stage: RemoteStage, capable: boolean | undefined) =>
       overrides[stage] ?? (range ? true : Boolean(capable));
     const stages = new Set<RemoteStage>();
-    if (wants('filtering', caps.filtering) && query.filters.length > 0) stages.add('filtering');
-    if (wants('globalFilter', caps.globalFilter) && query.globalFilter) stages.add('globalFilter');
-    if (wants('sorting', caps.sorting) && query.sorting.length > 0) stages.add('sorting');
-    if (wants('aggregation', caps.aggregation) && query.grouping.length > 0)
+    if (wants('filtering', capabilities.filtering) && query.filters.length > 0)
+      stages.add('filtering');
+    if (wants('globalFilter', capabilities.globalFilter) && query.globalFilter)
+      stages.add('globalFilter');
+    if (wants('sorting', capabilities.sorting) && query.sorting.length > 0) stages.add('sorting');
+    if (wants('aggregation', capabilities.aggregation) && query.grouping.length > 0)
       stages.add('aggregation');
     // Remote pagination is only correct when nothing that changes membership or order runs locally.
     const localFilter =
@@ -143,7 +155,7 @@ export class RemoteController<TData> {
     if (
       !range &&
       query.pagination &&
-      wants('pagination', caps.pagination) &&
+      wants('pagination', capabilities.pagination) &&
       !localFilter &&
       !localSort &&
       query.grouping.length === 0
@@ -168,14 +180,14 @@ export class RemoteController<TData> {
       sorting: stages.has('sorting') ? [] : raw.sorting,
       pagination: stages.has('pagination') ? undefined : raw.pagination,
     };
-    return { remote, remoteKey: stableSignature(remote), local: normalizeQuery(localRaw), stages };
+    return { remote, remoteKey: stableSignature(remote), local: normalizeQuery(localRaw) };
   }
 
-  /** `'all'` mode: makes sure the data for `split` is loaded. Returns true when data was applied synchronously. */
-  sync(split: QuerySplit<TData>): boolean {
+  /** Makes sure the data for `split` is loaded, from the cache when it is fresh. */
+  sync(split: QuerySplit<TData>): void {
     if (this.mode === 'range') {
       this.syncRange(split);
-      return false;
+      return;
     }
     if (split.remoteKey === this.loadedKey && this.isFresh(split.remoteKey)) {
       // Back to the data already shown: a request for another query still in flight is obsolete.
@@ -184,7 +196,7 @@ export class RemoteController<TData> {
         this.generation++;
         this.host.onStatus(this.loading);
       }
-      return false;
+      return;
     }
     const cached = this.cache.peek(split.remoteKey);
     if (cached && this.isFresh(split.remoteKey)) {
@@ -193,11 +205,11 @@ export class RemoteController<TData> {
       this.generation++;
       this.apply(split.remoteKey, cached.result);
       this.host.onStatus(this.loading);
-      return true;
+      return;
     }
     if (this.flight?.key === split.remoteKey) {
       this.host.metrics.data.remote.deduped++;
-      return false;
+      return;
     }
     this.cancelFlight();
     this.generation++;
@@ -230,10 +242,9 @@ export class RemoteController<TData> {
       });
     this.flight = { key: split.remoteKey, controller, requestId, promise };
     this.host.onStatus(true);
-    return false;
   }
 
-  /** Waits for the current request, if any. */
+  /** Waits until no request is in flight, including those started meanwhile. */
   async whenIdle(): Promise<void> {
     while (this.flight || this.blockFlights.size > 0) {
       await Promise.all([
@@ -241,13 +252,6 @@ export class RemoteController<TData> {
         ...[...this.blockFlights.values()].map((flight) => flight.promise),
       ]);
     }
-  }
-
-  /** Drops cached results so the next sync refetches. */
-  invalidate(): void {
-    this.cache.clear();
-    this.loadedKey = undefined;
-    if (this.mode === 'range') this.resetBlocks();
   }
 
   destroy(): void {
@@ -277,31 +281,39 @@ export class RemoteController<TData> {
     }
   }
 
+  /** The loaded rows as they are now. Costs one map entry per loaded block, not per row. */
   view(): ResultView<TData> {
-    return new RangeResultView(this);
+    return new RangeResultView(
+      new Map(this.blocks),
+      this.blockSize,
+      this.totalCount ?? 0,
+      this.placeholders,
+      this.layout,
+    );
   }
 
-  entryAt(index: number): OutputEntry<TData> | undefined {
-    if (this.totalCount === undefined || index < 0 || index >= this.totalCount) return undefined;
-    const size = this.blockSize;
-    const ids = this.blocks.get(Math.floor(index / size));
-    const id = ids?.[index % size];
-    const record = id === undefined ? undefined : this.host.store.get(id);
-    if (record) return record;
-    let placeholder = this.placeholders.get(index);
-    if (!placeholder) {
-      placeholder = { kind: 'placeholder', id: `__placeholder__:${index}`, index };
-      this.placeholders.set(index, placeholder);
+  /** Takes over the new records of loaded rows after a commit. */
+  applyChanges(changes: ChangeSet<TData>): void {
+    const everything = changes.reset || changes.reordered;
+    const touched = (id: RowId) =>
+      changes.updated.has(id) || changes.inserted.has(id) || changes.deleted.has(id);
+    for (const [index, block] of this.blocks) {
+      if (!everything && !block.ids.some(touched)) continue;
+      const next = this.blockOf(block.ids);
+      // A row that was deleted (or came back) turns into a placeholder (or out of one).
+      if (
+        next.records.some(
+          (record, i) => (record === undefined) !== (block.records[i] === undefined),
+        )
+      )
+        this.layout = {};
+      // Keeps the position in the map, which is the eviction order.
+      this.blocks.set(index, next);
     }
-    return placeholder;
   }
 
-  indexOf(id: RowId): number {
-    for (const [block, ids] of this.blocks) {
-      const at = ids.indexOf(id);
-      if (at !== -1) return block * this.blockSize + at;
-    }
-    return -1;
+  private blockOf(ids: readonly RowId[]): Block<TData> {
+    return { ids, records: ids.map((id) => this.host.store.get(id)) };
   }
 
   private syncRange(split: QuerySplit<TData>): void {
@@ -319,20 +331,20 @@ export class RemoteController<TData> {
       this.options.dataSource.cancel?.(flight.requestId);
     }
     this.blockFlights.clear();
-    const evicted = [...this.blocks.values()].flat();
+    const evicted = [...this.blocks.values()].flatMap((block) => block.ids);
     this.blocks.clear();
-    this.placeholders.clear();
+    this.placeholders = new Map();
+    this.layout = {};
     this.totalCount = undefined;
     if (evicted.length > 0) this.host.mergeRows([], evicted, 0);
-    this.rangeVersion++;
   }
 
   private loadBlock(block: number): void {
     if (!this.rangeQuery || this.blocks.has(block) || this.blockFlights.has(block)) {
-      const ids = this.blocks.get(block);
-      if (ids !== undefined) {
+      const loaded = this.blocks.get(block);
+      if (loaded !== undefined) {
         this.blocks.delete(block);
-        this.blocks.set(block, ids);
+        this.blocks.set(block, loaded);
       }
       return;
     }
@@ -358,10 +370,11 @@ export class RemoteController<TData> {
         else if (result.rows.length < size) this.totalCount = range.start + result.rows.length;
         else this.totalCount = Math.max(this.totalCount ?? 0, range.end + size);
         const ids = result.rows.map((row, i) => this.host.getRowId(row, range.start + i));
-        this.blocks.set(block, ids);
+        this.blocks.set(block, this.blockOf(ids));
+        this.layout = {};
         const evicted = this.evictBlocks(block);
+        // The commit this makes fills in the records of the new rows (`applyChanges`).
         this.host.mergeRows(result.rows, evicted, range.start);
-        this.rangeVersion++;
         this.host.onStatus(this.loading);
         this.host.onLoaded();
       })
@@ -387,18 +400,18 @@ export class RemoteController<TData> {
     while (this.blocks.size > max) {
       const oldest = this.blocks.entries().next().value;
       if (oldest === undefined) break;
-      const [block, ids] = oldest;
-      this.blocks.delete(block);
-      if (block === keep) {
-        this.blocks.set(block, ids);
+      const [index, block] = oldest;
+      this.blocks.delete(index);
+      if (index === keep) {
+        this.blocks.set(index, block);
         continue;
       }
-      evicted.push(...ids);
+      for (const id of block.ids) evicted.push(id);
     }
     if (evicted.length === 0) return evicted;
     // Rows can shift between fetches, so an id may also belong to a block that stays loaded.
     const kept = new Set<RowId>();
-    for (const ids of this.blocks.values()) for (const id of ids) kept.add(id);
+    for (const block of this.blocks.values()) for (const id of block.ids) kept.add(id);
     return evicted.filter((id) => !kept.has(id));
   }
 
@@ -433,27 +446,40 @@ export class RemoteController<TData> {
   }
 }
 
-class RangeResultView<TData> implements ResultView<TData> {
-  constructor(private readonly remote: RemoteController<TData>) {}
+/**
+ * Rows of range mode at one moment. Rows that are not loaded read as placeholders, created only for
+ * the indexes that are asked for.
+ */
+export class RangeResultView<TData> implements ResultView<TData> {
+  readonly offset = 0;
 
-  get count(): number {
-    return this.remote.totalCount ?? 0;
-  }
+  constructor(
+    private readonly blocks: ReadonlyMap<number, Block<TData>>,
+    private readonly blockSize: number,
+    readonly count: number,
+    private readonly placeholders: Map<number, PlaceholderNode>,
+    readonly layout: object,
+  ) {}
 
   get totalCount(): number {
-    return this.remote.totalCount ?? 0;
+    return this.count;
   }
 
   get rootCount(): number {
-    return this.remote.totalCount ?? 0;
-  }
-
-  get offset(): number {
-    return 0;
+    return this.count;
   }
 
   entryAt(index: number): OutputEntry<TData> | undefined {
-    return this.remote.entryAt(index);
+    if (index < 0 || index >= this.count) return undefined;
+    const block = this.blocks.get(Math.floor(index / this.blockSize));
+    const record = block?.records[index % this.blockSize];
+    if (record) return record;
+    let placeholder = this.placeholders.get(index);
+    if (!placeholder) {
+      placeholder = { kind: 'placeholder', id: `__placeholder__:${index}`, index };
+      this.placeholders.set(index, placeholder);
+    }
+    return placeholder;
   }
 
   depthAt(): number {
@@ -461,10 +487,14 @@ class RangeResultView<TData> implements ResultView<TData> {
   }
 
   indexOf(id: RowId): number {
-    return this.remote.indexOf(id);
+    for (const [index, block] of this.blocks) {
+      const at = block.ids.indexOf(id);
+      if (at !== -1) return index * this.blockSize + at;
+    }
+    return -1;
   }
 
   absoluteIndexOf(id: RowId): number {
-    return this.remote.indexOf(id);
+    return this.indexOf(id);
   }
 }

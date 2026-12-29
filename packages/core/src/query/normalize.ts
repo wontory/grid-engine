@@ -53,6 +53,10 @@ export interface NormalizedQuery<TData> {
 
 const EMPTY_EXPANDED: ExpandedState = Object.freeze({});
 
+/**
+ * Fills in defaults, drops filters that restrict nothing and derives the cache keys of every stage.
+ * Filters are ordered by column, so their order in the query does not matter.
+ */
 export function normalizeQuery<TData>(query: EngineQuery<TData> = {}): NormalizedQuery<TData> {
   const filters: NormalizedFilter[] = [];
   for (const filter of query.filters ?? []) {
@@ -126,6 +130,7 @@ export function normalizeQuery<TData>(query: EngineQuery<TData> = {}): Normalize
   };
 }
 
+/** The serializable part of a query; filters without an operator get the inferred one. */
 export function toRemoteQuery<TData>(query: NormalizedQuery<TData>): RemoteQuery {
   return {
     filters: query.filters.map((filter): ColumnFilter => ({

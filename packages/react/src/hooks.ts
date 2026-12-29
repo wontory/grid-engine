@@ -9,9 +9,9 @@ import type {
   RowId,
   RowView,
 } from '@grid-engine/core';
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
-const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
 
 /**
  * Creates an engine once for the component's lifetime. Unmounting does not destroy it unless
@@ -61,8 +61,12 @@ export function useEngineRow<TData>(
   engine: GridEngine<TData>,
   rowId: RowId,
 ): RowView<TData> | undefined {
+  const subscribe = useCallback(
+    (listener: () => void) => engine.access.rows.subscribe(rowId, listener),
+    [engine, rowId],
+  );
   return useSyncExternalStore(
-    (listener) => engine.access.rows.subscribe(rowId, listener),
+    subscribe,
     () => engine.access.rows.getById(rowId),
     () => engine.access.rows.getById(rowId),
   );
@@ -86,8 +90,12 @@ export function useEngineCell<TData>(
   rowId: RowId,
   columnId: ColumnId,
 ): unknown {
+  const subscribe = useCallback(
+    (listener: () => void) => engine.access.cells.subscribe(rowId, columnId, listener),
+    [engine, rowId, columnId],
+  );
   return useSyncExternalStore(
-    (listener) => engine.access.cells.subscribe(rowId, columnId, listener),
+    subscribe,
     () => engine.access.cells.getValue(rowId, columnId),
     () => engine.access.cells.getValue(rowId, columnId),
   );
@@ -98,15 +106,15 @@ export function useEngineQueryState<TData>(engine: GridEngine<TData>): QueryStat
   return useSyncExternalStore(engine.subscribe, engine.query.getState, engine.query.getState);
 }
 
-/** Applies a query whenever its content changes (compared structurally). */
+/** Applies a query whenever its content (compared structurally) or the engine changes. */
 export function useEngineQuery<TData>(engine: GridEngine<TData>, query: EngineQuery<TData>): void {
-  const last = useRef<string | null>(null);
+  const last = useRef<{ engine: GridEngine<TData>; key: string } | null>(null);
   useIsomorphicLayoutEffect(() => {
     const key = JSON.stringify(query, (_key, value: unknown) =>
       typeof value === 'function' ? `fn:${String(value)}` : value,
     );
-    if (key === last.current) return;
-    last.current = key;
+    if (last.current?.engine === engine && last.current.key === key) return;
+    last.current = { engine, key };
     engine.query.set(query);
   });
 }

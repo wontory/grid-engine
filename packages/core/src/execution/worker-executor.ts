@@ -6,6 +6,7 @@ import type { CompiledFilter, FilterPart } from '../query/filter-stage';
 import type { NormalizedQuery } from '../query/normalize';
 import type { CompiledSort } from '../query/sort-stage';
 import type { RowId } from '../types';
+import { readField } from '../utils/object';
 import { now } from '../utils/yield';
 import { FIELD_PREFIX, isFromWorkerMessage } from './protocol';
 import type {
@@ -241,8 +242,8 @@ export class WorkerExecutor<TData> {
     }
     const patches: SlotPatch[] = [];
     for (const id of changes.deleted.keys()) {
-      const slot = this.slotOf(id, true);
-      if (slot !== -1) patches.push({ slot, alive: false, root: false, values: {} });
+      const slot = this.deletedSlots.get(id);
+      if (slot !== undefined) patches.push({ slot, alive: false, root: false, values: {} });
     }
     const touched = new Set<RowId>([...changes.inserted, ...changes.updated.keys()]);
     for (const id of touched) {
@@ -301,11 +302,6 @@ export class WorkerExecutor<TData> {
     this.worker.removeEventListener('message', this.onMessage);
     this.worker.removeEventListener('error', this.onError);
     this.worker.terminate?.();
-  }
-
-  private slotOf(id: RowId, deleted: boolean): number {
-    if (!deleted) return this.ctx.store.position(id);
-    return this.deletedSlots.get(id) ?? -1;
   }
 
   /** Must be called before a delete is applied so the replica can clear the slot. */
@@ -470,10 +466,6 @@ export class WorkerExecutor<TData> {
       dataVersion: pending.dataVersion,
     });
   };
-}
-
-function readField(data: unknown, field: string): unknown {
-  return typeof data === 'object' && data !== null ? Reflect.get(data, field) : undefined;
 }
 
 function keepsNull(def: { sortUndefined?: unknown }): boolean {

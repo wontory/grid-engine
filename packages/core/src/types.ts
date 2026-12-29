@@ -111,7 +111,7 @@ export interface EngineColumn<TData = unknown> {
   /** Lets a function or named `sortingFn` run in the worker through the runtime extension. */
   workerSort?: WorkerFunctionSpec;
   /**
-   * Where `null` / `undefined` go when sorting. Defaults to `'last'`. `'first'` / `'last'` hold in
+   * Where `null` / `undefined` go when sorting. Default `'last'`. `'first'` / `'last'` hold in
    * both directions; `'low'` / `'high'` place them like the lowest / highest values (first / last
    * when ascending, flipped with the direction); `false` gives them to the comparator like any
    * other value.
@@ -123,7 +123,7 @@ export interface EngineColumn<TData = unknown> {
    */
   filterFn?: (value: unknown, filterValue: unknown, row: TData) => boolean;
   aggregationFn?: AggregationFn;
-  /** Include this column in the global filter. Defaults to `true` for columns with an accessor. */
+  /** Include this column in the global filter. Default `true`. */
   globalFilter?: boolean;
   size?: number;
   minSize?: number;
@@ -183,7 +183,7 @@ export interface EngineQuery<TData = unknown> {
   /** Emit a detail row after every expanded data row. */
   includeDetailRows?: boolean;
   pagination?: PaginationQuery;
-  /** Columns the consumer needs. Used for remote requests and worker replicas. */
+  /** Columns the consumer needs. Used for remote requests. */
   projection?: readonly ColumnId[];
   /**
    * External state custom functions read. `key` identifies it in cache keys (a new key recomputes
@@ -191,11 +191,11 @@ export interface EngineQuery<TData = unknown> {
    * structured-clone data.
    */
   context?: { key: string; value: unknown };
-  /** How filters behave on tree data. Defaults to `'includeAncestors'`. */
+  /** How filters behave on tree data. Default `'includeAncestors'`. */
   treeFilterMode?: 'includeAncestors' | 'matchedOnly';
   execution?: {
     location?: ExecutionLocation;
-    /** Force stages to run remotely (`true`) or locally (`false`). Defaults to the data source capabilities. */
+    /** Force stages to run remotely (`true`) or locally (`false`). Default the data source's capabilities. */
     remote?: Partial<Record<RemoteStage, boolean>>;
   };
 }

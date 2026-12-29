@@ -1,14 +1,7 @@
 import type { EngineColumn, GridEngine } from '@grid-engine/core';
 import { getCoreRowModel, useReactTable } from '@tanstack/react-table';
-import type { RowData, Table, TableOptions } from '@tanstack/react-table';
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import type { RowData, RowModel, Table, TableOptions } from '@tanstack/react-table';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 
 import { resolvedLeafColumns, toEngineColumns, withEngineAccessors } from '../columns';
 import {
@@ -19,21 +12,22 @@ import {
 import type { EngineTableMode } from '../engine-table';
 import { setupExtensions, withExtensionColumns } from '../extension';
 import type { EngineExtension } from '../extension';
+import type { EngineRowData } from '../markers';
+import { RowModelSource } from '../row-model';
 import type { EngineProcessing } from '../state';
-
-const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
 
 export type UseEngineTableOptions<TData extends RowData> = Omit<
   TableOptions<TData>,
   'data' | 'getCoreRowModel'
 > & {
-  /** Defaults to `'engine'`. */
+  /** Default `'engine'`. */
   mode?: EngineTableMode;
-  /** Compatibility mode only. Defaults to TanStack's `getCoreRowModel()`. */
+  /** Compatibility mode only. Default TanStack's `getCoreRowModel()`. */
   getCoreRowModel?: TableOptions<TData>['getCoreRowModel'];
   /**
-   * Engine mode: stages the engine owns. A stage set to `false` stays with the table, which then
-   * needs its row model for it (e.g. `getSortedRowModel`).
+   * Engine mode: stages the engine owns. Default all except `pagination`. A stage set to `false`
+   * stays with the table, which then needs its row model for it (e.g. `getSortedRowModel`).
    */
   processing?: EngineProcessing;
   /** Engine mode: emit a detail row after every expanded data row. */
@@ -49,7 +43,7 @@ export type UseEngineTableOptions<TData extends RowData> = Omit<
    * Engine mode: same-render consistency for synchronous engines. Table state (and `data`) is
    * applied when the table reads its rows, so with `execution: { mode: 'sync' }` (or a run below
    * the async threshold without a worker) `getRowModel()` reflects new state in the same render.
-   * Engine events it causes are delivered after the render. Defaults to `false`.
+   * Engine events it causes are delivered after the render. Default `false`.
    */
   syncInRender?: boolean;
 };
@@ -81,6 +75,7 @@ class Wiring {
   readSync: (() => void) | undefined;
   /** A result applied while rendering is reported as the version the render started from. */
   alias: { from: number; to: number } | undefined;
+  private engine: object | undefined;
   private columns: unknown;
   private data: unknown;
 
@@ -98,6 +93,13 @@ class Wiring {
     columns: EngineColumn<TData>[],
     data: readonly TData[] | undefined,
   ): void {
+    // A new engine has seen neither the columns nor the data, even when they are the same objects.
+    if (this.engine !== engine) {
+      this.engine = engine;
+      this.columns = undefined;
+      this.data = undefined;
+      this.alias = undefined;
+    }
     if (this.columns !== columns) {
       this.columns = columns;
       engine.access.columns.setColumns(columns);
@@ -181,20 +183,21 @@ export function useEngineTable<TData extends RowData>(
     mode,
     ...(processing ? { processing } : {}),
   });
-  const inRenderCoreRowModel = useMemo(
-    () =>
-      syncInRender
-        ? engineCoreRowModel(engine, { beforeRead: () => wiring.readSync?.() })
-        : undefined,
+  const coreRowModel = useMemo(
+    () => engineCoreRowModel(engine, syncInRender ? { beforeRead: () => wiring.readSync?.() } : {}),
     [engine, syncInRender, wiring],
   );
+  const [rowModels] = useState(
+    () => new RowModelSource<Table<EngineRowData<TData>>, RowModel<EngineRowData<TData>>>(),
+  );
+  rowModels.set(coreRowModel);
   const defaultCoreRowModel = useMemo(() => getCoreRowModel<TData>(), []);
   // oxlint-disable-next-line react/incompatible-library -- TanStack Table v8 is not React Compiler compatible
   const table = useReactTable<TData>({
     getCoreRowModel: rest.getCoreRowModel ?? defaultCoreRowModel,
     ...rest,
     ...engineOptions,
-    ...(inRenderCoreRowModel ? { getCoreRowModel: inRenderCoreRowModel } : {}),
+    ...(mode === 'engine' ? { getCoreRowModel: rowModels.rowModel } : {}),
     columns: tableColumns,
   });
 

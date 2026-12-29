@@ -61,7 +61,7 @@ describe('data management', () => {
         engine.data.insert({ id: 50, name: 'x', age: 1, team: 'red', score: 1 });
         engine.data.update(999, { age: 1 });
       }),
-    ).toThrowError(/No row/);
+    ).toThrow(/No row/);
     expect(engine.data.get(0)?.age).toBe(age);
     expect(engine.data.has(1)).toBe(true);
     expect(engine.data.has(50)).toBe(false);
@@ -70,13 +70,11 @@ describe('data management', () => {
 
   it('rejects duplicate ids and stale versions', () => {
     const engine = createGridEngine<Person>({ data: makePeople(2) });
-    expect(() =>
-      engine.data.insert({ id: 0, name: 'dup', age: 1, team: 'red', score: 1 }),
-    ).toThrowError(expect.toSatisfy((error) => isGridEngineError(error, 'DUPLICATE_ID')));
-    engine.data.update(0, { age: 5 });
-    expect(() => engine.data.update(0, { age: 6 }, { expectedVersion: 1 })).toThrowError(
-      /expected 1/,
+    expect(() => engine.data.insert({ id: 0, name: 'dup', age: 1, team: 'red', score: 1 })).toThrow(
+      expect.toSatisfy((error) => isGridEngineError(error, 'DUPLICATE_ID')),
     );
+    engine.data.update(0, { age: 5 });
+    expect(() => engine.data.update(0, { age: 6 }, { expectedVersion: 1 })).toThrow(/expected 1/);
   });
 
   it('replaces with a keyed diff and keeps unchanged identity', () => {
@@ -107,7 +105,7 @@ describe('data management', () => {
     const engine = createGridEngine<Person>({ data: makePeople(3), memory: { maxRows: 4 } });
     expect(() =>
       engine.data.insert(makePeople(2, 9).map((person, i) => ({ ...person, id: 100 + i }))),
-    ).toThrowError(/maxRows/);
+    ).toThrow(/maxRows/);
   });
 
   it('throws after destroy', () => {
@@ -115,6 +113,17 @@ describe('data management', () => {
     engine.destroy();
     expect(engine.isDestroyed).toBe(true);
     const person = defined(makePeople(1)[0]);
-    expect(() => engine.data.insert(person)).toThrowError(/destroyed/);
+    expect(() => engine.data.insert(person)).toThrow(/destroyed/);
+  });
+
+  it('deletes a parent with hundreds of thousands of children', () => {
+    const children = Array.from({ length: 200_000 }, (_, i) => ({ id: i + 1, parentId: 0 }));
+    const engine = createGridEngine<{ id: number; parentId: number | null }>({
+      data: [{ id: 0, parentId: null }, ...children],
+      tree: { getParentId: (row) => row.parentId },
+    });
+    expect(engine.data.size).toBe(200_001);
+    engine.data.delete(0);
+    expect(engine.data.size).toBe(0);
   });
 });

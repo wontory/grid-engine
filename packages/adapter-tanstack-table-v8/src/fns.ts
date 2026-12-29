@@ -7,8 +7,8 @@ export type FilterFnLike = ((
 ) => unknown) & { resolveFilterValue?: (value: unknown) => unknown };
 
 /**
- * A TanStack sort function (`SortFn`), as far as the adapter calls it. With `handlesDirection`, it
- * receives the direction and its result is final (see the README, "Escape hatches").
+ * A TanStack sort function (`SortingFn`), as far as the adapter calls it. With `handlesDirection`, it
+ * receives the direction and its result is final (see "Sorts that handle the direction" in the guide).
  */
 export type SortFnLike = ((
   rowA: unknown,
@@ -63,3 +63,5 @@ export function warnOnce(key: string, message: string): void {
   warned.add(key);
   console.warn(`[grid-engine] ${message}`);
 }
+
+export function noop(): void {}

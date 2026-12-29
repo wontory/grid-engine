@@ -4,7 +4,7 @@ import type { RowRecord } from '../data/record';
 import type { EngineContext } from '../engine/context';
 import type { ColumnId, RowId } from '../types';
 import { mergeSorted, without } from '../utils/search';
-import { now } from '../utils/yield';
+import { drain, now } from '../utils/yield';
 import {
   CHUNK_SIZE,
   compileFilter,
@@ -106,22 +106,6 @@ export class QueryPipeline<TData> {
     });
   }
 
-  get cacheStats(): {
-    entries: number;
-    cost: number;
-    hits: number;
-    misses: number;
-    evictions: number;
-  } {
-    return {
-      entries: this.cache.size,
-      cost: this.cache.cost,
-      hits: this.cache.hits,
-      misses: this.cache.misses,
-      evictions: this.cache.evictions,
-    };
-  }
-
   clearCache(): void {
     this.cache.clear();
     this.ctx.metrics.data.cache.invalidations++;
@@ -157,7 +141,7 @@ export class QueryPipeline<TData> {
    */
   *compute(
     query: NormalizedQuery<TData>,
-    pre?: PrecomputedStages<TData>,
+    precomputed?: PrecomputedStages<TData>,
   ): Generator<void, PipelineState<TData>> {
     const { ctx } = this;
     const previous = this.state;
@@ -165,7 +149,7 @@ export class QueryPipeline<TData> {
     const strategy: string[] = [];
     // Data version the result will reflect. Changes committed while this runs (time-sliced or in a
     // worker) are applied afterwards with `applyChanges`.
-    const baseVersion = pre?.dataVersion ?? ctx.versions.data;
+    const baseVersion = precomputed?.dataVersion ?? ctx.versions.data;
     const consistent = () => ctx.versions.data === baseVersion;
     const prune = (ids: readonly RowId[]): readonly RowId[] =>
       consistent() ? ids : ids.filter((id) => ctx.store.has(id));
@@ -191,25 +175,25 @@ export class QueryPipeline<TData> {
 
     ctx.metrics.data.queries.full++;
     const filter = compileFilter(query, ctx.columns);
-    const t0 = now();
+    const filterStart = now();
     let filtered: FilterResult;
     const filterEntry = this.validEntry(`f:${query.filterKey}`);
     if (filterEntry) {
       filtered = { ids: filterEntry.ids, visible: filterEntry.visible };
       strategy.push('filter:cache');
       ctx.metrics.data.queries.cacheHits++;
-    } else if (pre?.filtered) {
-      const ids = pre.residual
-        ? yield* keepMatching(ctx, pre.filtered, pre.residual)
-        : pre.filtered;
+    } else if (precomputed?.filtered) {
+      const ids = precomputed.residual
+        ? yield* keepMatching(ctx, precomputed.filtered, precomputed.residual)
+        : precomputed.filtered;
       filtered = { ids, visible: null };
-      strategy.push(pre.residual ? 'filter:worker+main' : 'filter:worker');
+      strategy.push(precomputed.residual ? 'filter:worker+main' : 'filter:worker');
     } else if (
       previous &&
       previous.dataVersion === ctx.versions.data &&
       !ctx.store.hasTree &&
       !previous.filter.empty &&
-      isNarrowing(previous.query, query)
+      isNarrowing(previous.query, query, ctx.columns)
     ) {
       filtered = narrowFilter(ctx, filter, previous.filtered);
       strategy.push('filter:narrow');
@@ -223,7 +207,7 @@ export class QueryPipeline<TData> {
       this.store(`f:${query.filterKey}`, filtered.ids, filtered.visible, filter.deps);
     }
     filtered = { ids: prune(filtered.ids), visible: filtered.visible };
-    const t1 = now();
+    const sortStart = now();
 
     const sort = compileSort(ctx, query.sorting, filtered.ids);
     let sorted: readonly RowId[];
@@ -235,15 +219,15 @@ export class QueryPipeline<TData> {
       strategy.push('sort:cache');
       ctx.metrics.data.queries.cacheHits++;
     } else if (
-      pre?.sorted &&
-      (pre.sortedWith === undefined ||
-        sort.rules.every((rule, i) => rule.builtIn === pre.sortedWith?.[i]))
+      precomputed?.sorted &&
+      (precomputed.sortedWith === undefined ||
+        sort.rules.every((rule, i) => rule.builtIn === precomputed.sortedWith?.[i]))
     ) {
-      if (pre.residual) {
+      if (precomputed.residual) {
         const kept = new Set(filtered.ids);
-        sorted = pre.sorted.filter((id) => kept.has(id));
+        sorted = precomputed.sorted.filter((id) => kept.has(id));
       } else {
-        sorted = pre.sorted;
+        sorted = precomputed.sorted;
       }
       strategy.push('sort:worker');
     } else {
@@ -255,7 +239,7 @@ export class QueryPipeline<TData> {
       this.store(`s:${query.sortKey}`, sorted, null, unionDeps(filter.deps, sort.deps));
     }
     sorted = prune(sorted);
-    const t2 = now();
+    const groupStart = now();
 
     const groups =
       query.grouping.length > 0
@@ -270,7 +254,7 @@ export class QueryPipeline<TData> {
         : null;
     if (groups) strategy.push(`group:${groups.roots.length}`);
     const groupsVersion = ctx.versions.data;
-    const t3 = now();
+    const groupEnd = now();
 
     this.childCache = new Map();
     const view = this.flatten(query, sort, filtered, sorted, groups);
@@ -288,7 +272,11 @@ export class QueryPipeline<TData> {
         groupsVersion,
       },
       started,
-      { filter: t1 - t0, sort: t2 - t1, group: t3 - t2 },
+      {
+        filter: sortStart - filterStart,
+        sort: groupStart - sortStart,
+        group: groupEnd - groupStart,
+      },
     );
   }
 
@@ -306,7 +294,7 @@ export class QueryPipeline<TData> {
         : patchFilter(ctx, state.filter, state.filtered, changes);
     if (!filtered) return drain(this.compute(state.query));
 
-    const t0 = now();
+    const sortStart = now();
     const { columns } = ctx;
     const touched = new Set<RowId>();
     for (const id of changes.deleted.keys()) touched.add(id);
@@ -343,7 +331,7 @@ export class QueryPipeline<TData> {
       sorted = mergeSorted(kept, added, (a, b) => state.sort.compareIds(a, b));
       strategy = 'incremental:merge';
     }
-    const t1 = now();
+    const groupStart = now();
 
     const groupsFresh = state.groupsVersion === state.dataVersion;
     const groups =
@@ -360,7 +348,7 @@ export class QueryPipeline<TData> {
             remoteAggregates: ctx.remoteAggregates(),
           })
         : null;
-    const t2 = now();
+    const groupEnd = now();
 
     if (changes.isStructural || touched.size > 0 || ctx.store.hasTree) this.childCache = new Map();
     for (const id of changes.deleted.keys()) this.details.delete(id);
@@ -402,7 +390,7 @@ export class QueryPipeline<TData> {
         groupsVersion: ctx.versions.data,
       },
       started,
-      { filter: t0 - started, sort: t1 - t0, group: t2 - t1 },
+      { filter: sortStart - started, sort: groupStart - sortStart, group: groupEnd - groupStart },
     );
   }
 
@@ -618,12 +606,4 @@ function* keepMatching<TData>(
     if (stop < ids.length) yield;
   }
   return out;
-}
-
-/** Runs a time-sliceable generator to completion synchronously. */
-export function drain<T>(generator: Generator<void, T>): T {
-  for (;;) {
-    const step = generator.next();
-    if (step.done) return step.value;
-  }
 }

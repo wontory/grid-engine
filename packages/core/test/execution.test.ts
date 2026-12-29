@@ -32,6 +32,19 @@ describe('scheduler', () => {
     await expect(tasks[2]?.promise).resolves.toBe(2);
   });
 
+  it('ignores a cancel after the task completed', async () => {
+    const scheduler = new Scheduler();
+    let signal: AbortSignal | undefined;
+    const task = scheduler.schedule((ctx) => {
+      signal = ctx.signal;
+      return 1;
+    });
+    await expect(task.promise).resolves.toBe(1);
+    task.cancel();
+    expect(signal?.aborted).toBe(false);
+    expect(scheduler.stats).toMatchObject({ completed: 1, cancelled: 0 });
+  });
+
   it('time-slices generators and stops on cancel', async () => {
     const scheduler = new Scheduler({ sliceMs: 0 });
     let steps = 0;

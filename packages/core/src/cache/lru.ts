@@ -3,21 +3,15 @@ export interface LruOptions<V> {
   /** Relative cost of an entry; entries are evicted while the total exceeds `maxCost`. */
   cost?: (value: V) => number;
   maxCost?: number;
-  onEvict?: (key: string, value: V) => void;
 }
 
 /** Small LRU map built on insertion-ordered `Map`. */
 export class LruCache<V> {
   private readonly entries = new Map<string, V>();
   private totalCost = 0;
-  private readonly options: LruOptions<V>;
-  hits = 0;
-  misses = 0;
   evictions = 0;
 
-  constructor(options: LruOptions<V>) {
-    this.options = options;
-  }
+  constructor(private readonly options: LruOptions<V>) {}
 
   get size(): number {
     return this.entries.size;
@@ -29,11 +23,7 @@ export class LruCache<V> {
 
   get(key: string): V | undefined {
     const value = this.entries.get(key);
-    if (value === undefined) {
-      this.misses++;
-      return undefined;
-    }
-    this.hits++;
+    if (value === undefined) return undefined;
     this.entries.delete(key);
     this.entries.set(key, value);
     return value;
@@ -67,10 +57,6 @@ export class LruCache<V> {
     this.totalCost = 0;
   }
 
-  keys(): IterableIterator<string> {
-    return this.entries.keys();
-  }
-
   private costOf(value: V): number {
     return this.options.cost ? this.options.cost(value) : 1;
   }
@@ -87,7 +73,6 @@ export class LruCache<V> {
       this.entries.delete(key);
       this.totalCost -= this.costOf(value);
       this.evictions++;
-      this.options.onEvict?.(key, value);
     }
   }
 }

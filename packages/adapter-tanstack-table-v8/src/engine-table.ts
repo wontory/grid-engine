@@ -1,4 +1,5 @@
-import type { ColumnLayout, GridEngine, RowId } from '@grid-engine/core';
+import { GridEngineError } from '@grid-engine/core';
+import type { ColumnLayout, GridEngine } from '@grid-engine/core';
 import { createRow } from '@tanstack/table-core';
 import type { Row, RowData, RowModel, Table } from '@tanstack/table-core';
 
@@ -9,7 +10,7 @@ import type { EngineExtension } from './extension';
 import { getEngineRowView } from './markers';
 import type { EngineRowData } from './markers';
 import { createEngineRowModelBuilder } from './row-model';
-import { createQuerySync, ENGINE_OWNS_ALL } from './state';
+import { createQuerySync, DEFAULT_PROCESSING } from './state';
 import type { EngineProcessing, TableStateLike, ToEngineQueryOptions } from './state';
 
 /**
@@ -52,27 +53,30 @@ function isMutableArray<T>(items: readonly T[]): items is T[] {
 }
 
 function tableRows<T>(items: readonly T[]): T[] {
-  if (!isMutableArray(items)) throw new TypeError('Expected an array of rows.');
+  if (!isMutableArray(items)) {
+    throw new GridEngineError('INVALID_ARGUMENT', 'Expected an array of rows.');
+  }
   return items;
 }
 
-function engineIdOf<TData>(engine: GridEngine<TData>, id: string): RowId | undefined {
-  return engine.data.resolveId(id);
-}
-
-export interface EngineTableOptionsInput {
+export interface EngineTableOptions {
+  /** Default `'engine'`. */
   mode?: EngineTableMode;
   /**
-   * Engine mode: stages the engine owns. A stage set to `false` stays with the table: pass its row
-   * model (e.g. `getSortedRowModel`) and the table processes the engine's result for it.
+   * Engine mode: stages the engine owns. Default all except `pagination`. A stage set
+   * to `false` stays with the table: pass its row model (e.g. `getSortedRowModel`) and the table
+   * processes the engine's result for it.
    */
   processing?: EngineProcessing;
 }
 
+/** @deprecated Use `EngineTableOptions`. */
+export type EngineTableOptionsInput = EngineTableOptions;
+
 /** Table options that connect a v8 table to the engine. Spread them after the consumer's options. */
 export function createEngineTableOptions<TData extends RowData>(
   engine: GridEngine<TData>,
-  input: EngineTableOptionsInput = {},
+  options: EngineTableOptions = {},
 ): {
   data: TData[];
   getCoreRowModel?: (table: Table<EngineRowData<TData>>) => () => RowModel<EngineRowData<TData>>;
@@ -87,7 +91,7 @@ export function createEngineTableOptions<TData extends RowData>(
   rowCount?: number;
 } {
   const getRowId = (row: TData, index: number) => String(engine.getRowId(row, index));
-  if ((input.mode ?? 'engine') === 'compatibility') {
+  if ((options.mode ?? 'engine') === 'compatibility') {
     return {
       data: tableRows(engine.data.getRootData()),
       getRowId,
@@ -96,7 +100,7 @@ export function createEngineTableOptions<TData extends RowData>(
         return children.length > 0 ? tableRows(children) : undefined;
       },
       getRowCanExpand: (row) => {
-        const id = engineIdOf(engine, row.id);
+        const id = engine.data.resolveId(row.id);
         return id !== undefined && engine.expansion.canExpand(id);
       },
     };
@@ -108,14 +112,14 @@ export function createEngineTableOptions<TData extends RowData>(
     getRowCanExpand: (row) => {
       const view = getEngineRowView(row.original);
       if (view) return view.canExpand;
-      const id = engineIdOf(engine, row.id);
+      const id = engine.data.resolveId(row.id);
       return id !== undefined && engine.expansion.canExpand(id);
     },
-    manualFiltering: input.processing?.filtering !== false,
-    manualSorting: input.processing?.sorting !== false,
-    manualGrouping: input.processing?.grouping !== false,
-    manualExpanding: input.processing?.expanding !== false,
-    manualPagination: input.processing?.pagination !== false,
+    manualFiltering: options.processing?.filtering !== false,
+    manualSorting: options.processing?.sorting !== false,
+    manualGrouping: options.processing?.grouping !== false,
+    manualExpanding: options.processing?.expanding !== false,
+    manualPagination: options.processing?.pagination !== false,
     rowCount: engine.access.rows.getTotalCount(),
   };
 }
@@ -144,7 +148,10 @@ export function createTableStateSync<TData>(
   return (state, options = {}) => {
     const mode = options.mode ?? 'engine';
     if (mode === 'engine') {
-      syncQuery(state, { ...options, processing: { ...ENGINE_OWNS_ALL, ...options.processing } });
+      syncQuery(state, {
+        ...options,
+        processing: { ...DEFAULT_PROCESSING, ...options.processing },
+      });
     } else if (state.expanded !== undefined && state.expanded !== lastExpanded) {
       lastExpanded = state.expanded;
       engine.expansion.sync(state.expanded);
@@ -162,7 +169,8 @@ export function createTableStateSync<TData>(
 
 /**
  * Framework-agnostic wiring for v8, which has no state store to subscribe to: call the returned
- * function after every state change (for example from `onStateChange`).
+ * function after every state change (for example from `onStateChange`). In engine mode it also
+ * updates the table's `rowCount`, so call it after engine changes as well when the table pages.
  */
 export function createTableSync<TData extends RowData>(
   engine: GridEngine<TData>,
@@ -187,12 +195,17 @@ export function createTableSync<TData extends RowData>(
     }
   }
   // The table's current columns and options: state for columns it does not have is ignored.
-  return () =>
+  return () => {
     sync(table.getState(), {
       ...syncOptions,
       columns: syncOptions.columns ?? table.options.columns,
       table: table.options,
     });
+    if ((options.mode ?? 'engine') !== 'engine') return;
+    // `rowCount` drives the page count in engine mode; keep it current as results change.
+    const rowCount = engine.access.rows.getTotalCount();
+    if (table.options.rowCount !== rowCount) {
+      table.setOptions((previous) => ({ ...previous, rowCount }));
+    }
+  };
 }
-
-export type { EngineProcessing };

@@ -1,19 +1,19 @@
 export type GridEngineErrorCode =
-  | 'DESTROYED'
-  | 'CANCELLED'
-  | 'STALE'
   | 'BACKPRESSURE'
+  | 'CANCELLED'
   | 'DATA_SOURCE'
-  | 'QUERY'
-  | 'WORKER'
-  | 'LOAD'
-  | 'MUTATION_CONFLICT'
-  | 'NOT_FOUND'
+  | 'DESTROYED'
   | 'DUPLICATE_ID'
-  | 'MEMORY_LIMIT'
   | 'INVALID_ARGUMENT'
   | 'INVALID_STATE'
-  | 'UNSUPPORTED';
+  | 'LOAD'
+  | 'MEMORY_LIMIT'
+  | 'MUTATION_CONFLICT'
+  | 'NOT_FOUND'
+  | 'QUERY'
+  | 'STALE'
+  | 'UNSUPPORTED'
+  | 'WORKER';
 
 /** Every error Grid Engine throws. `code` tells the cases apart. */
 export class GridEngineError extends Error {

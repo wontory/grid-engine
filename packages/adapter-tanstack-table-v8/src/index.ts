@@ -7,6 +7,7 @@ export {
 export type {
   ColumnStateLike,
   EngineTableMode,
+  EngineTableOptions,
   EngineTableOptionsInput,
   TableStateSyncOptions,
 } from './engine-table';

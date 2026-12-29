@@ -39,7 +39,7 @@ function headless(
       notify = callback;
       callback(offset, false);
     },
-    scrollToFn: () => undefined,
+    scrollToFn: () => {},
     overscan: 0,
     ...options,
   });
@@ -77,6 +77,26 @@ describe('TanStack Virtual adapter', () => {
     unbind();
     engine.query.set({});
     expect(virtualizer.options.count).toBe(10);
+  });
+
+  it("keeps the consumer's onChange when bound to rows", () => {
+    const engine = createGridEngine<Row>({ data: data.slice(0, 1000), columns });
+    let changes = 0;
+    const { virtualizer, scrollTo } = headless({ onChange: () => changes++ });
+    const unbind = bindVirtualizer(engine, virtualizer, { type: 'rows' });
+    changes = 0;
+    scrollTo(36 * 100);
+    expect(changes).toBe(1);
+    // Engine changes re-apply the options; the handler still runs once per change.
+    engine.data.update(1, { c0: -1 });
+    engine.data.update(2, { c0: -1 });
+    changes = 0;
+    scrollTo(36 * 200);
+    expect(changes).toBe(1);
+    unbind();
+    changes = 0;
+    scrollTo(36 * 300);
+    expect(changes).toBe(1);
   });
 
   it('uses row ids as keys so measurements follow rows across sorting', () => {

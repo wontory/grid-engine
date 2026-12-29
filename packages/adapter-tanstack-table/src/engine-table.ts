@@ -1,4 +1,4 @@
-import type { ColumnLayout, GridEngine, RowId } from '@grid-engine/core';
+import type { ColumnLayout, GridEngine } from '@grid-engine/core';
 import { constructRow } from '@tanstack/table-core';
 import type { Row, RowData, RowModel, Table, TableFeatures } from '@tanstack/table-core';
 
@@ -9,7 +9,7 @@ import type { EngineExtension } from './extension';
 import { getEngineRowView } from './markers';
 import type { EngineRowData } from './markers';
 import { createEngineRowModelBuilder } from './row-model';
-import { createQuerySync, ENGINE_OWNS_ALL } from './state';
+import { createQuerySync, DEFAULT_PROCESSING } from './state';
 import type { EngineProcessing, TableStateLike, ToEngineQueryOptions } from './state';
 
 /**
@@ -47,19 +47,19 @@ export function engineCoreRowModel<TFeatures extends TableFeatures, TData extend
     );
 }
 
-function engineIdOf<TData>(engine: GridEngine<TData>, id: string): RowId | undefined {
-  return engine.data.resolveId(id);
-}
-
-export interface EngineTableOptionsInput {
+export interface EngineTableOptions {
+  /** Default `'engine'`. */
   mode?: EngineTableMode;
   /**
-   * Engine mode: stages the engine owns (default: all). A stage set to `false` stays with the
+   * Engine mode: stages the engine owns. Default all. A stage set to `false` stays with the
    * table: register its row model (e.g. `sortedRowModel`) and the table processes the engine's
    * result for it.
    */
   processing?: EngineProcessing;
 }
+
+/** @deprecated Use `EngineTableOptions`. */
+export type EngineTableOptionsInput = EngineTableOptions;
 
 /**
  * Table options that connect a table to the engine. Spread them into the table options (after the
@@ -67,7 +67,7 @@ export interface EngineTableOptionsInput {
  */
 export function createEngineTableOptions<TFeatures extends TableFeatures, TData extends RowData>(
   engine: GridEngine<TData>,
-  input: EngineTableOptionsInput = {},
+  options: EngineTableOptions = {},
 ): {
   data: readonly TData[];
   getRowId: (row: TData, index: number) => string;
@@ -81,7 +81,7 @@ export function createEngineTableOptions<TFeatures extends TableFeatures, TData 
   rowCount?: number;
 } {
   const getRowId = (row: TData, index: number) => String(engine.getRowId(row, index));
-  if ((input.mode ?? 'engine') === 'compatibility') {
+  if ((options.mode ?? 'engine') === 'compatibility') {
     return {
       data: engine.data.getRootData(),
       getRowId,
@@ -90,7 +90,7 @@ export function createEngineTableOptions<TFeatures extends TableFeatures, TData 
         return children.length > 0 ? children : undefined;
       },
       getRowCanExpand: (row) => {
-        const id = engineIdOf(engine, row.id);
+        const id = engine.data.resolveId(row.id);
         return id !== undefined && engine.expansion.canExpand(id);
       },
     };
@@ -101,14 +101,14 @@ export function createEngineTableOptions<TFeatures extends TableFeatures, TData 
     getRowCanExpand: (row) => {
       const view = getEngineRowView(row.original);
       if (view) return view.canExpand;
-      const id = engineIdOf(engine, row.id);
+      const id = engine.data.resolveId(row.id);
       return id !== undefined && engine.expansion.canExpand(id);
     },
-    manualFiltering: input.processing?.filtering !== false,
-    manualSorting: input.processing?.sorting !== false,
-    manualGrouping: input.processing?.grouping !== false,
-    manualExpanding: input.processing?.expanding !== false,
-    manualPagination: input.processing?.pagination !== false,
+    manualFiltering: options.processing?.filtering !== false,
+    manualSorting: options.processing?.sorting !== false,
+    manualGrouping: options.processing?.grouping !== false,
+    manualExpanding: options.processing?.expanding !== false,
+    manualPagination: options.processing?.pagination !== false,
     rowCount: engine.access.rows.getTotalCount(),
   };
 }
@@ -139,7 +139,10 @@ export function createTableStateSync<TData>(
   return (state, options = {}) => {
     const mode = options.mode ?? 'engine';
     if (mode === 'engine') {
-      syncQuery(state, { ...options, processing: { ...ENGINE_OWNS_ALL, ...options.processing } });
+      syncQuery(state, {
+        ...options,
+        processing: { ...DEFAULT_PROCESSING, ...options.processing },
+      });
     } else if (state.expanded !== undefined && state.expanded !== lastExpanded) {
       lastExpanded = state.expanded;
       engine.expansion.sync(state.expanded);
@@ -221,5 +224,3 @@ export function connectTableToEngine<TFeatures extends TableFeatures, TData exte
     offEngine();
   };
 }
-
-export type { EngineProcessing };

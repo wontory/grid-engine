@@ -1,6 +1,6 @@
 import type { GridEngine } from '@grid-engine/core';
 
-import { columnIdOf, leafColumns, sourceDefOf } from './columns';
+import { columnIdOf, hasAccessor, leafColumns, sourceDefOf } from './columns';
 import type { ColumnDefLike } from './columns';
 import { createEngineRow, createEngineRowSource } from './engine-row';
 import type { EngineRow, EngineRowSource } from './engine-row';
@@ -98,7 +98,7 @@ export function createTableFunctions<TData>(
     globalFilterOption: () => resolver.globalFilterFn(),
     canGlobalFilter: (columnId) => {
       const def = defs.get(columnId);
-      if (!def || (def.accessorKey === undefined && def.accessorFn === undefined)) return false;
+      if (!def || !hasAccessor(def)) return false;
       return (
         def.enableGlobalFilter !== false &&
         resolver.globalFilterEnabled() &&

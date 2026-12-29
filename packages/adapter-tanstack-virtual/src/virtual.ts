@@ -6,12 +6,15 @@ export type RowSizeEstimate<TData> =
   | number
   | ((row: RowView<TData> | undefined, index: number) => number);
 
-export interface RowVirtualizerInput<TData> {
+export interface RowVirtualizerOptions<TData> {
   /** Row height estimate: a number or a function of the row (detail rows are often taller). */
   estimateSize?: RowSizeEstimate<TData>;
-  /** Extra rows loaded around the visible range in remote range mode. Default: overscan. */
+  /** Extra rows loaded around the visible range in remote range mode. Default `overscan`. */
   prefetch?: number;
 }
+
+/** @deprecated Use `RowVirtualizerOptions`. */
+export type RowVirtualizerInput<TData> = RowVirtualizerOptions<TData>;
 
 /**
  * Options for a row virtualizer: count, stable keys (row ids, so measured heights survive sorting
@@ -19,12 +22,12 @@ export interface RowVirtualizerInput<TData> {
  */
 export function rowVirtualizerOptions<TData, TScrollElement extends Element | Window = Element>(
   engine: GridEngine<TData>,
-  input: RowVirtualizerInput<TData> = {},
+  options: RowVirtualizerOptions<TData> = {},
 ): Pick<
   VirtualizerOptions<TScrollElement, Element>,
   'count' | 'estimateSize' | 'getItemKey' | 'onChange'
 > {
-  const estimate = input.estimateSize ?? 36;
+  const estimate = options.estimateSize ?? 36;
   const { rows } = engine.access;
   return {
     count: rows.getCount(),
@@ -35,7 +38,7 @@ export function rowVirtualizerOptions<TData, TScrollElement extends Element | Wi
     getItemKey: itemKeyFor(engine),
     onChange: (instance) => {
       const { startIndex, endIndex } = instance.range ?? { startIndex: 0, endIndex: -1 };
-      const extra = input.prefetch ?? instance.options.overscan;
+      const extra = options.prefetch ?? instance.options.overscan;
       if (endIndex >= startIndex)
         rows.ensureRange(Math.max(0, startIndex - extra), endIndex + 1 + extra);
     },
@@ -61,10 +64,13 @@ function itemKeyFor<TData>(engine: GridEngine<TData>): (index: number) => string
   return fn;
 }
 
-export interface ColumnVirtualizerInput {
+export interface ColumnVirtualizerOptions {
   /** Region virtualized horizontally. Pinned regions are usually rendered in full. Default `'center'`. */
   region?: PinRegion;
 }
+
+/** @deprecated Use `ColumnVirtualizerOptions`. */
+export type ColumnVirtualizerInput = ColumnVirtualizerOptions;
 
 /**
  * Options for a horizontal virtualizer over one pinning region. For the center region, the pinned
@@ -72,13 +78,13 @@ export interface ColumnVirtualizerInput {
  */
 export function columnVirtualizerOptions<TData, TScrollElement extends Element | Window = Element>(
   engine: GridEngine<TData>,
-  input: ColumnVirtualizerInput = {},
+  options: ColumnVirtualizerOptions = {},
 ): Pick<
   VirtualizerOptions<TScrollElement, Element>,
   'horizontal' | 'count' | 'estimateSize' | 'getItemKey' | 'paddingStart' | 'paddingEnd'
 > {
   const { columns } = engine.access;
-  const region = input.region ?? 'center';
+  const region = options.region ?? 'center';
   const views = columns.getRegion(region).columns;
   return {
     horizontal: true,
@@ -92,22 +98,34 @@ export function columnVirtualizerOptions<TData, TScrollElement extends Element |
 
 /**
  * Keeps a framework-agnostic virtualizer in step with the engine: row count, keys and column sizes.
- * Column size or order changes re-measure. Returns an unsubscribe function.
+ * Column size or order changes re-measure. The virtualizer's own `onChange` keeps running. Returns
+ * an unsubscribe function.
  */
 export function bindVirtualizer<TData, TScrollElement extends Element | Window>(
   engine: GridEngine<TData>,
   virtualizer: Virtualizer<TScrollElement, Element>,
   kind:
-    | { type: 'rows'; input?: RowVirtualizerInput<TData> }
-    | { type: 'columns'; input?: ColumnVirtualizerInput },
+    | { type: 'rows'; input?: RowVirtualizerOptions<TData> }
+    | { type: 'columns'; input?: ColumnVirtualizerOptions },
 ): () => void {
   let columnsVersion = engine.getVersion().columns;
+  let ownOnChange = virtualizer.options.onChange;
+  let boundOnChange: typeof ownOnChange;
   const apply = () => {
-    const derived =
-      kind.type === 'rows'
-        ? rowVirtualizerOptions<TData, TScrollElement>(engine, kind.input)
-        : columnVirtualizerOptions<TData, TScrollElement>(engine, kind.input);
-    virtualizer.setOptions({ ...virtualizer.options, ...derived });
+    const { options } = virtualizer;
+    if (kind.type === 'rows') {
+      const derived = rowVirtualizerOptions<TData, TScrollElement>(engine, kind.input);
+      // The options hold the handler bound last time, unless the consumer has set a new one.
+      if (options.onChange !== boundOnChange) ownOnChange = options.onChange;
+      boundOnChange = (instance, sync) => {
+        derived.onChange?.(instance, sync);
+        ownOnChange?.(instance, sync);
+      };
+      virtualizer.setOptions({ ...options, ...derived, onChange: boundOnChange });
+    } else {
+      const derived = columnVirtualizerOptions<TData, TScrollElement>(engine, kind.input);
+      virtualizer.setOptions({ ...options, ...derived });
+    }
     const version = engine.getVersion().columns;
     if (kind.type === 'columns' && version !== columnsVersion) {
       columnsVersion = version;
@@ -115,7 +133,14 @@ export function bindVirtualizer<TData, TScrollElement extends Element | Window>(
     }
   };
   apply();
-  return engine.subscribe(apply);
+  const unsubscribe = engine.subscribe(apply);
+  return () => {
+    unsubscribe();
+    const { options } = virtualizer;
+    if (boundOnChange && options.onChange === boundOnChange) {
+      virtualizer.setOptions({ ...options, onChange: ownOnChange });
+    }
+  };
 }
 
 export interface VirtualRow<TData> {

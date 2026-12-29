@@ -29,7 +29,7 @@ const items = (): Item[] => [
 
 afterEach(cleanup);
 
-describe('React binding', () => {
+describe('React hooks', () => {
   it('creates an engine once and does not destroy it on unmount', () => {
     let created = 0;
     const { result, rerender, unmount } = renderHook(() =>
@@ -100,6 +100,19 @@ describe('React binding', () => {
     expect(screen.getByTestId('probe').textContent).toBe('2:2');
     rerender(<Probe min={3} />);
     expect(screen.getByTestId('probe').textContent).toBe('1:3');
+  });
+
+  it('applies the query to a new engine when the engine changes', () => {
+    const first = createGridEngine<Item>({ data: items() });
+    const second = createGridEngine<Item>({ data: items() });
+    const { rerender } = renderHook(
+      ({ engine }) =>
+        useEngineQuery(engine, { filters: [{ columnId: 'score', operator: 'gte', value: 2 }] }),
+      { initialProps: { engine: first } },
+    );
+    expect(first.access.rows.getCount()).toBe(2);
+    rerender({ engine: second });
+    expect(second.access.rows.getCount()).toBe(2);
   });
 
   it('shares an engine through context', () => {

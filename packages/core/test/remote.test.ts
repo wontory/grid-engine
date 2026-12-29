@@ -2,24 +2,14 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { compareBasic, createGridEngine } from '../src';
 import type { DataSource, RemoteQuery } from '../src';
-import { defined, makePeople, visibleIds, waitFor } from './helpers';
+import { defined, makePeople, personField, visibleIds, waitFor } from './helpers';
 import type { Person } from './helpers';
 
 const people = makePeople(250, 5);
 
-const personKeys: ReadonlySet<string> = new Set(['id', 'name', 'age', 'team', 'score']);
-
-function isPersonKey(key: string): key is keyof Person {
-  return personKeys.has(key);
-}
-
-function fieldOf(person: Person, columnId: string): unknown {
-  return isPersonKey(columnId) ? person[columnId] : undefined;
-}
-
 function server(
   options: { delay?: number; capabilities?: DataSource<Person>['capabilities'] } = {},
-) {
+): { source: DataSource<Person>; calls: RemoteQuery[] } {
   const calls: RemoteQuery[] = [];
   const source: DataSource<Person> = {
     capabilities: options.capabilities ?? { filtering: true, sorting: true, pagination: true },
@@ -29,11 +19,11 @@ function server(
       if (context.signal.aborted) throw new DOMException('aborted', 'AbortError');
       let rows = people.slice();
       for (const filter of query.filters)
-        rows = rows.filter((person) => fieldOf(person, filter.columnId) === filter.value);
+        rows = rows.filter((person) => personField(person, filter.columnId) === filter.value);
       for (const rule of [...query.sorting].reverse()) {
         rows.sort(
           (a, b) =>
-            compareBasic(fieldOf(a, rule.columnId), fieldOf(b, rule.columnId)) *
+            compareBasic(personField(a, rule.columnId), personField(b, rule.columnId)) *
             (rule.desc ? -1 : 1),
         );
       }
@@ -133,5 +123,59 @@ describe('remote data', () => {
     await engine.execution.whenIdle();
     const ages = engine.access.rows.getRange(0, 50).map((row) => defined(row.data?.age, 'age'));
     expect(ages).toEqual([...ages].sort((a, b) => b - a));
+  });
+
+  it('keeps range snapshots and the order version in step with the rows', async () => {
+    const { source } = server();
+    const engine = createGridEngine<Person>({
+      remote: { dataSource: source, mode: 'range', blockSize: 50, maxBlocks: 2 },
+    });
+    const { rows } = engine.access;
+    await engine.execution.whenIdle();
+    const start = rows.getOrderVersion();
+    const snapshot = engine.getSnapshot();
+    const name = snapshot.getValue(0, 'name');
+
+    engine.data.update(0, { name: 'renamed' });
+    expect(rows.getOrderVersion()).toBe(start);
+    expect(rows.getByIndex(0)?.data?.name).toBe('renamed');
+    expect(snapshot.getValue(0, 'name')).toBe(name);
+
+    engine.data.delete(1);
+    const deleted = rows.getOrderVersion();
+    expect(deleted).not.toBe(start);
+    expect(rows.getByIndex(1)?.kind).toBe('placeholder');
+    expect(snapshot.getIdAt(1)).toBe(1);
+
+    engine.query.set({ sorting: [{ columnId: 'id', desc: true }] });
+    await engine.execution.whenIdle();
+    expect(rows.getIdAt(0)).toBe(249);
+    expect(rows.getOrderVersion()).not.toBe(deleted);
+    expect(snapshot.getIdAt(0)).toBe(0);
+    expect(snapshot.getValue(0, 'name')).toBe(name);
+    expect(snapshot.getIndexById(0)).toBe(0);
+    expect(snapshot.rowCount).toBe(250);
+  });
+
+  it('does not visit unloaded rows to compare the order', async () => {
+    const totalCount = 1_000_000_000;
+    const engine = createGridEngine<{ id: number }>({
+      remote: {
+        mode: 'range',
+        blockSize: 10,
+        dataSource: {
+          fetch: async (_query, { range }) => ({
+            rows: Array.from({ length: 10 }, (_, i) => ({ id: (range?.start ?? 0) + i })),
+            totalCount,
+          }),
+        },
+      },
+    });
+    await engine.execution.whenIdle();
+    const start = engine.access.rows.getOrderVersion();
+    engine.access.rows.ensureRange(500, 510);
+    await engine.execution.whenIdle();
+    expect(engine.access.rows.getIdAt(500)).toBe(500);
+    expect(engine.access.rows.getOrderVersion()).not.toBe(start);
   });
 });

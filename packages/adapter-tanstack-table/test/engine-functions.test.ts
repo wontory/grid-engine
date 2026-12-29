@@ -202,7 +202,7 @@ function reference(
   data: Person[],
   columns: Columns,
   globalFilterFn?: GlobalFilterFn,
-  table: TableInput = {},
+  tableInput: TableInput = {},
 ) {
   const referenceFeatures = {
     ...features(),
@@ -210,7 +210,7 @@ function reference(
     sortedRowModel: createSortedRowModel<Features, Person>(),
   };
   return constructTable<Features, Person>({
-    ...table,
+    ...tableInput,
     features: referenceFeatures,
     data,
     columns: [...columns],
@@ -221,10 +221,10 @@ function reference(
 }
 
 function randomPeople(count: number, seed: number): Person[] {
-  let state = seed;
+  let value = seed;
   const random = () => {
-    state = (state * 16_807) % 2_147_483_647;
-    return state / 2_147_483_647;
+    value = (value * 16_807) % 2_147_483_647;
+    return value / 2_147_483_647;
   };
   const teams = ['red', 'blue', 'green', 'gold'];
   const parts = ['a', 'B', 'z', 'é', '-', '0', '7', '10', '0042', 'Item'];
@@ -363,11 +363,11 @@ describe('engine mode with function filter and sort functions (v9)', () => {
     ];
     const ours = setup({ data, columns, globalFilterFn: nameOrTeam });
     const ref = reference(data, columns, nameOrTeam);
-    const scenarios: Array<{
+    const scenarios: {
       columnFilters: ColumnFiltersState;
       globalFilter: unknown;
       sorting: SortingState;
-    }> = [
+    }[] = [
       { columnFilters: [], globalFilter: undefined, sorting: [{ id: 'age', desc: true }] },
       { columnFilters: [], globalFilter: undefined, sorting: [{ id: 'exact', desc: false }] },
       { columnFilters: [], globalFilter: undefined, sorting: [{ id: 'exactCase', desc: true }] },
@@ -471,11 +471,11 @@ describe('table options and table state (v9)', () => {
     const ours = setup({ data, columns, table: tableInput });
     const ref = reference(data, columns, undefined, tableInput);
     expect(ours.table.getColumn('age')?.getFilterFn()).toBe(atLeast);
-    const scenarios: Array<{
+    const scenarios: {
       columnFilters: ColumnFiltersState;
       globalFilter: unknown;
       sorting: SortingState;
-    }> = [
+    }[] = [
       { columnFilters: [{ id: 'age', value: '30' }], globalFilter: undefined, sorting: [] },
       { columnFilters: [], globalFilter: undefined, sorting: [{ id: 'name', desc: false }] },
       { columnFilters: [], globalFilter: undefined, sorting: [{ id: 'age', desc: true }] },
@@ -658,7 +658,7 @@ describe('registered functions in the worker (v9)', () => {
   });
 
   it('runs functions with undeclared fields on the main thread and says why', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const ours = workerSetup([
       { accessorKey: 'name', filterFn: 'notBlue' },
       { accessorKey: 'team' },
@@ -676,7 +676,7 @@ describe('registered functions in the worker (v9)', () => {
   });
 
   it('falls back to the main thread for inline functions and says why once', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const ours = workerSetup([
       { accessorKey: 'name' },
       { accessorKey: 'team' },

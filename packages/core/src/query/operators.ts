@@ -1,11 +1,10 @@
 import type { FilterOperator } from '../types';
 import { isNil, normalizeKey, toComparableNumber } from './compare';
 
-/**
- * Pure filter matching shared by the main thread and the worker runtime. Must not close over any
- * engine state.
- */
+// Pure filter matching shared by the main thread and the worker runtime. Must not close over any
+// engine state.
 
+/** Operator of a filter without one: `contains` for text, a range or list for arrays, else `equals`. */
 export function inferOperator(value: unknown): FilterOperator {
   if (typeof value === 'string') return 'contains';
   if (Array.isArray(value)) {
@@ -33,7 +32,6 @@ function boundOf(value: unknown): number | undefined {
   return toComparableNumber(value);
 }
 
-/** Prepares filter values once (lower-casing, sets for `in`) so matching stays cheap per row. */
 export interface PreparedFilter {
   readonly operator: FilterOperator;
   readonly value: unknown;
@@ -45,6 +43,7 @@ export interface PreparedFilter {
   readonly set: ReadonlySet<unknown> | undefined;
 }
 
+/** Prepares filter values once (lower-casing, sets for `in`) so matching stays cheap per row. */
 export function prepareFilter(
   operator: FilterOperator,
   value: unknown,
@@ -63,6 +62,7 @@ export function prepareFilter(
   };
 }
 
+/** Whether a cell value passes a prepared filter. */
 export function matchPrepared(filter: PreparedFilter, cell: unknown): boolean {
   switch (filter.operator) {
     case 'equals':
@@ -119,6 +119,7 @@ export function isNoopFilter(operator: FilterOperator, value: unknown): boolean 
   return false;
 }
 
+/** Whether any cell contains `needle`, which must be lower-case unless `caseSensitive`. */
 export function matchGlobal(
   cells: readonly unknown[],
   needle: string,

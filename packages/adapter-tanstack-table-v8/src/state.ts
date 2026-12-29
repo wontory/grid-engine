@@ -12,8 +12,8 @@ import type { EngineExtensionHooks } from './extension';
 
 /** Structural subset of TanStack table state (identical in v8 and v9). */
 export interface TableStateLike {
-  sorting?: ReadonlyArray<{ id: string; desc: boolean }>;
-  columnFilters?: ReadonlyArray<{ id: string; value: unknown }>;
+  sorting?: readonly { id: string; desc: boolean }[];
+  columnFilters?: readonly { id: string; value: unknown }[];
   globalFilter?: unknown;
   grouping?: readonly string[];
   expanded?: ExpandedState;
@@ -33,7 +33,7 @@ export interface EngineProcessing {
  * v8 always carries pagination state (page size 10) even when the table does not paginate, so the
  * engine paginates only when `processing.pagination` is set.
  */
-export const ENGINE_OWNS_ALL: Required<EngineProcessing> = {
+export const DEFAULT_PROCESSING: Required<EngineProcessing> = {
   filtering: true,
   sorting: true,
   grouping: true,
@@ -101,7 +101,7 @@ export function toEngineQuery<TData>(
   state: TableStateLike,
   options: ToEngineQueryOptions<TData> = {},
 ): EngineQuery<TData> {
-  const processing = { ...ENGINE_OWNS_ALL, ...options.processing };
+  const processing = { ...DEFAULT_PROCESSING, ...options.processing };
   const table = options.table ?? {};
   const known = options.columns !== undefined;
   const defs = new Map<string, ColumnDefLike<unknown>>();

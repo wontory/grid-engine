@@ -17,7 +17,7 @@ function valueOf<TData>(
   ctx: IndexContext<TData>,
   column: CompiledColumn<TData>,
   record: RowRecord<TData>,
-) {
+): unknown {
   return ctx.columns.readValue(column, record.data);
 }
 
@@ -37,10 +37,6 @@ export class HashIndex<TData> {
     this.buckets = new Map();
     for (const record of this.ctx.store.records.values())
       this.add(record.id, valueOf(this.ctx, this.column, record));
-  }
-
-  get distinctCount(): number {
-    return this.buckets.size;
   }
 
   lookup(value: unknown): ReadonlySet<RowId> | undefined {
@@ -97,7 +93,6 @@ export class SortedIndex<TData> {
   private compareValues: Comparator = () => 0;
   /** All non-nil values are numbers or dates, so range lookups are valid. */
   numeric = false;
-  rebuilds = 0;
 
   constructor(
     private readonly ctx: IndexContext<TData>,
@@ -166,7 +161,7 @@ export class SortedIndex<TData> {
     return this.ids.slice(start, stop);
   }
 
-  private compareIds = (a: RowId, b: RowId): number => {
+  private readonly compareIds = (a: RowId, b: RowId): number => {
     const { store } = this.ctx;
     const x = valueOf(this.ctx, this.column, store.require(a));
     const y = valueOf(this.ctx, this.column, store.require(b));
@@ -215,7 +210,6 @@ export class SortedIndex<TData> {
     this.ids = ids;
     this.pending.clear();
     this.stale = false;
-    this.rebuilds++;
   }
 }
 
@@ -253,11 +247,6 @@ export class BlockIndex<TData> {
         return;
       }
     }
-  }
-
-  get blockCount(): number {
-    this.ensure();
-    return this.mins.length;
   }
 
   /** Root ids (in base order) of blocks that may contain values within the bounds. */
@@ -350,15 +339,6 @@ export class IndexManager<TData> {
         } else {
           index.apply(changes);
         }
-      }
-    }
-  }
-
-  rebuildAll(): void {
-    for (const byKind of this.indexes.values()) {
-      for (const index of byKind.values()) {
-        if (index.kind === 'hash') index.rebuild();
-        else index.invalidate();
       }
     }
   }

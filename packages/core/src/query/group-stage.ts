@@ -6,6 +6,7 @@ import type { EngineContext } from '../engine/context';
 import { GridEngineError } from '../errors';
 import type { AggregationFn, ColumnId, RowId } from '../types';
 import { stableSignature } from '../utils/signature';
+import { drain } from '../utils/yield';
 import {
   addToSum,
   aggregate,
@@ -54,6 +55,7 @@ export interface GroupResult {
   };
 }
 
+/** Aggregation per column: the column definitions, overridden by the query. */
 export function aggregationsFor<TData>(
   ctx: EngineContext<TData>,
   query: NormalizedQuery<TData>,
@@ -120,11 +122,7 @@ function within(leafGroupId: string | undefined, groupId: string): boolean {
 
 /** Synchronous grouping (incremental updates). */
 export function runGroup<TData>(input: GroupInput<TData>): GroupResult {
-  const generator = groupStage(input);
-  for (;;) {
-    const step = generator.next();
-    if (step.done) return step.value;
-  }
+  return drain(groupStage(input));
 }
 
 /** Rows aggregated between two yields of the time-sliced group stage. */
@@ -138,8 +136,9 @@ export function* groupStage<TData>(input: GroupInput<TData>): Generator<void, Gr
   const { ctx, query, sort, ids, changes, remoteAggregates } = input;
   const { store, columns } = ctx;
   const aggregations = aggregationsFor(ctx, query);
-  const aggColumns = new Map<ColumnId, CompiledColumn<TData>>();
-  for (const columnId of aggregations.keys()) aggColumns.set(columnId, columns.get(columnId));
+  const aggregatedColumns = new Map<ColumnId, CompiledColumn<TData>>();
+  for (const columnId of aggregations.keys())
+    aggregatedColumns.set(columnId, columns.get(columnId));
   const signature = `${query.sortKey}|${stableSignature({
     g: query.grouping,
     a: [...aggregations].map(([id, fn]) => [id, aggregationKey(fn)]),
@@ -160,7 +159,7 @@ export function* groupStage<TData>(input: GroupInput<TData>): Generator<void, Gr
         affected.add(id);
         continue;
       }
-      for (const column of aggColumns.values()) {
+      for (const column of aggregatedColumns.values()) {
         if (dependsOnAny(column, update.fields)) {
           affected.add(id);
           break;
@@ -178,7 +177,7 @@ export function* groupStage<TData>(input: GroupInput<TData>): Generator<void, Gr
     previous.input === ids;
 
   const valueOf = (record: RowRecord<TData>, columnId: ColumnId) =>
-    columns.readValue(aggColumns.get(columnId) ?? columns.get(columnId), record.data);
+    columns.readValue(aggregatedColumns.get(columnId) ?? columns.get(columnId), record.data);
   const previousRecord = (id: RowId): RowRecord<TData> | undefined =>
     changes?.updated.get(id)?.previous ?? changes?.deleted.get(id) ?? store.get(id);
 
@@ -188,6 +187,7 @@ export function* groupStage<TData>(input: GroupInput<TData>): Generator<void, Gr
     leafRecords.get(node.id) ?? node.leafIds.map((id) => store.require(id));
 
   // ---------- structure ----------
+
   let roots: readonly GroupNode[];
   let rowGroup: RowGroupIndex;
   if (reuseStructure) {
@@ -269,11 +269,12 @@ export function* groupStage<TData>(input: GroupInput<TData>): Generator<void, Gr
   }
 
   // ---------- aggregates ----------
+
   const sums = new Map<string, ReadonlyMap<ColumnId, SumState>>();
   const previousGroup = (id: RowId) => previous?.rowGroup.get(id);
 
-  const isDirty = (node: GroupNode, prevNode: GroupNode | undefined): boolean => {
-    if (!prevNode || prevNode.leafIds.length !== node.leafIds.length) return true;
+  const isDirty = (node: GroupNode, previousNode: GroupNode | undefined): boolean => {
+    if (!previousNode || previousNode.leafIds.length !== node.leafIds.length) return true;
     if (affected.size === 0) return false;
     for (const id of affected) {
       if (within(previousGroup(id), node.id) || within(rowGroup.get(id), node.id)) return true;
@@ -285,23 +286,24 @@ export function* groupStage<TData>(input: GroupInput<TData>): Generator<void, Gr
     node: GroupNode,
     children: readonly GroupNode[] | null,
   ): Record<ColumnId, unknown> => {
-    const prevNode = previous?.byId.get(node.id);
-    const prevSums = previous?.sums.get(node.id);
+    const previousNode = previous?.byId.get(node.id);
+    const previousSums = previous?.sums.get(node.id);
     const out: Record<ColumnId, unknown> = {};
     const nodeSums = new Map<ColumnId, SumState>();
-    const canDelta = prevNode !== undefined && prevSums !== undefined && changes !== undefined;
+    const canDelta =
+      previousNode !== undefined && previousSums !== undefined && changes !== undefined;
     let full = false;
     let delta = false;
     for (const [columnId, fn] of aggregations) {
-      const column = aggColumns.get(columnId);
+      const column = aggregatedColumns.get(columnId);
       if (column === undefined) {
         throw new GridEngineError('QUERY', `Aggregated column "${columnId}" is not compiled.`);
       }
       if (isInvertible(fn)) {
-        const prevState = prevSums?.get(columnId);
+        const previousState = previousSums?.get(columnId);
         let state: SumState;
-        if (canDelta && prevState) {
-          state = { ...prevState };
+        if (canDelta && previousState) {
+          state = { ...previousState };
           for (const id of affected) {
             if (within(previousGroup(id), node.id)) {
               const before = previousRecord(id);
@@ -358,8 +360,8 @@ export function* groupStage<TData>(input: GroupInput<TData>): Generator<void, Gr
   function* finalize(nodes: readonly GroupNode[]): Generator<void, GroupNode[]> {
     const out: GroupNode[] = [];
     for (const node of nodes) {
-      const prevNode = previous?.byId.get(node.id);
-      if (reuseStructure && prevNode === node && !isDirty(node, prevNode)) {
+      const previousNode = previous?.byId.get(node.id);
+      if (reuseStructure && previousNode === node && !isDirty(node, previousNode)) {
         // Untouched subtree: keep the very same objects (row models key their caches on them).
         copySums(node, previous, sums);
         stats.reused++;
@@ -367,11 +369,11 @@ export function* groupStage<TData>(input: GroupInput<TData>): Generator<void, Gr
         continue;
       }
       const children = node.children ? yield* finalize(node.children) : null;
-      const prevSums = previous?.sums.get(node.id);
-      if (!reuseStructure && prevNode && prevSums && !isDirty(node, prevNode)) {
-        sums.set(node.id, prevSums);
+      const previousSums = previous?.sums.get(node.id);
+      if (!reuseStructure && previousNode && previousSums && !isDirty(node, previousNode)) {
+        sums.set(node.id, previousSums);
         stats.reused++;
-        out.push({ ...node, children, aggregates: prevNode.aggregates });
+        out.push({ ...node, children, aggregates: previousNode.aggregates });
         continue;
       }
       out.push({ ...node, children, aggregates: aggregateNode(node, children) });

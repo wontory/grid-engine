@@ -1,5 +1,6 @@
 import type { SerializableSortingFn } from '../query/sort-stage';
 import type { FilterOperator } from '../types';
+import { isRecord } from '../utils/object';
 
 /** Column values stored by slot. Numeric columns use `Float64Array` (NaN = nil) and are transferred. */
 export type ColumnPayload =
@@ -101,10 +102,6 @@ export interface WorkerLike {
 export interface WorkerScopeLike {
   postMessage(message: unknown, transfer?: Transferable[]): void;
   addEventListener(type: 'message', listener: (event: WorkerMessageEvent) => void): void;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
 }
 
 function isColumnPayload(value: unknown): value is ColumnPayload {

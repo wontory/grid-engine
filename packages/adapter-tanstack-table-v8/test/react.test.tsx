@@ -71,6 +71,27 @@ describe('useEngineTable (v8)', () => {
     expect(rows()).toEqual(['two:10', 'three:20']);
   });
 
+  it('gives the data to a new engine when the engine changes', () => {
+    function DataGrid({ engine }: { engine: ReturnType<typeof createGridEngine<Item>> }) {
+      const table = useEngineTable<Item>(engine, { columns, data: items });
+      return table.getRowModel().rows.map((row) => <p key={row.id} data-testid="row" />);
+    }
+    const { rerender } = render(<DataGrid engine={createGridEngine<Item>()} />);
+    expect(rows()).toHaveLength(3);
+    const next = createGridEngine<Item>();
+    rerender(<DataGrid engine={next} />);
+    expect(next.data.size).toBe(3);
+    act(() => next.data.delete(1));
+    expect(rows()).toHaveLength(2);
+  });
+
+  it('does not destroy the engine on unmount', () => {
+    const engine = createGridEngine<Item>({ data: items });
+    const { unmount } = render(<Grid engine={engine} />);
+    unmount();
+    expect(engine.isDestroyed).toBe(false);
+  });
+
   it("applies an inline defaultColumn and the table's sortDescFirst", () => {
     const engine = createGridEngine<Item>({ data: items });
     let table: Table<Item> | undefined;
@@ -138,9 +159,11 @@ describe('useEngineTable (v8)', () => {
     const before = renders.length;
     const publishedBefore = published.length;
     act(() => table?.setColumnFilters([{ id: 'name', value: 't' }]));
+    // Every render after the change already shows the filtered rows: no stale render.
     const after = renders.slice(before);
     expect(after.length).toBeGreaterThan(0);
     for (const ids of after) expect(ids).toEqual(['2', '3']);
+    // One commit (StrictMode renders twice, effects publish once per commit here).
     expect(published.slice(publishedBefore)).toEqual([['2', '3']]);
 
     const dataBefore = renders.length;

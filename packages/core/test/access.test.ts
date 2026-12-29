@@ -82,6 +82,19 @@ describe('access layer', () => {
     expect(age).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps later cell subscribers when an earlier one unsubscribes twice', () => {
+    const engine = createGridEngine<Person>({ data: makePeople(2), columns: [{ id: 'age' }] });
+    const listener = vi.fn<() => void>();
+    // Another column keeps the row's subscriptions alive in between.
+    engine.access.cells.subscribe(1, 'name', () => undefined);
+    const unsubscribe = engine.access.cells.subscribe(1, 'age', () => undefined);
+    unsubscribe();
+    engine.access.cells.subscribe(1, 'age', listener);
+    unsubscribe();
+    engine.data.update(1, { age: 1 });
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps a snapshot consistent while data changes', () => {
     const engine = createGridEngine<Person>({ data: makePeople(5) });
     engine.query.set({ sorting: [{ columnId: 'age' }] });
@@ -108,6 +121,7 @@ describe('access layer', () => {
     expect(metrics.memory.indexedColumns).toBe(1);
     expect(metrics.queries.lastStrategy).toMatch(/hash\(age\)/);
   });
+
   it('changes the order version only when the row order changes', () => {
     const engine = createGridEngine<Person>({
       data: makePeople(50, 9),

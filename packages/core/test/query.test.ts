@@ -2,22 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { createGridEngine } from '../src';
 import type { EngineQuery } from '../src';
-import { defined, makePeople, makePerson, random, visibleIds } from './helpers';
+import { defined, makePeople, makePerson, personField, random, visibleIds } from './helpers';
 import type { Person } from './helpers';
 
-const personKeys: ReadonlySet<string> = new Set(['id', 'name', 'age', 'team', 'score']);
-
-function isPersonKey(key: string): key is keyof Person {
-  return personKeys.has(key);
-}
-
-function field(person: Person, columnId: string): Person[keyof Person] {
-  if (!isPersonKey(columnId)) throw new Error(`unknown column ${columnId} in reference`);
-  return person[columnId];
-}
-
 function numberValue(value: unknown): number {
-  if (typeof value !== 'number') throw new Error(`expected a number, got ${String(value)}`);
+  if (typeof value !== 'number') throw new Error(`Expected a number, got ${String(value)}.`);
   return value;
 }
 
@@ -26,7 +15,7 @@ function reference(people: readonly Person[], query: EngineQuery<Person>): numbe
   let rows = people.slice();
   for (const filter of query.filters ?? []) {
     rows = rows.filter((person) => {
-      const value = field(person, filter.columnId);
+      const value = personField(person, filter.columnId);
       switch (filter.operator) {
         case 'equals':
           return value === filter.value;
@@ -37,7 +26,7 @@ function reference(people: readonly Person[], query: EngineQuery<Person>): numbe
         case 'in':
           return Array.isArray(filter.value) && filter.value.includes(value);
         default:
-          throw new Error('unsupported in reference');
+          throw new Error('The reference does not support this operator.');
       }
     });
   }
@@ -46,8 +35,8 @@ function reference(people: readonly Person[], query: EngineQuery<Person>): numbe
     const position = new Map(people.map((person, i) => [person.id, i]));
     rows.sort((a, b) => {
       for (const rule of sorting) {
-        const x = field(a, rule.columnId);
-        const y = field(b, rule.columnId);
+        const x = personField(a, rule.columnId);
+        const y = personField(b, rule.columnId);
         if (x === y) continue;
         if (x === null) return 1;
         if (y === null) return -1;
@@ -401,5 +390,47 @@ describe('query processing', () => {
       customFilters: [{ key: 'even', predicate: (person) => person.id % 2 === 0, dependsOn: [] }],
     });
     expect(visibleIds(engine).every((id) => typeof id === 'number' && id % 2 === 0)).toBe(true);
+  });
+});
+
+describe('narrowing a previous result', () => {
+  const people = makePeople(1000, 6);
+
+  it('filters all rows again when the context of a custom filter changes', () => {
+    let minAge = 50;
+    const older = {
+      key: 'older',
+      predicate: (person: Person) => person.age >= minAge,
+      dependsOn: ['age'],
+    };
+    const engine = createGridEngine<Person>({ data: people });
+    const run = (age: number) => {
+      minAge = age;
+      engine.query.set({ customFilters: [older], context: { key: String(age), value: age } });
+      return engine.access.rows.getCount();
+    };
+    expect(run(50)).toBe(people.filter((person) => person.age >= 50).length);
+    expect(run(20)).toBe(people.filter((person) => person.age >= 20).length);
+  });
+
+  it('filters all rows again when the value of a column filterFn changes', () => {
+    const engine = createGridEngine<{ id: number; code: string }>({
+      data: Array.from({ length: 99 }, (_, id) => ({ id, code: ['a', 'ab', 'b'][id % 3] ?? '' })),
+      columns: [{ id: 'code', filterFn: (value, filterValue) => value === filterValue }],
+    });
+    engine.query.set({ filters: [{ columnId: 'code', value: 'a' }] });
+    expect(engine.access.rows.getCount()).toBe(33);
+    engine.query.set({ filters: [{ columnId: 'code', value: 'ab' }] });
+    expect(engine.access.rows.getCount()).toBe(33);
+  });
+
+  it('still narrows a longer text search', () => {
+    const engine = createGridEngine<Person>({ data: people });
+    engine.query.set({ filters: [{ columnId: 'name', value: 'a' }] });
+    engine.query.set({ filters: [{ columnId: 'name', value: 'ad' }] });
+    expect(engine.getMetrics().queries.lastStrategy).toContain('filter:narrow');
+    expect(engine.access.rows.getCount()).toBe(
+      people.filter((person) => person.name.includes('ad')).length,
+    );
   });
 });

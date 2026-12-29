@@ -3,6 +3,7 @@ import type { RowId } from '../types';
 import type { RowRecord } from './record';
 
 const COMPACT_MIN_HOLES = 1024;
+const EMPTY: readonly RowId[] = Object.freeze([]);
 
 /**
  * Row storage.
@@ -136,7 +137,8 @@ export class RowStore<TData> {
       this.nonRootCount--;
       const list = this.childLists.get(record.parentId);
       if (list) {
-        const at = list.indexOf(id);
+        // From the end: a subtree is removed last child first.
+        const at = list.lastIndexOf(id);
         if (at !== -1) list.splice(at, 1);
         if (list.length === 0) this.childLists.delete(record.parentId);
       }
@@ -234,10 +236,9 @@ export class RowStore<TData> {
     // The array iterator re-reads `length`, so ids pushed during the loop are visited too.
     for (const current of out) {
       const list = this.childLists.get(current);
-      if (list) out.push(...list);
+      // One by one: spreading a long child list into `push` overflows the stack.
+      if (list) for (const child of list) out.push(child);
     }
     return out;
   }
 }
-
-const EMPTY: readonly RowId[] = Object.freeze([]);

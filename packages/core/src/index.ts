@@ -1,3 +1,5 @@
+export { GridEngineError, isAbortLike, isGridEngineError } from './errors';
+export type { GridEngineErrorCode } from './errors';
 export { createGridEngine } from './engine/create-engine';
 export type {
   CellAccessor,
@@ -41,8 +43,6 @@ export type {
   TaskPriority,
 } from './execution/scheduler';
 export type { WorkerLike } from './execution/protocol';
-export { GridEngineError, isAbortLike, isGridEngineError } from './errors';
-export type { GridEngineErrorCode } from './errors';
 export { compareAlphanumeric, compareBasic, compareDatetime, compareText } from './query/compare';
 export { aggregate } from './query/aggregate';
 export { normalizeQuery } from './query/normalize';

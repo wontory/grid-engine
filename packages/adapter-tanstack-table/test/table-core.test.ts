@@ -74,7 +74,7 @@ function engineTable() {
   return { engine, table, disconnect };
 }
 
-const ids = (rows: ReadonlyArray<{ id: string }>) => rows.map((row) => row.id);
+const ids = (rows: readonly { id: string }[]) => rows.map((row) => row.id);
 
 describe('TanStack Table v9 adapter — engine mode', () => {
   it('renders engine rows through the custom core row model', () => {

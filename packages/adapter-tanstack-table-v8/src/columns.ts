@@ -9,6 +9,7 @@ import type {
 } from '@grid-engine/core';
 import type { RowData } from '@tanstack/table-core';
 
+import { readPath } from './engine-row';
 import { engineViewOf, isEngineOriginal } from './markers';
 import type { EngineRowData } from './markers';
 
@@ -272,16 +273,4 @@ function firstValue<TData>(
     if (value !== null && value !== undefined) return value;
   }
   return undefined;
-}
-
-function readPath(key: string): (row: unknown) => unknown {
-  const parts = key.split('.');
-  return (row) => {
-    let current: unknown = row;
-    for (const part of parts) {
-      if (current === null || current === undefined) return undefined;
-      current = Reflect.get(Object(current), part);
-    }
-    return current;
-  };
 }
