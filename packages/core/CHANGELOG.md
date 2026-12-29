@@ -1,5 +1,11 @@
 # @grid-engine/core
 
+## 0.3.6
+
+### Patch Changes
+
+- [`0a6a5b2`](https://github.com/wontory/grid-engine/commit/0a6a5b29a9947406283829fb2e3339d7c9d8af2a) Thanks [@wontory](https://github.com/wontory)! - Mark the fields of `EngineMetrics`, `StageTimings` and `RemoteQuery` as `readonly`
+
 ## 0.3.5
 
 ### Patch Changes
