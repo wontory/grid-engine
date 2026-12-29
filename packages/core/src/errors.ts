@@ -15,6 +15,7 @@ export type GridEngineErrorCode =
   | 'INVALID_STATE'
   | 'UNSUPPORTED';
 
+/** Every error Grid Engine throws. `code` tells the cases apart. */
 export class GridEngineError extends Error {
   readonly code: GridEngineErrorCode;
 

@@ -42,6 +42,7 @@ export interface ResultView<TData> {
   absoluteIndexOf(id: RowId): number;
 }
 
+/** A result held as arrays of entries and depths. */
 export class ArrayResultView<TData> implements ResultView<TData> {
   private index: Map<RowId, number> | null = null;
 
