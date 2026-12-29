@@ -39,7 +39,7 @@ Results are written to `benchmarks/results/latest.md` and `latest.json` (not com
 | TanStack v9 edit 1 row                 |                 7,021 ms |      286 ms |
 | Memory (heap growth)                   | v9 core row model 549 MB |      152 MB |
 
-The v8 scenario that builds all rows was not measured at 1M because it exceeded a 12 GB heap (the default v8 alone takes about 6.4 s).
+The v8 scenario that builds all rows was not measured at 1M because it exceeded a 12 GB heap.
 
 ## Playground scrolling (browser, 1M rows)
 

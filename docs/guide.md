@@ -424,7 +424,7 @@ const amount = useEngineCell(engine, id, 'amount'); // re-renders only when this
 
 ## Errors
 
-`GridEngineError.code`: `DESTROYED CANCELLED STALE BACKPRESSURE DATA_SOURCE QUERY WORKER LOAD MUTATION_CONFLICT NOT_FOUND DUPLICATE_ID MEMORY_LIMIT INVALID_ARGUMENT INVALID_STATE UNSUPPORTED`. Use `isGridEngineError(error, 'QUERY')` to tell one kind of error from the others and `isAbortLike(error)` to filter out cancelled and superseded work.
+`GridEngineError.code`: `BACKPRESSURE CANCELLED DATA_SOURCE DESTROYED DUPLICATE_ID INVALID_ARGUMENT INVALID_STATE LOAD MEMORY_LIMIT MUTATION_CONFLICT NOT_FOUND QUERY STALE UNSUPPORTED WORKER`. Use `isGridEngineError(error, 'QUERY')` to tell one kind of error from the others and `isAbortLike(error)` to filter out cancelled and superseded work.
 
 ## Limitations
 
