@@ -193,7 +193,12 @@ function groupBenchmarks(count: number): void {
       >();
       for (const row of rows) {
         const key = `${row.team}|${row.status}`;
-        const entry = groups.get(key) ?? { sum: 0, scoreSum: 0, count: 0, max: -Infinity };
+        const entry = groups.get(key) ?? {
+          sum: 0,
+          scoreSum: 0,
+          count: 0,
+          max: Number.NEGATIVE_INFINITY,
+        };
         entry.sum += row.amount;
         entry.scoreSum += row.score;
         entry.count++;
@@ -507,7 +512,7 @@ function accessBenchmarks(rowsCount: number, extraColumns: number): void {
     () => {
       let sum = 0;
       for (let k = 0; k < 10_000; k++) {
-        i = (i * 1103515245 + 12345) % rowsCount;
+        i = (i * 1_103_515_245 + 12_345) % rowsCount;
         const value = engine.access.rows.getByIndex(i)?.getValue('amount');
         if (typeof value === 'number') sum += value;
       }

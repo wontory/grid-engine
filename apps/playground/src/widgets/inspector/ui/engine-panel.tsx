@@ -72,7 +72,7 @@ function usedHeapMb(): number | undefined {
   if (typeof memory !== 'object' || memory === null || !('usedJSHeapSize' in memory))
     return undefined;
   return typeof memory.usedJSHeapSize === 'number'
-    ? Math.round(memory.usedJSHeapSize / 1048576)
+    ? Math.round(memory.usedJSHeapSize / 1_048_576)
     : undefined;
 }
 

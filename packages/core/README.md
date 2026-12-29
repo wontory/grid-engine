@@ -50,7 +50,7 @@ createGridEngine({
 ```
 
 - `engine.data` stores rows by id: inserts, updates, deletes, batches and keyed-diff replaces.
-- `engine.query` filters, sorts, groups, aggregates, expands and paginates, and recomputes only what an edit affects.
+- `engine.query` filters, sorts, groups, aggregates, expands and paginates. It recomputes only what an edit affects.
 - `engine.access` reads rows, columns and cells for virtualization.
 - Remote data sources, tree data and detail rows are built in.
 

@@ -88,11 +88,11 @@ function makeTrades(count: number): Trade[] {
       side: next() < 0.5 ? 'buy' : 'sell',
       trader: pick(TRADERS, next),
       quantity: 1 + Math.floor(next() * 5000),
-      price: Math.round(next() * 100000) / 100,
-      pnl: Math.round((next() - 0.5) * 2000000) / 100,
+      price: Math.round(next() * 100_000) / 100,
+      pnl: Math.round((next() - 0.5) * 2_000_000) / 100,
     };
     for (let metric = 0; metric < METRIC_COLUMNS; metric++)
-      row[`m${metric}`] = Math.floor(next() * 10000);
+      row[`m${metric}`] = Math.floor(next() * 10_000);
     rows.push(row);
   }
   return rows;

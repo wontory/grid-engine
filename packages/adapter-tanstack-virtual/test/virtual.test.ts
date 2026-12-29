@@ -44,9 +44,9 @@ function headless(
     ...options,
   });
   // Headless use: there is no public mount API outside of a framework adapter.
-  // oxlint-disable-next-line no-underscore-dangle
+  // oxlint-disable-next-line no-underscore-dangle -- the headless mount API
   virtualizer._didMount();
-  // oxlint-disable-next-line no-underscore-dangle
+  // oxlint-disable-next-line no-underscore-dangle -- the headless mount API
   virtualizer._willUpdate();
   return {
     virtualizer,

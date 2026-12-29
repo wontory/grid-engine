@@ -73,7 +73,8 @@ export function reorderTo(
   const blockLeft = Math.min(
     ...drag.ids.map(
       (id) =>
-        container.querySelector(`[data-col="${id}"]`)?.getBoundingClientRect().left ?? Infinity,
+        container.querySelector(`[data-col="${id}"]`)?.getBoundingClientRect().left ??
+        Number.POSITIVE_INFINITY,
     ),
   );
   const target = unitsOf(container, drag).find(

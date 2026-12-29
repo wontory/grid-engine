@@ -38,7 +38,7 @@
     "@feature-sliced/steiger-plugin": "^0.10.0",
     "@pandacss/dev": "2.8.0",
     "@pandacss/preset-base": "2.8.0",
-    "@tanstack/table-core": "9.3.8",
+    "@tanstack/table-core": "^9.3.8",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
