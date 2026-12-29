@@ -389,7 +389,7 @@ oddLotsLast.handlesDirection = true;
 - Built-in names (`alphanumeric`, `text`, `basic`, `datetime`, `auto` and the case-sensitive variants) use the engine's comparators: mixed digit / letter strings and case can order differently, `auto` infers from the first non-nil value, and `null` is placed like `undefined`. Register TanStack's function by another name for its exact order.
 - `sortUndefined` maps onto engine placement: `1` (default) / `-1` like the highest / lowest values, `'first'` / `'last'` in both directions, `false` hands nil values to the comparator.
 - Filter meta (`addMeta`) is not stored, and TanStack's default `getColumnCanGlobalFilter` (first-row type check) is not applied; pass your own to `engineFunctions`.
-- Each custom stage reads every row through an engine row: about 2–3× the cost of a built-in operator ([benchmarks](benchmarks/README.md)).
+- Each custom stage reads every row through an engine row: about 2× the time of a built-in sort and 2–5× that of a built-in filter ([benchmarks](benchmarks/README.md#custom-functions-in-engine-mode-browser)).
 
 ## TanStack Virtual
 

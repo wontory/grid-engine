@@ -8,9 +8,8 @@ NODE_OPTIONS="--expose-gc --max-old-space-size=12288" pnpm bench   # collects ga
 
 Results are written to `benchmarks/results/latest.md` and `latest.json` (not committed). Times are medians of repeated runs on the main thread. Scenarios live in [`benchmarks/src/run.ts`](../../benchmarks/src/run.ts).
 
-- Raw results: [2026-11-30 full](2026-11-30-full.md)
-- Environment: Node 26.13.1, Intel i7-10700 (16 threads), 64 GB
-- A rerun on 2026-12-01 (Node 26.14.0, no engine changes) reproduced these figures within run-to-run noise.
+- Raw results: [2026-11-30 full](2026-11-30-full.md), [2026-12-29 playground](2026-12-29-playground.md)
+- Environment: Node 26.13.1, Intel i7-10700 (16 threads), 64 GB; the playground sections ran on an Apple M1 Pro (10 threads), 16 GB
 
 ## Summary (100K rows)
 
@@ -43,48 +42,47 @@ The v8 scenario that builds all rows was not measured at 1M because it exceeded 
 
 ## Playground scrolling (browser, 1M rows)
 
-Production build in headless Edge at 1600×1000 and a 75 Hz frame clock (13.3 ms budget). The playground before is the 2026-11-30 version; after renders rows in a viewport-sized layer (see `trade-grid.tsx`).
+Production build of the playground in headless Chromium 161 at 1600×1000 and 60 Hz, 2026-12-29. Three runs per direction. The rows are drawn in a layer the size of the viewport (see `trade-grid.tsx`).
 
-| Scenario                                                     |           Before |       After |
-| ------------------------------------------------------------ | ---------------: | ----------: |
-| Vertical scroll, 400 px per frame: frames over 20 ms         |      21–29 / 119 | 14–16 / 119 |
-| Horizontal scroll, 60 px per frame: frames over 20 ms        |           0 / 59 |      0 / 59 |
-| Fast wheel at 4× CPU slowdown: screenshots with missing rows |         5–8 / 14 |      0 / 14 |
-| Data painted below row 460,000                               | No (pinned only) |         Yes |
-| Last reachable row                                           |    about 932,000 |     999,999 |
+| Scenario                                                     |    Result |
+| ------------------------------------------------------------ | --------: |
+| Vertical scroll, 400 px per frame: frames over 20 ms         | 0–2 / 120 |
+| Horizontal scroll, 60 px per frame: frames over 20 ms        |    0 / 60 |
+| Fast wheel at 4× CPU slowdown: screenshots with missing rows |    0 / 14 |
+| Last reachable row                                           |   999,999 |
 
 Chrome stops painting ordinary content beyond 2^24 px and caps an element at about 33.5M px, while a million 36 px rows are 36M px tall. Rows are therefore placed in a sticky layer with small coordinates, and above 30M px the scrollbar maps proportionally onto the real offset. Because the browser can no longer scroll that layer ahead of rendering, rows are never missing during a fast scroll; under load the scroll stays complete and lowers its frame rate instead.
 
 ## Custom functions in engine mode (browser)
 
-Playground production build (`vite build` + preview) in headless Edge 158, 2026-12-01, same machine. Wall time from the table state change to the rendered result, in ms; "first" includes the worker copying the fields a function reads, "repeat" is a new filter value or direction afterwards (two runs, both shown). Registered functions are referenced by name and run in the worker (`startTableWorkerRuntime`); "main" is the same table without a worker (time-sliced main thread, the fallback path for inline functions).
+Same build, browser and machine. Time from the table state change to the painted result, in ms: the median of five runs, each on a new engine. "First" includes the worker copying the fields a function reads; "repeat" is a new filter value or direction afterwards. Registered functions are referenced by name and run in the worker (`startTableWorkerRuntime`); "main" is the same table without a worker (time-sliced main thread, the fallback path for inline functions). Inline functions run there even with a worker.
 
-| 1M rows                                         | Worker first |  Worker repeat | Main repeat |
-| ----------------------------------------------- | -----------: | -------------: | ----------: |
-| Filter, built-in `between` (price)              |      125–209 |        130–153 |     120–153 |
-| Filter, registered `inRange` (quantity)         |  1,097–1,144 |        384–417 |     456–606 |
-| Sort, built-in (symbol)                         |      722–809 |        556–593 |     658–740 |
-| Sort, registered `deskPriority` (desk)          |  1,857–2,212 |        827–975 | 1,268–1,438 |
-| Global search, built-in `contains`              |  1,544–1,744 |        245–309 |     333–428 |
-| Global search, registered `tradeSearch`         |  2,596–3,028 |        501–566 |     637–667 |
-| OR rule (`customFilters` closure) + price       |          143 |        136–185 |           — |
-| Inline `filterFn` closure (trader starts with)  |            — | 435–439 (main) |           — |
-| Registered direction-aware sort (odd lots last) |  2,586–2,868 |    3,125–3,535 | 2,335–2,347 |
+| 1M rows | Worker first | Worker repeat | Main first | Main repeat |
+| --- | --: | --: | --: | --: |
+| Filter, built-in `between` (price) | 116 | 91 | 80 | 100 |
+| Filter, registered `inRange` (quantity) | 575 | 436 | 610 | 456 |
+| Filter, built-in `contains` (trader) | 165 | 81 | 116 | 106 |
+| Sort, built-in (symbol) | 469 | 431 | 600 | 576 |
+| Sort, registered `deskPriority` (desk) | 1,313 | 808 | 1,808 | 1,091 |
+| Global search, registered `tradeSearch` | 3,779 | 645 | 557 | 506 |
+| OR rule (`customFilters` closure) + price | 86 | 103 | 64 | 78 |
+| Inline `filterFn` closure (trader starts with) | — | — | 632 | 596 |
+| Registered direction-aware sort (odd lots last) | 3,046 | 2,794 | 3,508 | 2,796 |
 
-| 100K rows                                       | Worker first | Worker repeat | Main repeat |
-| ----------------------------------------------- | -----------: | ------------: | ----------: |
-| Filter, built-in `between` (price)              |        39–62 |         27–39 |       23–43 |
-| Filter, registered `inRange` (quantity)         |       95–168 |         41–55 |       28–54 |
-| Sort, built-in (symbol)                         |        72–83 |         60–78 |       62–69 |
-| Sort, registered `deskPriority` (desk)          |      187–200 |        93–114 |     128–133 |
-| Global search, built-in `contains`              |       93–114 |         41–51 |       34–41 |
-| Global search, registered `tradeSearch`         |      218–228 |         67–93 |      78–107 |
-| Inline `filterFn` closure (trader starts with)  |            — |  40–45 (main) |           — |
-| Registered direction-aware sort (odd lots last) |      227–236 |       201–204 |     199–236 |
+| 200K rows | Worker first | Worker repeat | Main first | Main repeat |
+| --- | --: | --: | --: | --: |
+| Filter, built-in `between` (price) | 46 | 32 | 30 | 32 |
+| Filter, registered `inRange` (quantity) | 113 | 78 | 106 | 108 |
+| Filter, built-in `contains` (trader) | 45 | 32 | 33 | 34 |
+| Sort, built-in (symbol) | 102 | 95 | 95 | 97 |
+| Sort, registered `deskPriority` (desk) | 274 | 174 | 325 | 204 |
+| Global search, registered `tradeSearch` | 229 | 145 | 98 | 87 |
+| OR rule (`customFilters` closure) + price | 31 | 32 | 27 | 29 |
+| Inline `filterFn` closure (trader starts with) | — | — | 104 | 129 |
+| Registered direction-aware sort (odd lots last) | 602 | 540 | 571 | 446 |
 
-- A registered function costs about 2–3× a built-in operator per row; in the worker it stays off the main thread. The first query on a column also copies its fields to the worker.
+- A registered sort takes about 2× as long as a built-in one. A registered filter takes about 2–3× as long at 200K rows and 5× at 1M, where drawing is a smaller part of the total. In the worker it stays off the main thread. The first query on a column also copies its fields to the worker.
 - Inline closures run on the main thread, time-sliced above 200K rows. A registered sort function compares engine rows on every comparison (the odd-lots sort compares `getValue` numbers), so it is the most expensive sort; in the worker it keeps the main thread free, not faster.
-- Built-in-only tables do not use any of this: the scenarios above in "Summary" and "1M rows" were re-measured against 0.1.0 in the same session (two runs each) and stayed within noise.
 
 ## Interpretation
 
