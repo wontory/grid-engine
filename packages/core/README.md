@@ -41,6 +41,8 @@ import { startWorkerRuntime } from '@grid-engine/core/worker';
 startWorkerRuntime();
 
 // app
+import { createGridEngine } from '@grid-engine/core';
+
 createGridEngine({
   data,
   execution: {

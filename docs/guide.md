@@ -223,7 +223,12 @@ Table state (sorting, filters, grouping, expanded, pagination, selection, column
 ### Columns
 
 ```ts
-{ accessorKey: 'amount', meta: { engine: { index: ['sorted', 'block'], aggregationFn: 'sum' } } }
+const columns = [
+  {
+    accessorKey: 'amount',
+    meta: { engine: { index: ['sorted', 'block'], aggregationFn: 'sum' } },
+  },
+];
 ```
 
 - `meta.engine` takes `index`, `dependsOn`, `aggregationFn` and `filterOperator`.
@@ -273,6 +278,7 @@ The main entry maps built-in names onto the engine's own operators and comparato
 
 ```tsx
 import { engineFunctions } from '@grid-engine/adapter-tanstack-table/functions';
+import { useEngineTable } from '@grid-engine/adapter-tanstack-table/react';
 
 const extensions = [engineFunctions()]; // stable: module scope or useMemo
 useEngineTable(engine, { features, columns, extensions, globalFilterFn: 'search' });
