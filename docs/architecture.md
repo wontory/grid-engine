@@ -66,7 +66,7 @@ A change to the query reuses results too. Expanding or turning a page starts fro
 
 - **Trees** come from `getSubRows` or `getParentId`, or load on demand through `childDataSource`. Deleting a parent deletes its children and cancels their loading.
 - **Details** come from `getDetail`, or load through `detailDataSource`. With `includeDetailRows` they are rows of the result, so virtualization measures them too.
-- **Loading** works the same for both: one request per row, retries with a growing delay, cancellation, a size limit, and late responses ignored.
+- **Loading** works the same for both: one request per row, retries with a growing delay, cancellation, a size limit and late responses ignored.
 
 The table owns the expansion state. The engine reads `expanded` from the query and loads what it needs.
 

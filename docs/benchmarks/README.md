@@ -88,6 +88,6 @@ Playground production build (`vite build` + preview) in headless Edge 158, 2026-
 
 ## Interpretation
 
-- **The first run is slower than a native array.** In exchange, the engine provides row identity, snapshots, per-stage caches, and index maintenance. The gains come from repeated queries and data changes.
+- **The first run is slower than a native array.** In exchange, the engine provides row identity, snapshots, per-stage caches and index maintenance. The gains come from repeated queries and data changes.
 - **The TanStack Table path** shows the largest difference. The default row model recreates every row object and processes every row whenever data changes. The engine path creates only the rows of the result (page) and reuses unchanged row objects.
 - **2D virtualization** helps more as columns grow (1.7× at 50 columns, 17× at 500 columns).

@@ -146,8 +146,8 @@ rows.getByIndex(index);
 rows.getById(id);
 rows.getIndexById(id);
 rows.ensureRange(start, end);
-rows.getFilteredIds(); // ids passing the filter stage, base order
-rows.isFiltered(id);
+rows.getRange(start, end);
+rows.getTotalCount(); // rows before pagination
 columns.setLayout({ order, visibility, pinning: { left, right }, sizing });
 columns.getRegion('center');
 columns.findIndexAtOffset(scrollLeft);
@@ -166,6 +166,8 @@ cells.subscribe(id, columnId, listener);
 ## Remote data
 
 ```ts
+import type { DataSource } from '@grid-engine/core';
+
 const dataSource: DataSource<Order> = {
   capabilities: { filtering: true, sorting: true, pagination: true },
   fetch: async (query, { signal, range, requestId }) => {
@@ -183,11 +185,11 @@ const dataSource: DataSource<Order> = {
 - `engine.getSnapshot()`: returns a new object only when the result changes. Keeps the result exactly as it was at computation time
 - `engine.getVersion()`: `{ data, structure, result, columns }`. Returns a new object only when a version changes
 - `engine.getMetrics()`: queries (full / incremental / cache / worker / remote, last strategy, per-stage timings), cache, commits, notifications, worker, remote, memory
-- `engine.destroy()`: cleans up subscriptions, workers, loading, and cache. Later calls throw `DESTROYED`
+- `engine.destroy()`: cleans up subscriptions, workers, loading and cache. Later calls throw `DESTROYED`
 
 ## Errors
 
-`GridEngineError.code`: `DESTROYED CANCELLED STALE BACKPRESSURE DATA_SOURCE QUERY WORKER LOAD MUTATION_CONFLICT NOT_FOUND DUPLICATE_ID MEMORY_LIMIT INVALID_ARGUMENT UNSUPPORTED`. Use `isAbortLike(error)` to filter out cancelled and superseded work.
+`GridEngineError.code`: `DESTROYED CANCELLED STALE BACKPRESSURE DATA_SOURCE QUERY WORKER LOAD MUTATION_CONFLICT NOT_FOUND DUPLICATE_ID MEMORY_LIMIT INVALID_ARGUMENT INVALID_STATE UNSUPPORTED`. Use `isAbortLike(error)` to filter out cancelled and superseded work.
 
 ## TanStack Table
 
@@ -333,8 +335,15 @@ startTableWorkerRuntime({ columns, filterFns, sortFns, globalFilterFn: 'search' 
 Set `handlesDirection`, and the function receives `{ desc }` and its result is final. Registered once, it runs in the worker too:
 
 ```ts
+import type { EngineRow } from '@grid-engine/adapter-tanstack-table/functions';
+
 // Odd lots (under 100) last in both directions; the rest follows the direction.
-export function oddLotsLast(rowA: EngineRow<Trade>, rowB: EngineRow<Trade>, id: string, { desc }) {
+export function oddLotsLast(
+  rowA: EngineRow<Trade>,
+  rowB: EngineRow<Trade>,
+  id: string,
+  { desc }: { desc: boolean },
+) {
   const a = Number(rowA.getValue(id));
   const b = Number(rowB.getValue(id));
   if (a < 100 !== b < 100) return a < 100 ? 1 : -1;
@@ -370,7 +379,7 @@ oddLotsLast.handlesDirection = true;
 
 ### Differences from TanStack
 
-- Built-in names (`alphanumeric`, `text`, `basic`, `datetime`, `auto`, and the case-sensitive variants) use the engine's comparators: mixed digit / letter strings and case can order differently, `auto` infers from the first non-nil value, and `null` is placed like `undefined`. Register TanStack's function by another name for its exact order.
+- Built-in names (`alphanumeric`, `text`, `basic`, `datetime`, `auto` and the case-sensitive variants) use the engine's comparators: mixed digit / letter strings and case can order differently, `auto` infers from the first non-nil value, and `null` is placed like `undefined`. Register TanStack's function by another name for its exact order.
 - `sortUndefined` maps onto engine placement: `1` (default) / `-1` like the highest / lowest values, `'first'` / `'last'` in both directions, `false` hands nil values to the comparator.
 - Filter meta (`addMeta`) is not stored, and TanStack's default `getColumnCanGlobalFilter` (first-row type check) is not applied; pass your own to `engineFunctions`.
 - Each custom stage reads every row through an engine row: about 2–3× the cost of a built-in operator ([benchmarks](benchmarks/README.md)).
@@ -393,6 +402,9 @@ const { rowVirtualizer, window } = useEngineGrid(engine, {
 ## React
 
 ```tsx
+import { createGridEngine } from '@grid-engine/core';
+import { useEngineCell, useEngineRowCount, useGridEngine } from '@grid-engine/react';
+
 const engine = useGridEngine(() => createGridEngine<Order>({ data }));
 const count = useEngineRowCount(engine);
 const amount = useEngineCell(engine, id, 'amount'); // re-renders only when this value changes
