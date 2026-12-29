@@ -1,4 +1,5 @@
 import type { ColumnView } from '@grid-engine/core';
+import { useState } from 'react';
 import type { CSSProperties } from 'react';
 
 import { css, cx } from '#styled-system/css/index.js';
@@ -39,6 +40,39 @@ function parseBound(text: string): number | null {
   return text.trim() === '' || Number.isNaN(Number(text)) ? null : Number(text);
 }
 
+interface BoundInputProps {
+  label: string;
+  placeholder: string;
+  /** `null` leaves this end of the range open. */
+  bound: number | null;
+  onBound: (bound: number | null) => void;
+}
+
+/**
+ * One end of a numeric range. The typed text is kept while it means the current bound, so input on
+ * the way to a number ("-", "1.") stays; a bound changed elsewhere replaces it.
+ */
+function BoundInput({ label, placeholder, bound, onBound }: BoundInputProps) {
+  const [draft, setDraft] = useState('');
+  const boundText = bound === null ? '' : String(bound);
+  return (
+    <TextInput
+      size="xs"
+      placeholder={placeholder}
+      aria-label={label}
+      value={parseBound(draft) === bound ? draft : boundText}
+      onChange={(event) => {
+        setDraft(event.target.value);
+        onBound(parseBound(event.target.value));
+      }}
+      // Text that never became a number would outlive a reset of the filters.
+      onBlur={() => {
+        if (parseBound(draft) === null) setDraft('');
+      }}
+    />
+  );
+}
+
 export interface FilterCellProps {
   table: Table;
   state: TableState;
@@ -46,6 +80,7 @@ export interface FilterCellProps {
   x: number;
 }
 
+/** The filter of one column: a list of values, a numeric range or free text. */
 function FilterCellView({ table, state, column, x }: FilterCellProps) {
   const label = String(table.getColumn(column.id)?.columnDef.header ?? column.id);
   const info = infoOf(table.getColumn(column.id)?.columnDef.meta);
@@ -65,7 +100,7 @@ function FilterCellView({ table, state, column, x }: FilterCellProps) {
   if (info?.filter === 'enum' && info.options) {
     const { options } = info;
     return (
-      <div className={className} style={style} data-col={column.id}>
+      <div className={className} style={style}>
         <div className={s.filterControl}>
           <Select
             size="xs"
@@ -81,31 +116,29 @@ function FilterCellView({ table, state, column, x }: FilterCellProps) {
   if (info?.filter === 'number') {
     const [min, max] = isRange(current) ? current : [null, null];
     return (
-      <div className={className} style={style} data-col={column.id}>
-        <TextInput
-          size="xs"
+      <div className={className} style={style}>
+        <BoundInput
+          label={`${label} minimum`}
           placeholder="Min"
-          aria-label={`${label} minimum`}
-          defaultValue={min === null ? '' : String(min)}
-          onChange={(event) => set([parseBound(event.target.value), max])}
+          bound={min}
+          onBound={(bound) => set([bound, max])}
         />
-        <TextInput
-          size="xs"
+        <BoundInput
+          label={`${label} maximum`}
           placeholder="Max"
-          aria-label={`${label} maximum`}
-          defaultValue={max === null ? '' : String(max)}
-          onChange={(event) => set([min, parseBound(event.target.value)])}
+          bound={max}
+          onBound={(bound) => set([min, bound])}
         />
       </div>
     );
   }
   return (
-    <div className={className} style={style} data-col={column.id}>
+    <div className={className} style={style}>
       <TextInput
         size="xs"
         placeholder="Contains…"
         aria-label={`Filter ${label}`}
-        defaultValue={typeof current === 'string' ? current : ''}
+        value={typeof current === 'string' ? current : ''}
         onChange={(event) => set(event.target.value)}
       />
     </div>

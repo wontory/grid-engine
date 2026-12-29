@@ -89,10 +89,12 @@ export interface TextInputProps extends Omit<InputHTMLAttributes<HTMLInputElemen
   size?: ControlSize;
 }
 
+/** A single-line text field. It has no visible label, so callers pass `aria-label`. */
 export function TextInput({ size = 'sm', className, ...props }: TextInputProps) {
   return <input {...props} className={cx(textInputRecipe({ size }).root, className)} />;
 }
 
 /** Class of a control with the text-field look (select triggers), merged with its own styles. */
-export const fieldClass = (size: ControlSize, own?: Parameters<typeof css>[0]) =>
-  css(textInputRecipe.raw({ size }).root, own);
+export function fieldClass(size: ControlSize, own?: Parameters<typeof css>[0]): string {
+  return css(textInputRecipe.raw({ size }).root, own);
+}

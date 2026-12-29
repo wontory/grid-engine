@@ -9,6 +9,8 @@ export const FILTER_HEIGHT = 40;
 export const TOP = GROUP_HEIGHT + HEADER_HEIGHT + FILTER_HEIGHT;
 export const GUTTER = 44;
 
+export type Region = 'left' | 'center' | 'right';
+
 /** "All rows of the current result except `ids`" or "only `ids`". */
 export interface Selection {
   all: boolean;

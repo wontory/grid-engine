@@ -26,7 +26,9 @@ const LARGE_OR_LOSS: readonly CustomFilter<Trade>[] = [
 ];
 
 /** Rows the table state cannot express: an OR across two columns. */
-export const largeOrLoss = () => LARGE_OR_LOSS;
+export function largeOrLoss(): readonly CustomFilter<Trade>[] {
+  return LARGE_OR_LOSS;
+}
 
 /** Trader starts with the filter text. Inline, so it cannot run in the worker. */
 function traderStartsWith(row: EngineRow<Trade>, columnId: string, value: string): boolean {

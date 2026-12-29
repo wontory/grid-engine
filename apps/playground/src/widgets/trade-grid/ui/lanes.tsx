@@ -3,8 +3,7 @@ import type { ReactNode } from 'react';
 import { css, cx } from '#styled-system/css/index.js';
 
 import { GUTTER } from '../model/layout';
-import type { Placed } from '../model/layout';
-import type { Region } from './header-cell';
+import type { Placed, Region } from '../model/layout';
 
 const s = {
   lane: css({ position: 'relative', flex: 'none', bg: 'inherit' }),
@@ -25,7 +24,7 @@ const s = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 'full',
+    height: 'fill',
     borderInlineEndWidth: 'divider',
     borderInlineEndStyle: 'solid',
     borderInlineEndColor: 'border.neutral.muted',

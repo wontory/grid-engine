@@ -7,9 +7,10 @@ export const shared = {
     top: '0',
     display: 'flex',
     alignItems: 'center',
-    height: 'full',
+    height: 'fill',
     paddingInline: 'padding.control',
-    overflow: 'hidden',
+    // Not `hidden`: that would make the cell a scroll container and trap sticky content in it.
+    overflow: 'clip',
     whiteSpace: 'nowrap',
     textOverflow: 'ellipsis',
     borderInlineEndWidth: 'divider',

@@ -1,5 +1,6 @@
 import { useEngineGrid } from '@grid-engine/adapter-tanstack-virtual/react';
 import type { GridEngine, RowId } from '@grid-engine/core';
+import { useEngineQueryState } from '@grid-engine/react';
 import type { ExpandedState } from '@tanstack/react-table';
 import { elementScroll, observeElementOffset } from '@tanstack/react-virtual';
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -9,8 +10,10 @@ import { css, cx } from '#styled-system/css/index.js';
 
 import type { Table, Trade } from '@/entities/trade';
 import { useSize } from '@/shared/lib';
-import { Checkbox } from '@/shared/ui';
+import { Checkbox, Hint } from '@/shared/ui';
 
+import { reorderTo, startPointerTracking } from '../lib/reorder';
+import type { Drag } from '../lib/reorder';
 import {
   FILTER_HEIGHT,
   GROUP_HEIGHT,
@@ -20,12 +23,11 @@ import {
   ROW_HEIGHT,
   TOP,
 } from '../model/layout';
-import type { Placed, Selection } from '../model/layout';
+import type { Placed, Region, Selection } from '../model/layout';
 import { BodyRow } from './body-row';
 import { ColumnMenu } from './column-menu';
 import { FilterCell } from './filter-cell';
-import { HeaderCell, reorderTo, startPointerTracking } from './header-cell';
-import type { Drag, Region } from './header-cell';
+import { HeaderCell } from './header-cell';
 import { Lanes } from './lanes';
 import type { LaneLayout } from './lanes';
 import { shared } from './styles';
@@ -62,11 +64,20 @@ const s = {
     borderBlockEndStyle: 'solid',
     borderBlockEndColor: 'border.neutral.muted',
   }),
+  // Keeps the label of a wide group between the pinned lanes while its columns scroll.
+  groupLabel: css({ position: 'sticky' }),
   headerLine: css({ bg: 'inherit' }),
   // Rows are drawn in a layer the size of the viewport that does not scroll with the document; React
   // moves its content. The browser cannot scroll ahead of rendering, so rows are never missing.
   stage: css({ position: 'sticky', overflowY: 'clip' }),
   rowsLayer: css({ position: 'absolute', top: '0', left: '0', willChange: 'transform' }),
+  // Stays at the left edge of the viewport while the wide document scrolls sideways.
+  empty: css({
+    position: 'sticky',
+    insetInlineStart: '0',
+    width: '[fit-content]',
+    padding: 'padding.surface',
+  }),
   // A zero-height layer stuck to the viewport's top left corner: pinned-lane dividers and edge
   // shadows are drawn once for the viewport instead of once per row.
   edges: css({
@@ -90,21 +101,21 @@ const s = {
     top: '0',
     width: '[8px]',
     pointerEvents: 'none',
-    opacity: '0',
+    opacity: 0,
     transitionProperty: 'opacity',
-    transitionDuration: 'fast',
+    transitionDuration: 'interaction',
   }),
   edgeLeft: css({
     bgGradient: 'to-r',
     gradientFrom: '[rgb(0 0 0 / 0.12)]',
     gradientTo: 'transparent',
-    '[data-scrolled-left] &': { opacity: '1' },
+    '[data-scrolled-left] &': { opacity: 1 },
   }),
   edgeRight: css({
     bgGradient: 'to-l',
     gradientFrom: '[rgb(0 0 0 / 0.12)]',
     gradientTo: 'transparent',
-    '[data-scrolled-right] &': { opacity: '1' },
+    '[data-scrolled-right] &': { opacity: 1 },
   }),
   filterLine: css({
     borderBlockStartWidth: 'divider',
@@ -117,13 +128,34 @@ export interface TradeGridProps {
   engine: GridEngine<Trade>;
   table: Table;
   selection: Selection;
+  selectedCount: number;
   onSelection: Dispatch<SetStateAction<Selection>>;
   /** Drawn under the rows, told how many rows and columns are rendered. */
   renderFooter: (rendered: number, columns: number) => ReactNode;
 }
 
+/**
+ * Shows an edge shadow on each side with more columns to scroll to, through data attributes and
+ * without a re-render. The widths come from layout state React already has: reading `scrollWidth`
+ * here would force a synchronous layout on every scroll frame.
+ */
+function markEdges(element: HTMLElement, viewportWidth: number, totalWidth: number): void {
+  element.toggleAttribute('data-scrolled-left', element.scrollLeft > 0);
+  element.toggleAttribute(
+    'data-scrolled-right',
+    element.scrollLeft + viewportWidth < totalWidth - 1,
+  );
+}
+
 /** The table itself: header, filters and the rows on screen, virtualized both ways. */
-export function TradeGrid({ engine, table, selection, onSelection, renderFooter }: TradeGridProps) {
+export function TradeGrid({
+  engine,
+  table,
+  selection,
+  selectedCount,
+  onSelection,
+  renderFooter,
+}: TradeGridProps) {
   const state = table.store.state;
   const scrollRef = useRef<HTMLDivElement>(null);
   const { width: viewportWidth, height: viewportHeight } = useSize(scrollRef);
@@ -154,13 +186,12 @@ export function TradeGrid({ engine, table, selection, onSelection, renderFooter 
   const offset = rowVirtualizer.scrollOffset ?? 0;
   const base = Math.floor(offset / BASE_STEP) * BASE_STEP;
 
-  const [editing, setEditing] = useState<{ rowId: RowId; columnId: string } | null>(null);
-  const [dragging, setDragging] = useState<Drag | null>(null);
-  const [menu, setMenu] = useState<{ columnId: string; rect: DOMRect } | null>(null);
+  const [editing, setEditing] = useState<{ rowId: RowId; columnId: string }>();
+  const [dragging, setDragging] = useState<Drag>();
+  const [menu, setMenu] = useState<{ columnId: string; rect: DOMRect }>();
 
   const isSelected = (id: RowId) => selection.all !== selection.ids.has(id);
   const rootCount = engine.access.rows.getRootCount();
-  const selectedCount = selection.all ? rootCount - selection.ids.size : selection.ids.size;
   // Stable callbacks, so memoized rows are not re-rendered for new function identities.
   const toggleRow = useCallback(
     (id: RowId) =>
@@ -190,12 +221,12 @@ export function TradeGrid({ engine, table, selection, onSelection, renderFooter 
     (rowId: RowId, columnId: string) => setEditing({ rowId, columnId }),
     [],
   );
-  const stopEditing = useCallback(() => setEditing(null), []);
+  const stopEditing = useCallback(() => setEditing(undefined), []);
   const openMenu = useCallback(
     (columnId: string, rect: DOMRect) => setMenu({ columnId, rect }),
     [],
   );
-  const closeMenu = useCallback(() => setMenu(null), []);
+  const closeMenu = useCallback(() => setMenu(undefined), []);
   const leftWidth = engine.access.columns.getRegion('left').totalSize;
   const rightWidth = engine.access.columns.getRegion('right').totalSize;
   const centerWidth = engine.access.columns.getRegion('center').totalSize;
@@ -220,28 +251,13 @@ export function TradeGrid({ engine, table, selection, onSelection, renderFooter 
 
   // Overlays span the viewport, or the rows when they are fewer.
   const overlayHeight = `min(100dvh, ${window.totalHeight + TOP}px)`;
-  // Edge shadows follow the scroll position through data attributes, without a re-render. The
-  // widths come from layout state React already has: reading scrollWidth here would force a
-  // synchronous layout on every scroll frame.
-  const markEdges = (element: HTMLElement) => {
-    element.toggleAttribute('data-scrolled-left', element.scrollLeft > 0);
-    element.toggleAttribute(
-      'data-scrolled-right',
-      element.scrollLeft + viewportWidth < totalWidth - 1,
-    );
-  };
   const onScroll = (event: UIEvent<HTMLDivElement>) => {
-    markEdges(event.currentTarget);
-    if (menu) setMenu(null);
+    markEdges(event.currentTarget, viewportWidth, totalWidth);
+    if (menu) setMenu(undefined);
   };
   useEffect(() => {
     const element = scrollRef.current;
-    if (!element) return;
-    element.toggleAttribute('data-scrolled-left', element.scrollLeft > 0);
-    element.toggleAttribute(
-      'data-scrolled-right',
-      element.scrollLeft + viewportWidth < totalWidth - 1,
-    );
+    if (element) markEdges(element, viewportWidth, totalWidth);
   }, [totalWidth, viewportWidth]);
 
   // Header groups span runs of adjacent columns per lane, so pinning or reordering a column out
@@ -289,9 +305,18 @@ export function TradeGrid({ engine, table, selection, onSelection, renderFooter 
             startPointerTracking(event.clientX);
             setDragging({ unit: 'group', ids: span.leaves, region });
           }}
-          onDragEnd={() => setDragging(null)}
+          onDragEnd={() => setDragging(undefined)}
         >
-          {span.label}
+          <span
+            className={s.groupLabel}
+            style={
+              region === 'center'
+                ? { left: GUTTER + leftWidth + 8, right: rightWidth + 8 }
+                : { position: 'static' }
+            }
+          >
+            {span.label}
+          </span>
         </div>
       ));
     };
@@ -309,7 +334,8 @@ export function TradeGrid({ engine, table, selection, onSelection, renderFooter 
         <div
           style={{
             width: totalWidth,
-            height: rowsHeight + TOP,
+            // Without rows the document still fills the viewport, so the notice is not clipped.
+            height: (rootCount === 0 ? stageHeight : rowsHeight) + TOP,
             position: 'relative',
             overflow: 'clip',
           }}
@@ -366,7 +392,6 @@ export function TradeGrid({ engine, table, selection, onSelection, renderFooter 
                       state={state}
                       column={column}
                       x={x}
-                      // The live view of the dragged column: its index follows each move.
                       dragging={dragging?.ids.includes(column.id) === true}
                       onDragging={setDragging}
                       onMenu={openMenu}
@@ -406,7 +431,7 @@ export function TradeGrid({ engine, table, selection, onSelection, renderFooter 
                   layoutKey={layoutKey}
                   selected={row.kind === 'data' && isSelected(row.id)}
                   expanded={row.isExpanded}
-                  editing={editing !== null && editing.rowId === row.id ? editing.columnId : null}
+                  editing={editing?.rowId === row.id ? editing.columnId : undefined}
                   dragged={dragging?.ids.join(',') ?? ''}
                   onToggleRow={toggleRow}
                   onEdit={startEditing}
@@ -415,6 +440,7 @@ export function TradeGrid({ engine, table, selection, onSelection, renderFooter 
                 />
               ))}
             </div>
+            {rootCount === 0 && <EmptyNotice engine={engine} />}
           </div>
         </div>
       </div>
@@ -424,13 +450,28 @@ export function TradeGrid({ engine, table, selection, onSelection, renderFooter 
   );
 }
 
-export interface SelectAllProps {
+interface EmptyNoticeProps {
+  engine: GridEngine<Trade>;
+}
+
+/** Says why there are no rows, once the query that found none has finished. */
+function EmptyNotice({ engine }: EmptyNoticeProps) {
+  const query = useEngineQueryState(engine);
+  if (query.status !== 'idle' || query.location === undefined) return null;
+  return (
+    <div className={s.empty}>
+      <Hint>{engine.data.size === 0 ? 'No rows' : 'No matches'}</Hint>
+    </div>
+  );
+}
+
+interface SelectAllProps {
   checked: boolean | 'indeterminate';
   onChange: (selection: Selection) => void;
 }
 
 /** The header checkbox; memoized because the table re-renders on every scroll frame. */
-const SelectAll = memo(function SelectAll({ checked, onChange }: SelectAllProps) {
+function SelectAllView({ checked, onChange }: SelectAllProps) {
   return (
     <Checkbox
       aria-label="Select all rows"
@@ -440,4 +481,6 @@ const SelectAll = memo(function SelectAll({ checked, onChange }: SelectAllProps)
       }
     />
   );
-});
+}
+
+const SelectAll = memo(SelectAllView);

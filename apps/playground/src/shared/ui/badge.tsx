@@ -77,6 +77,7 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   size?: ControlSize;
 }
 
+/** A small pill for a count or a status; the tone sets its color. */
 export function Badge({ tone = 'neutral', size = 'sm', className, ...props }: BadgeProps) {
   return (
     <span

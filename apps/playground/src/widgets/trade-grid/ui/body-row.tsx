@@ -42,7 +42,7 @@ export interface BodyRowProps {
   /** Whether a group row is open. The row's view object stays the same when this changes. */
   expanded: boolean;
   /** Column being edited in this row, if any. */
-  editing: string | null;
+  editing: string | undefined;
   /** Columns being dragged, joined; dragged cells are highlighted. */
   dragged: string;
   onToggleRow: (id: RowId) => void;
@@ -102,7 +102,7 @@ function BodyRowView({
               column={column}
               info={columnInfo(column.id)}
               x={x}
-              first={column.pinned === 'left' && column.regionIndex === 0}
+              first={column.index === 0}
               editing={editing === column.id}
               onEdit={onEdit}
               onDone={onDone}

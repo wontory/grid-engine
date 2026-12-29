@@ -248,7 +248,8 @@ export interface MenuGroup {
 }
 
 export interface MenuProps {
-  anchor: DOMRect | null;
+  /** The menu is open while this is set. */
+  anchor: DOMRect | undefined;
   groups: readonly MenuGroup[];
   onSelect: (value: string) => void;
   onClose: () => void;
@@ -262,12 +263,16 @@ export interface MenuProps {
 export function Menu({ anchor, groups, onSelect, onClose, 'aria-label': ariaLabel }: MenuProps) {
   const service = useMachine(menu.machine, {
     id: useId(),
-    open: anchor !== null,
+    open: anchor !== undefined,
     onOpenChange: ({ open }) => {
       if (!open) onClose();
     },
     onSelect: ({ value }) => onSelect(value),
-    positioning: { strategy: 'fixed', placement: 'bottom-end', getAnchorRect: () => anchor },
+    positioning: {
+      strategy: 'fixed',
+      placement: 'bottom-end',
+      getAnchorRect: () => anchor ?? null,
+    },
     'aria-label': ariaLabel,
   });
   const api = menu.connect(service, normalizeProps);

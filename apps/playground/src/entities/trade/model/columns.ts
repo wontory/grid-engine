@@ -20,6 +20,8 @@ export type FilterKind = 'text' | 'enum' | 'number';
 
 /** Playground-only column information, kept next to the engine options in `meta`. */
 export interface ColumnInfo {
+  /** Header text, for labels that name the column. */
+  label: string;
   filter: FilterKind;
   options?: readonly string[];
   editable?: boolean;
@@ -41,6 +43,9 @@ declare module '@tanstack/table-core' {
   }
 }
 
+/** Narrowest width a column can be dragged to, in px. */
+export const MIN_COLUMN_WIDTH = 60;
+
 const operatorFor: Record<FilterKind, FilterOperator> = {
   text: 'contains',
   enum: 'equals',
@@ -58,17 +63,18 @@ function column(
   key: DeepKeys<Trade>,
   header: string,
   size: number,
-  info: ColumnInfo,
+  options: Omit<ColumnInfo, 'label'>,
   engine: { index?: IndexKind | IndexKind[]; aggregationFn?: AggregationFn } = {},
   globalSearch = false,
   custom: Pick<AccessorKeyColumnDef<Features, Trade>, 'filterFn' | 'sortFn'> = {},
 ) {
+  const info: ColumnInfo = { ...options, label: header };
   infoById.set(key, info);
-  const def: AccessorKeyColumnDef<Features, Trade> = {
+  const definition: AccessorKeyColumnDef<Features, Trade> = {
     accessorKey: key,
     header,
     size,
-    minSize: 60,
+    minSize: MIN_COLUMN_WIDTH,
     enableGlobalFilter: globalSearch,
     // A registered `filterFn` replaces the engine operator; it runs in the worker by name. The
     // registered functions read only the column value (`dependsOn: []`).
@@ -80,12 +86,12 @@ function column(
     },
     ...custom,
   };
-  return def;
+  return definition;
 }
 
 function group(id: string, header: string, columns: ColumnDef<Features, Trade>[]) {
-  const def: GroupColumnDef<Features, Trade> = { id, header, columns };
-  return def;
+  const definition: GroupColumnDef<Features, Trade> = { id, header, columns };
+  return definition;
 }
 
 export const columns: ColumnDef<Features, Trade>[] = [
@@ -93,7 +99,7 @@ export const columns: ColumnDef<Features, Trade>[] = [
     column(
       'symbol',
       'Symbol',
-      110,
+      160,
       { filter: 'enum', options: SYMBOLS, groupable: true },
       { index: 'hash' },
       true,

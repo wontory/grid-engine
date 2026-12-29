@@ -12,7 +12,7 @@ import { shared } from './styles';
 
 const s = {
   numeric: css({ justifyContent: 'flex-end' }),
-  dragged: css({ bg: 'bg.primary.subtle', opacity: '0.6' }),
+  dragged: css({ bg: 'bg.primary.subtle', opacity: 0.6 }),
   muted: css({ color: 'fg.neutral.muted' }),
   editable: css({ cursor: 'text' }),
   gain: css({ color: 'fg.success.default' }),
@@ -21,29 +21,31 @@ const s = {
     display: 'flex',
     alignItems: 'center',
     gap: 'gap.related',
-    width: 'full',
-    height: 'full',
+    width: 'fill',
+    height: 'fill',
     padding: 'padding.none',
     border: 'none',
-    bg: 'transparent',
+    bg: 'bg.transparent.default',
     color: 'inherit',
     font: 'inherit',
     whiteSpace: 'nowrap',
     cursor: 'pointer',
   }),
+  groupValue: css({ minWidth: '0', overflow: 'hidden', textOverflow: 'ellipsis' }),
   chevron: css({
     display: 'inline-flex',
+    flex: 'none',
     '& svg': {
       width: 'icon.xs',
       height: 'icon.xs',
       transitionProperty: 'transform',
-      transitionDuration: 'fast',
+      transitionDuration: 'interaction',
     },
     '&[data-open] svg': { transform: 'rotate(90deg)' },
   }),
 };
 
-const numberFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 
 function format(value: unknown): string {
   if (typeof value === 'number') return numberFormat.format(value);
@@ -69,6 +71,7 @@ export interface BodyCellProps {
   dragged: boolean;
 }
 
+/** A value, the input that edits it, or in a group row the group toggle and the aggregates. */
 function BodyCellView({
   engine,
   row,
@@ -101,7 +104,7 @@ function BodyCellView({
             <span className={s.chevron} data-open={expanded ? '' : undefined}>
               <Icon name="chevronRight" />
             </span>
-            <span>{String(row.groupingValue)}</span>
+            <span className={s.groupValue}>{String(row.groupingValue)}</span>
             <Badge size="xs">{row.leafCount.toLocaleString()}</Badge>
           </button>
         </div>
@@ -123,7 +126,7 @@ function BodyCellView({
           size="xs"
           // oxlint-disable-next-line jsx-a11y/no-autofocus -- opened by double-clicking the cell to type in it
           autoFocus
-          aria-label={`Edit ${column.id}`}
+          aria-label={`Edit ${info?.label ?? column.id}`}
           defaultValue={String(value ?? '')}
           onBlur={onDone}
           onKeyDown={(event) => {

@@ -24,6 +24,7 @@ export interface SeparatorProps {
   className?: string;
 }
 
+/** A thin rule between sections, or between the items of a bar when vertical. */
 export function Separator({ orientation = 'horizontal', className }: SeparatorProps) {
   return (
     <hr

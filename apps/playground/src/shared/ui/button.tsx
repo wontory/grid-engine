@@ -349,11 +349,13 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 /** Class of a button, for elements other than `Button` that look like one. */
-export const buttonClass = (
+export function buttonClass(
   variant: ButtonVariant = 'outline',
   tone: ButtonTone = 'neutral',
   size: ControlSize = 'sm',
-) => buttonRecipe({ variant, tone, size }).root;
+): string {
+  return buttonRecipe({ variant, tone, size }).root;
+}
 
 /** A button; with an svg as its only child and an `aria-label` it becomes a square icon button. */
 export function Button({

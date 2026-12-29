@@ -41,12 +41,17 @@ export function useTheme(): [Theme, (theme: Theme) => void] {
   return [choice ?? system, setTheme];
 }
 
+export interface ThemeProviderProps {
+  theme: Theme;
+  children?: ReactNode;
+}
+
 /**
  * Applies a theme to the whole document, so portalled layers (menus, dialogs) get it too.
  * `color-scheme` makes what the tokens do not paint (native scrollbars, caret, autofill)
  * follow it as well.
  */
-export function ThemeProvider({ theme, children }: { theme: Theme; children?: ReactNode }) {
+export function ThemeProvider({ theme, children }: ThemeProviderProps) {
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.dataset.pandaTheme = theme;

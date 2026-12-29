@@ -1,4 +1,5 @@
 import { createGridEngine } from '@grid-engine/core';
+import type { GridEngine } from '@grid-engine/core';
 
 import { getTrades } from '../model/trades';
 import type { Trade } from '../model/trades';
@@ -9,8 +10,8 @@ export interface EngineConfig {
 }
 
 /** An engine holding `rows` generated trades, running its queries in a worker when asked to. */
-export const createTradeEngine = ({ rows, worker }: EngineConfig) =>
-  createGridEngine<Trade>({
+export function createTradeEngine({ rows, worker }: EngineConfig): GridEngine<Trade> {
+  return createGridEngine<Trade>({
     data: getTrades(rows),
     execution: worker
       ? {
@@ -19,3 +20,4 @@ export const createTradeEngine = ({ rows, worker }: EngineConfig) =>
         }
       : {},
   });
+}

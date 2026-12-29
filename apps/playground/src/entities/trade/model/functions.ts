@@ -3,11 +3,9 @@ import type { EngineRow } from '@grid-engine/adapter-tanstack-table/worker';
 
 import type { Trade } from './trades';
 
-/*
- * Registered filter and sort functions, shared by the table and the engine worker
- * (`engine.worker.ts`). Column definitions reference them by name, so they run in the worker.
- * They read only the row values of their columns, the filter value and the engine context.
- */
+// Registered filter and sort functions, shared by the table and the engine worker
+// (`engine.worker.ts`). Column definitions reference them by name, so they run in the worker.
+// They read only the row values of their columns, the filter value and the engine context.
 
 type Range = readonly [min: number | null, max: number | null];
 

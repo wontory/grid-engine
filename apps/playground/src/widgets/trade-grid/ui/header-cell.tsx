@@ -1,13 +1,16 @@
 import type { ColumnView } from '@grid-engine/core';
 import { useRef, useState } from 'react';
-import type { DragEvent, PointerEvent } from 'react';
+import type { PointerEvent } from 'react';
 
 import { css, cx } from '#styled-system/css/index.js';
 
+import { MIN_COLUMN_WIDTH } from '@/entities/trade';
 import type { Table, TableState, Trade } from '@/entities/trade';
 import { memoIgnoringTable } from '@/shared/lib';
 import { Button, Icon } from '@/shared/ui';
 
+import { startPointerTracking } from '../lib/reorder';
+import type { Drag } from '../lib/reorder';
 import { shared } from './styles';
 
 const s = {
@@ -30,8 +33,8 @@ const s = {
     cursor: 'pointer',
     '& > span:first-child': { overflow: 'hidden', textOverflow: 'ellipsis' },
     '& svg': { width: 'icon.xs', height: 'icon.xs', flex: 'none' },
-    '&:not([data-sorted]) svg': { opacity: '0' },
-    '&:not([data-sorted]):hover svg': { opacity: '0.5' },
+    '&:not([data-sorted]) svg': { opacity: 0 },
+    '&:not([data-sorted]):hover svg': { opacity: 0.5 },
     '&[data-sorted]': { color: 'fg.neutral.default' },
   }),
   sortIndex: css({ textStyle: 'detail', color: 'fg.neutral.muted' }),
@@ -42,7 +45,7 @@ const s = {
     top: '0',
     zIndex: '1',
     width: '[10px]',
-    height: 'full',
+    height: 'fill',
     cursor: 'col-resize',
     touchAction: 'none',
     _after: {
@@ -51,121 +54,15 @@ const s = {
       insetInlineStart: '[4px]',
       top: '0',
       width: '[2px]',
-      height: 'full',
+      height: 'fill',
       bg: 'bg.primary.default',
-      opacity: '0',
+      opacity: 0,
       transitionProperty: 'opacity',
-      transitionDuration: 'fast',
+      transitionDuration: 'interaction',
     },
-    '&:hover::after, &[data-active]::after': { opacity: '1' },
+    '&:hover::after, &[data-active]::after': { opacity: 1 },
   }),
 };
-
-export type Region = 'left' | 'center' | 'right';
-
-/** What is being dragged: one column, or the columns of a group header, within one region. */
-export interface Drag {
-  unit: 'column' | 'group';
-  /** Leaf columns that move together, in their current order. */
-  ids: readonly string[];
-  region: Region;
-}
-
-interface Unit {
-  first: string;
-  last: string;
-  rect: DOMRect;
-}
-
-/** Columns or group spans of a region that are not part of the dragged block, left to right. */
-function unitsOf(container: HTMLElement, drag: Drag): Unit[] {
-  const moving = new Set(drag.ids);
-  const units: Unit[] = [];
-  if (drag.unit === 'column') {
-    for (const cell of container.querySelectorAll<HTMLElement>(`[data-region="${drag.region}"]`)) {
-      const id = cell.dataset['col'];
-      if (id === undefined || moving.has(id)) continue;
-      units.push({ first: id, last: id, rect: cell.getBoundingClientRect() });
-    }
-  } else {
-    for (const cell of container.querySelectorAll<HTMLElement>(
-      `[data-group-region="${drag.region}"]`,
-    )) {
-      const leaves = (cell.dataset['leaves'] ?? '').split(',').filter((id) => id !== '');
-      const first = leaves[0];
-      const last = leaves.at(-1);
-      if (first === undefined || last === undefined || leaves.some((id) => moving.has(id))) {
-        continue;
-      }
-      units.push({ first, last, rect: cell.getBoundingClientRect() });
-    }
-  }
-  return units.sort((a, b) => a.rect.left - b.rect.left);
-}
-
-let lastPointerX: number | undefined;
-
-/** Call when a drag starts, so the first move has a direction. */
-export function startPointerTracking(x: number): void {
-  lastPointerX = x;
-}
-
-/**
- * Pointer-based reordering: the dragged block takes a neighbor's slot as soon as the pointer
- * crosses into that neighbor (a column, or a group when a group header is dragged). Only moves in
- * the direction the pointer travels count, so passing a wider neighbor does not swap straight
- * back while the pointer is still over it. Blocks stay in their own pinned region; a single column
- * may leave its group, which then splits.
- */
-export function reorderTo(
-  table: Table,
-  state: TableState,
-  drag: Drag,
-  event: DragEvent<HTMLElement>,
-) {
-  if (!(event.currentTarget instanceof HTMLElement)) return;
-  const x = event.clientX;
-  const direction = lastPointerX === undefined ? 0 : Math.sign(x - lastPointerX);
-  lastPointerX = x;
-  if (direction === 0) return;
-
-  const container = event.currentTarget;
-  const blockLeft = Math.min(
-    ...drag.ids.map(
-      (id) =>
-        container.querySelector(`[data-col="${id}"]`)?.getBoundingClientRect().left ?? Infinity,
-    ),
-  );
-  const target = unitsOf(container, drag).find(
-    (unit) => unit.rect.left <= x && x < unit.rect.right,
-  );
-  if (!target) return;
-  const after = target.rect.left > blockLeft;
-  if ((after && direction < 0) || (!after && direction > 0)) return;
-  const anchor = target;
-  const before = !after;
-
-  const moving = new Set(drag.ids);
-  const place = (order: readonly string[]) => {
-    const block = order.filter((id) => moving.has(id));
-    const next = order.filter((id) => !moving.has(id));
-    const at = before ? next.indexOf(anchor.first) : next.indexOf(anchor.last) + 1;
-    next.splice(at, 0, ...block);
-    return next.join() === order.join() ? null : next;
-  };
-  if (drag.region === 'center') {
-    const order =
-      state.columnOrder.length > 0
-        ? state.columnOrder
-        : table.getAllLeafColumns().map((column) => column.id);
-    const next = place(order);
-    if (next) table.setColumnOrder(next);
-    return;
-  }
-  const side = drag.region === 'left' ? 'start' : 'end';
-  const next = place(state.columnPinning[side]);
-  if (next) table.setColumnPinning({ ...state.columnPinning, [side]: next });
-}
 
 export interface HeaderCellProps {
   table: Table;
@@ -173,10 +70,11 @@ export interface HeaderCellProps {
   column: ColumnView<Trade>;
   x: number;
   dragging: boolean;
-  onDragging: (drag: Drag | null) => void;
+  onDragging: (drag: Drag | undefined) => void;
   onMenu: (columnId: string, rect: DOMRect) => void;
 }
 
+/** A column header: click to sort, drag to reorder or resize, and a button for the menu. */
 function HeaderCellView({
   table,
   state,
@@ -189,6 +87,8 @@ function HeaderCellView({
   const tableColumn = table.getColumn(column.id);
   const label = String(tableColumn?.columnDef.header ?? column.id);
   const sorted = tableColumn?.getIsSorted();
+  const order =
+    sorted === 'asc' ? ', sorted ascending' : sorted === 'desc' ? ', sorted descending' : '';
   const sortIndex = state.sorting.length > 1 ? (tableColumn?.getSortIndex() ?? -1) : -1;
 
   return (
@@ -196,7 +96,6 @@ function HeaderCellView({
       data-col={column.id}
       data-region={column.pinned || 'center'}
       data-dragging={dragging ? '' : undefined}
-      aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined}
       className={cx(shared.cell, s.head)}
       style={{ left: x, width: column.size }}
     >
@@ -219,7 +118,7 @@ function HeaderCellView({
           startPointerTracking(event.clientX);
           onDragging({ unit: 'column', ids: [column.id], region: column.pinned || 'center' });
         }}
-        onDragEnd={() => onDragging(null)}
+        onDragEnd={() => onDragging(undefined)}
         onClick={tableColumn?.getToggleSortingHandler()}
         title="Click to sort · Shift+click to add · drag to reorder"
       >
@@ -231,7 +130,7 @@ function HeaderCellView({
         variant="ghost"
         tone={sorted || column.pinned ? 'primary' : 'neutral'}
         size="xs"
-        aria-label={`${label} column menu`}
+        aria-label={`${label} column menu${order}`}
         onClick={(event) => onMenu(column.id, event.currentTarget.getBoundingClientRect())}
       >
         <Icon name="more" />
@@ -241,8 +140,15 @@ function HeaderCellView({
   );
 }
 
-function Resizer({ table, id, size }: { table: Table; id: string; size: number }) {
-  const start = useRef<{ x: number; size: number } | null>(null);
+interface ResizerProps {
+  table: Table;
+  id: string;
+  size: number;
+}
+
+/** The handle on the edge between two columns; dragging it sets the width of the left one. */
+function Resizer({ table, id, size }: ResizerProps) {
+  const start = useRef<{ x: number; size: number }>(undefined);
   const [active, setActive] = useState(false);
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     event.stopPropagation();
@@ -252,8 +158,15 @@ function Resizer({ table, id, size }: { table: Table; id: string; size: number }
   };
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     if (!start.current) return;
-    const next = Math.max(64, Math.round(start.current.size + event.clientX - start.current.x));
+    const next = Math.max(
+      MIN_COLUMN_WIDTH,
+      Math.round(start.current.size + event.clientX - start.current.x),
+    );
     table.setColumnSizing((previous: Record<string, number>) => ({ ...previous, [id]: next }));
+  };
+  const stop = () => {
+    start.current = undefined;
+    setActive(false);
   };
   return (
     <div
@@ -264,10 +177,8 @@ function Resizer({ table, id, size }: { table: Table; id: string; size: number }
       aria-orientation="vertical"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
-      onPointerUp={() => {
-        start.current = null;
-        setActive(false);
-      }}
+      onPointerUp={stop}
+      onPointerCancel={stop}
     />
   );
 }

@@ -145,12 +145,20 @@ export interface CheckboxProps {
   'aria-label'?: string;
 }
 
-export function Checkbox({ size = 'sm', ...props }: CheckboxProps) {
+/** A checkbox for a setting or a list entry; `indeterminate` shows a dash. */
+export function Checkbox({
+  checked,
+  onCheckedChange,
+  size = 'sm',
+  disabled,
+  children,
+  'aria-label': ariaLabel,
+}: CheckboxProps) {
   const service = useMachine(checkbox.machine, {
     id: useId(),
-    checked: props.checked,
-    disabled: props.disabled,
-    onCheckedChange: ({ checked }) => props.onCheckedChange(checked === true),
+    checked,
+    disabled,
+    onCheckedChange: (details) => onCheckedChange(details.checked === true),
   });
   const api = checkbox.connect(service, normalizeProps);
   const s = checkboxRecipe({ size });
@@ -161,12 +169,12 @@ export function Checkbox({ size = 'sm', ...props }: CheckboxProps) {
           {api.indeterminate ? <Minus aria-hidden="true" /> : <Check aria-hidden="true" />}
         </span>
       </span>
-      {props.children && (
+      {children && (
         <span {...api.getLabelProps()} className={s.label}>
-          {props.children}
+          {children}
         </span>
       )}
-      <input {...api.getHiddenInputProps()} aria-label={props['aria-label']} />
+      <input {...api.getHiddenInputProps()} aria-label={ariaLabel} />
     </label>
   );
 }

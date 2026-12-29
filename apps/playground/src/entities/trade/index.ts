@@ -1,6 +1,6 @@
 export { createTradeEngine } from './lib/create-trade-engine';
 export type { EngineConfig } from './lib/create-trade-engine';
-export { columnInfo, columns, infoOf, initialPinning } from './model/columns';
+export { columnInfo, columns, infoOf, initialPinning, MIN_COLUMN_WIDTH } from './model/columns';
 export type { ColumnInfo } from './model/columns';
 export { features } from './model/features';
 export type { Features } from './model/features';

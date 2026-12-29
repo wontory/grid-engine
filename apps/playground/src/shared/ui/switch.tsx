@@ -173,6 +173,7 @@ export interface SwitchProps {
   className?: string;
 }
 
+/** Turns one setting on or off, effective immediately. The children are its label. */
 export function Switch({
   checked,
   onCheckedChange,

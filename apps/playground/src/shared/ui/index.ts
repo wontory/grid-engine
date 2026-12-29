@@ -7,7 +7,7 @@ export { Icon } from './icons';
 export { Logo } from './logo';
 export { Menu } from './menu';
 export type { MenuGroup } from './menu';
-export { Hint, Section, Sections } from './section';
+export { ButtonGrid, Hint, Section, Sections } from './section';
 export { Select } from './select';
 export { Separator } from './separator';
 export { Switch } from './switch';

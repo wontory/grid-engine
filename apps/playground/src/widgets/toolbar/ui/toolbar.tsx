@@ -18,9 +18,9 @@ const s = {
     borderBlockEndColor: 'border.neutral.muted',
     bg: 'bg.raised.default',
     whiteSpace: 'nowrap',
-    flexShrink: '0',
+    flexShrink: 0,
     overflowX: 'auto',
-    '& > *': { flexShrink: '0' },
+    '& > *': { flexShrink: 0 },
   }),
   search: css({ width: '[280px]', flex: 'none' }),
   spacer: css({ flex: '1' }),
@@ -37,6 +37,7 @@ export interface ToolbarProps {
   onDeleteSelection: (() => void) | undefined;
 }
 
+/** Search, live updates, actions on the selected rows and a reset of the whole view. */
 function ToolbarView({
   table,
   state,
@@ -47,7 +48,11 @@ function ToolbarView({
   onDeleteSelection,
 }: ToolbarProps) {
   const hidden = Object.values(state.columnVisibility).filter((visible) => !visible).length;
+  const { start, end } = state.columnPinning;
+  const pinningChanged =
+    start.join() !== initialPinning.start.join() || end.join() !== initialPinning.end.join();
   const viewChanged =
+    pinningChanged ||
     state.sorting.length > 0 ||
     state.columnFilters.length > 0 ||
     state.grouping.length > 0 ||
@@ -57,10 +62,9 @@ function ToolbarView({
     Object.keys(state.columnSizing).length > 0;
 
   return (
-    <div className={s.toolbar}>
+    <div className={s.toolbar} role="toolbar" aria-label="Toolbar">
       <div className={s.search}>
         <TextInput
-          size="sm"
           type="search"
           placeholder="Search symbol, desk, side or trader"
           aria-label="Search"
@@ -83,9 +87,7 @@ function ToolbarView({
       <span className={s.spacer} />
       {selected > 0 && (
         <>
-          <Badge tone="info" size="sm">
-            {selected.toLocaleString()} selected
-          </Badge>
+          <Badge tone="info">{selected.toLocaleString()} selected</Badge>
           <Button variant="ghost" tone="primary" onClick={onClearSelection}>
             Clear selection
           </Button>

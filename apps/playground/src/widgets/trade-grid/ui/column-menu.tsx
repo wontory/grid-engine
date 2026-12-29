@@ -7,7 +7,7 @@ import type { MenuGroup } from '@/shared/ui';
 export interface ColumnMenuProps {
   table: Table;
   state: TableState;
-  menu: { columnId: string; rect: DOMRect } | null;
+  menu: { columnId: string; rect: DOMRect } | undefined;
   onClose: () => void;
 }
 
@@ -20,11 +20,11 @@ function ColumnMenuView({ table, state, menu, onClose }: ColumnMenuProps) {
     ? 'start'
     : state.columnPinning.end.includes(id)
       ? 'end'
-      : null;
+      : undefined;
   const sorted = tableColumn?.getIsSorted();
   const grouped = state.grouping.includes(id);
 
-  const pin = (side: 'start' | 'end' | null) => {
+  const pin = (side: 'start' | 'end' | undefined) => {
     const start = state.columnPinning.start.filter((entry) => entry !== id);
     const end = state.columnPinning.end.filter((entry) => entry !== id);
     if (side === 'start') start.push(id);
@@ -37,7 +37,7 @@ function ColumnMenuView({ table, state, menu, onClose }: ColumnMenuProps) {
     unsort: () => table.setSorting(state.sorting.filter((entry) => entry.id !== id)),
     left: () => pin('start'),
     right: () => pin('end'),
-    unpin: () => pin(null),
+    unpin: () => pin(undefined),
     group: () =>
       table.setGrouping(
         grouped ? state.grouping.filter((entry) => entry !== id) : [...state.grouping, id],
@@ -63,7 +63,7 @@ function ColumnMenuView({ table, state, menu, onClose }: ColumnMenuProps) {
       items: [
         { value: 'left', label: 'Pin to left', disabled: pinned === 'start' },
         { value: 'right', label: 'Pin to right', disabled: pinned === 'end' },
-        { value: 'unpin', label: 'Unpin', disabled: pinned === null },
+        { value: 'unpin', label: 'Unpin', disabled: pinned === undefined },
       ],
     },
     {
@@ -78,7 +78,7 @@ function ColumnMenuView({ table, state, menu, onClose }: ColumnMenuProps) {
   return (
     <Menu
       aria-label="Column menu"
-      anchor={menu?.rect ?? null}
+      anchor={menu?.rect}
       groups={groups}
       onSelect={(value) => actions[value]?.()}
       onClose={onClose}

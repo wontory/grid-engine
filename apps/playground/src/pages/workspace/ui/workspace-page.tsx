@@ -60,6 +60,7 @@ export interface WorkspacePageProps {
   onTheme: (theme: Theme) => void;
 }
 
+/** The top bar with the data size and the theme, over a workspace rebuilt for every engine setup. */
 export function WorkspacePage({ theme, onTheme }: WorkspacePageProps) {
   const [config, setConfig] = useState<EngineConfig>({ rows: 200_000, worker: true });
   const [tab, setTab] = useState('view');

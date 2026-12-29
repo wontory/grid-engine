@@ -35,11 +35,12 @@ export interface StatusBarProps {
   columns: number;
 }
 
+/** Bottom bar: matching and rendered rows, the time of the last query and where it ran. */
 function StatusBarView({ engine, rendered, columns }: StatusBarProps) {
   useEngineVersion(engine);
   const query = useEngineQueryState(engine);
   const running = query.status === 'running';
-  const location = query.location ?? 'main';
+  const location = query.location === 'worker' ? 'worker' : 'main thread';
   return (
     <footer className={s.status}>
       <span className={s.mono}>

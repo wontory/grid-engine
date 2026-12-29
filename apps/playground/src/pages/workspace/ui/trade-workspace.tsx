@@ -107,6 +107,7 @@ export function TradeWorkspace({ config, onConfig, tab, onTab }: TradeWorkspaceP
           engine={engine}
           table={table}
           selection={selection}
+          selectedCount={selectedCount}
           onSelection={setSelection}
           renderFooter={(rendered, columnCount) => (
             <StatusBar engine={engine} rendered={rendered} columns={columnCount} />
