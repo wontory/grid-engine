@@ -1,5 +1,12 @@
 # @grid-engine/adapter-tanstack-virtual
 
+## 0.3.4
+
+### Patch Changes
+
+- Updated dependencies [[`cc2b8a9`](https://github.com/wontory/grid-engine/commit/cc2b8a9ce13852da2ffe041e142f31941817c22b)]:
+  - @grid-engine/core@0.3.4
+
 ## 0.3.3
 
 ### Patch Changes
