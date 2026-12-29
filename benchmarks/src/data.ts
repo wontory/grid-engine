@@ -20,6 +20,7 @@ function pick<T>(items: readonly T[], next: () => number): T {
   return item;
 }
 
+/** Seeded generator, so every run measures the same rows. */
 function random(seed: number): () => number {
   let state = seed >>> 0;
   return () => {

@@ -1,6 +1,6 @@
 # @grid-engine/core
 
-Framework-agnostic data engine for large data grids: row storage with stable identity, an incremental query pipeline (filter, sort, group, aggregate, expand, paginate), indexes, dependency-based caching, a scheduler with Web Worker execution, remote data sources, tree and detail expansion and row / column / cell access for virtualization.
+Framework-agnostic data engine for large data grids: storage, query processing, indexing, caching and execution.
 
 Part of [Grid Engine](https://github.com/wontory/grid-engine): a data engine that cuts the cost of storing, processing and querying data in large data grids, under TanStack Table and TanStack Virtual.
 
@@ -37,6 +37,7 @@ Worker execution:
 ```ts
 // engine.worker.ts
 import { startWorkerRuntime } from '@grid-engine/core/worker';
+
 startWorkerRuntime();
 
 // app
@@ -47,6 +48,11 @@ createGridEngine({
   },
 });
 ```
+
+- `engine.data` stores rows by id: inserts, updates, deletes, batches and keyed-diff replaces.
+- `engine.query` filters, sorts, groups, aggregates, expands and paginates, and recomputes only what an edit affects.
+- `engine.access` reads rows, columns and cells for virtualization.
+- Remote data sources, tree data and detail rows are built in.
 
 Documentation, examples and the demo: https://github.com/wontory/grid-engine
 

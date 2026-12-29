@@ -1,6 +1,6 @@
 # @grid-engine/adapter-tanstack-table
 
-TanStack Table **v9** integration for Grid Engine. For v8 use [`@grid-engine/adapter-tanstack-table-v8`](../adapter-tanstack-table-v8).
+TanStack Table v9 integration for Grid Engine.
 
 Part of [Grid Engine](https://github.com/wontory/grid-engine): a data engine that cuts the cost of storing, processing and querying data in large data grids, under TanStack Table and TanStack Virtual.
 
@@ -25,6 +25,7 @@ function Orders() {
 - `engineFunctions()` from `/functions` runs your own `filterFn` and `sortFn`, and `startTableWorkerRuntime()` from `/worker` runs registered ones in a Web Worker.
 - Per-column engine options, such as indexes and aggregates, go in `meta.engine`.
 - Built-in filter and sort names use the engine's comparators, which can [order some values differently](https://github.com/wontory/grid-engine/blob/main/docs/guide.md#differences-from-tanstack).
+- For TanStack Table v8 use [`@grid-engine/adapter-tanstack-table-v8`](https://github.com/wontory/grid-engine/tree/main/packages/adapter-tanstack-table-v8).
 
 The guide covers [all table options](https://github.com/wontory/grid-engine/blob/main/docs/guide.md#tanstack-table), [custom functions](https://github.com/wontory/grid-engine/blob/main/docs/guide.md#custom-table-functions) and [use without a framework](https://github.com/wontory/grid-engine/blob/main/docs/guide.md#without-a-framework).
 

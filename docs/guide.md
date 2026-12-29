@@ -9,12 +9,12 @@ The full API by topic, beyond the [quick start](../README.md#quick-start). For h
 - [Expansion (`engine.expansion`)](#expansion-engineexpansion)
 - [Remote data](#remote-data)
 - [Execution, lifecycle and observability](#execution-lifecycle-and-observability)
-- [Errors](#errors)
 - [TanStack Table](#tanstack-table)
 - [Custom table functions](#custom-table-functions)
 - [Table options and differences](#table-options-and-differences)
 - [TanStack Virtual](#tanstack-virtual)
 - [React](#react)
+- [Errors](#errors)
 - [Limitations](#limitations)
 
 ## Creating an engine
@@ -32,7 +32,7 @@ const engine = createGridEngine<Order, OrderDetail>({
   ],
   tree: { getSubRows: (row) => row.children }, // or getParentId / childDataSource
   detail: { detailDataSource: { getDetail: (id, ctx) => api.detail(id, ctx.signal) } },
-  remote: { dataSource, mode: 'all' }, // or "range"
+  remote: { dataSource, mode: 'all' }, // or 'range'
   execution: {
     worker: () => new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module' }),
   },
@@ -47,8 +47,11 @@ Worker file:
 ```ts
 // engine.worker.ts
 import { startWorkerRuntime } from '@grid-engine/core/worker';
+
 startWorkerRuntime();
 ```
+
+Every option is optional. The `cache` numbers are the defaults, and `maxRows` has no limit by default.
 
 If the worker fails to load, the error goes to `onError` and queries run on the main thread.
 
@@ -58,6 +61,7 @@ If the worker fails to load, the error goes to `onError` and queries run on the 
 | --- | --- |
 | `insert(rowOrRows, { parentId? })` | Insert. Throws `DUPLICATE_ID` if the id already exists |
 | `update(id, patch \| (row) => row, { expectedVersion? })` | Tracks only changed fields. Throws `MUTATION_CONFLICT` on a version mismatch |
+| `setField(id, field, value, { expectedVersion? })` | Sets one field, typed by the row type |
 | `updateMany`, `upsert`, `delete(idOrIds)` | Bulk operations. Deleting a parent also deletes its children |
 | `replace(rows, { diff = true })` | Keyed-diff replace. Unchanged rows keep their identity and cache |
 | `batch(fn)` | One commit, one notification. Rolls everything back on an exception |
@@ -179,25 +183,21 @@ const dataSource: DataSource<Order> = {
 
 ## Execution, lifecycle and observability
 
-- `engine.execution.schedule(task, { priority, key, signal })`, `whenIdle()`
-- `engine.subscribe(listener)`, `engine.on('error', listener)`
-- `engine.deferEvents(fn)`: change events and row / cell notifications caused inside `fn` are delivered in a microtask (work done during a UI render)
-- `engine.getSnapshot()`: returns a new object only when the result changes. Keeps the result exactly as it was at computation time
-- `engine.getVersion()`: `{ data, structure, result, columns }`. Returns a new object only when a version changes
-- `engine.getMetrics()`: queries (full / incremental / cache / worker / remote, last strategy, per-stage timings), cache, commits, notifications, worker, remote, memory
-- `engine.destroy()`: cleans up subscriptions, workers, loading and cache. Later calls throw `DESTROYED`
-
-## Errors
-
-`GridEngineError.code`: `DESTROYED CANCELLED STALE BACKPRESSURE DATA_SOURCE QUERY WORKER LOAD MUTATION_CONFLICT NOT_FOUND DUPLICATE_ID MEMORY_LIMIT INVALID_ARGUMENT INVALID_STATE UNSUPPORTED`. Use `isAbortLike(error)` to filter out cancelled and superseded work.
+- `engine.execution.schedule(task, { priority, key, signal })`, `whenIdle()`.
+- `engine.subscribe(listener)`, `engine.on('error', listener)`.
+- `engine.deferEvents(fn)`: change events and row / cell notifications caused inside `fn` are delivered in a microtask (work done during a UI render).
+- `engine.getSnapshot()`: returns a new object only when the result changes. Keeps the result exactly as it was at computation time.
+- `engine.getVersion()`: `{ data, structure, result, columns }`. Returns a new object only when a version changes.
+- `engine.getMetrics()`: queries (full / incremental / cache / worker / remote, last strategy, per-stage timings), cache, commits, notifications, worker, remote, memory.
+- `engine.destroy()`: cleans up subscriptions, workers, loading and cache. Later calls throw `DESTROYED`.
 
 ## TanStack Table
 
 The adapters for v9 (`@grid-engine/adapter-tanstack-table`) and v8 (`@grid-engine/adapter-tanstack-table-v8`) work the same way. The examples use v9. In v8, import from the v8 package, and:
 
-- there is no `features`: pass `filterFns` and `sortingFns` as table options
-- `sortFn` and `sortFns` are called `sortingFn` and `sortingFns`
-- pagination is opt-in, because v8 always carries pagination state (page size 10): `processing: { pagination: true }`
+- There is no `features`: pass `filterFns` and `sortingFns` as table options.
+- `sortFn` and `sortFns` are called `sortingFn` and `sortingFns`.
+- Pagination is opt-in, because v8 always carries pagination state (page size 10): `processing: { pagination: true }`.
 
 ```tsx
 import { useEngineTable } from '@grid-engine/adapter-tanstack-table/react';
@@ -321,6 +321,7 @@ const columns = [
 
 // engine.worker.ts
 import { startTableWorkerRuntime } from '@grid-engine/adapter-tanstack-table/worker';
+
 startTableWorkerRuntime({ columns, filterFns, sortFns, globalFilterFn: 'search' });
 ```
 
@@ -372,7 +373,7 @@ oddLotsLast.handlesDirection = true;
 | --- | --- |
 | Engine mode: the core row model holds result rows only | `processing: { stage: false }` per stage, `mode: 'compatibility'`, or read `engine.data` directly |
 | Stable row ids: the engine's `getRowId`, else the row's `id` field, else its position | Pass `getRowId` when rows have no `id`; position ids change when rows move, and so do selection and row reuse |
-| Immutable updates: `replace(data, { diff: true })` (and the `data` option) diffs by reference | Mutate through `engine.data.update` / `insert` / `remove`, or `replace(data)` without `diff` |
+| Immutable updates: `replace(data, { diff: true })` (and the `data` option) diffs by reference | Mutate through `engine.data.update` / `insert` / `delete`, or `replace(data, { diff: false })` |
 | Table state reaches the engine after render (layout effect) | `syncInRender: true` with a synchronous engine, or call the state sync yourself |
 | Worker functions registered by name, with `meta.engine.dependsOn` | Other functions keep working on the main thread (time-sliced, dev warning) |
 | Built-in names use the engine's comparators | Register any comparator (TanStack's own included) by another name |
@@ -414,6 +415,10 @@ const amount = useEngineCell(engine, id, 'amount'); // re-renders only when this
 - Rows and cells: `useEngineRowCount`, `useEngineRow`, `useEngineRowAt`, `useEngineCell`.
 - Queries and versions: `useEngineQuery`, `useEngineQueryState`, `useEngineVersion`, `useEngineSnapshot`.
 - Expansion: `useEngineChildrenState`, `useEngineDetailState`.
+
+## Errors
+
+`GridEngineError.code`: `DESTROYED CANCELLED STALE BACKPRESSURE DATA_SOURCE QUERY WORKER LOAD MUTATION_CONFLICT NOT_FOUND DUPLICATE_ID MEMORY_LIMIT INVALID_ARGUMENT INVALID_STATE UNSUPPORTED`. Use `isGridEngineError(error, 'QUERY')` to tell one kind of error from the others and `isAbortLike(error)` to filter out cancelled and superseded work.
 
 ## Limitations
 

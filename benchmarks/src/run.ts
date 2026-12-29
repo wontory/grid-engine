@@ -166,6 +166,8 @@ function queryBenchmarks(count: number): void {
   cached.destroy();
 }
 
+// ---------- grouping ----------
+
 function groupBenchmarks(count: number): void {
   const group = `Group + aggregate (sum, mean, max), ${label(count)} rows`;
   const rows = makeRows(count);
@@ -230,7 +232,7 @@ function groupBenchmarks(count: number): void {
   live.destroy();
 }
 
-// ---------- row model: TanStack default vs engine (Optimized Row Model Path) ----------
+// ---------- TanStack Table row model ----------
 
 function rowModelBenchmarks(count: number): void {
   const group = `TanStack Table row model, ${label(count)} rows`;
@@ -540,7 +542,7 @@ function memoryBenchmarks(count: number): void {
   record(
     group,
     'engine: store + indexes + active query',
-    Math.round(engineBytes / 1024 / 1024),
+    Math.round(engineBytes / 1024 ** 2),
     'value: MB',
   );
   engine.destroy();
@@ -556,7 +558,7 @@ function memoryBenchmarks(count: number): void {
   record(
     group,
     'TanStack v9 core row model (all rows materialized)',
-    Math.round((heapUsed() - before) / 1024 / 1024),
+    Math.round((heapUsed() - before) / 1024 ** 2),
     'value: MB',
   );
 }
@@ -566,8 +568,7 @@ function memoryBenchmarks(count: number): void {
 const started = Date.now();
 for (const count of sizes) queryBenchmarks(count);
 for (const count of sizes) groupBenchmarks(count);
-for (const count of sizes.filter((size) => size <= (quick ? 100_000 : 1_000_000)))
-  rowModelBenchmarks(count);
+for (const count of sizes) rowModelBenchmarks(count);
 accessBenchmarks(100_000, 43);
 accessBenchmarks(quick ? 2_000 : 10_000, 493);
 memoryBenchmarks(quick ? 100_000 : 1_000_000);

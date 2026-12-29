@@ -1,6 +1,6 @@
 # @grid-engine/react
 
-React bindings for Grid Engine, built on `useSyncExternalStore`.
+React bindings for Grid Engine.
 
 Part of [Grid Engine](https://github.com/wontory/grid-engine): a data engine that cuts the cost of storing, processing and querying data in large data grids, under TanStack Table and TanStack Virtual.
 
@@ -40,7 +40,10 @@ function Summary() {
 }
 ```
 
-Hooks: `useGridEngine`, `createGridEngineContext`, `useEngineVersion`, `useEngineSnapshot`, `useEngineRowCount`, `useEngineRow`, `useEngineRowAt`, `useEngineCell`, `useEngineQuery`, `useEngineQueryState`, `useEngineChildrenState`, `useEngineDetailState`.
+- Hooks are built on `useSyncExternalStore` and subscribe only to what they read, down to one cell.
+- `useGridEngine` keeps the engine on unmount unless `destroyOnUnmount` is set.
+
+Context and hooks: `createGridEngineContext`, `useGridEngine`, `useEngineVersion`, `useEngineSnapshot`, `useEngineRowCount`, `useEngineRow`, `useEngineRowAt`, `useEngineCell`, `useEngineQuery`, `useEngineQueryState`, `useEngineChildrenState`, `useEngineDetailState`.
 
 Documentation, examples and the demo: https://github.com/wontory/grid-engine
 

@@ -1,9 +1,9 @@
 # Benchmarks
 
 ```bash
-pnpm bench                                              # 10K / 100K / 1M (about 2 min, 12GB heap recommended)
+pnpm bench                                              # 10K / 100K / 1M rows (about 2 min, 12 GB heap recommended)
 pnpm --filter @grid-engine/benchmarks bench:quick       # 10K / 100K
-NODE_OPTIONS="--expose-gc --max-old-space-size=12288" pnpm bench   # includes memory measurement
+NODE_OPTIONS="--expose-gc --max-old-space-size=12288" pnpm bench   # collects garbage before measuring memory
 ```
 
 Results are written to `benchmarks/results/latest.md` and `latest.json` (not committed). Times are medians of repeated runs on the main thread. Scenarios live in [`benchmarks/src/run.ts`](../../benchmarks/src/run.ts).
@@ -39,7 +39,7 @@ Results are written to `benchmarks/results/latest.md` and `latest.json` (not com
 | TanStack v9 edit 1 row                 |                 7,021 ms |      286 ms |
 | Memory (heap growth)                   | v9 core row model 549 MB |      152 MB |
 
-The v8 scenario that builds all rows was not measured at 1M because it exceeded a 12GB heap (the default v8 alone takes about 6.4 s).
+The v8 scenario that builds all rows was not measured at 1M because it exceeded a 12 GB heap (the default v8 alone takes about 6.4 s).
 
 ## Playground scrolling (browser, 1M rows)
 
@@ -59,19 +59,19 @@ Chrome stops painting ordinary content beyond 2^24 px and caps an element at abo
 
 Playground production build (`vite build` + preview) in headless Edge 158, 2026-12-01, same machine. Wall time from the table state change to the rendered result, in ms; "first" includes the worker copying the fields a function reads, "repeat" is a new filter value or direction afterwards (two runs, both shown). Registered functions are referenced by name and run in the worker (`startTableWorkerRuntime`); "main" is the same table without a worker (time-sliced main thread, the fallback path for inline functions).
 
-| 1M rows                                         | worker first |  worker repeat | main repeat |
+| 1M rows                                         | Worker first |  Worker repeat | Main repeat |
 | ----------------------------------------------- | -----------: | -------------: | ----------: |
 | Filter, built-in `between` (price)              |      125–209 |        130–153 |     120–153 |
-| Filter, registered `inRange` (quantity)         |    1097–1144 |        384–417 |     456–606 |
+| Filter, registered `inRange` (quantity)         |  1,097–1,144 |        384–417 |     456–606 |
 | Sort, built-in (symbol)                         |      722–809 |        556–593 |     658–740 |
-| Sort, registered `deskPriority` (desk)          |    1857–2212 |        827–975 |   1268–1438 |
-| Global search, built-in `contains`              |    1544–1744 |        245–309 |     333–428 |
-| Global search, registered `tradeSearch`         |    2596–3028 |        501–566 |     637–667 |
+| Sort, registered `deskPriority` (desk)          |  1,857–2,212 |        827–975 | 1,268–1,438 |
+| Global search, built-in `contains`              |  1,544–1,744 |        245–309 |     333–428 |
+| Global search, registered `tradeSearch`         |  2,596–3,028 |        501–566 |     637–667 |
 | OR rule (`customFilters` closure) + price       |          143 |        136–185 |           — |
 | Inline `filterFn` closure (trader starts with)  |            — | 435–439 (main) |           — |
-| Registered direction-aware sort (odd lots last) |    2586–2868 |      3125–3535 |   2335–2347 |
+| Registered direction-aware sort (odd lots last) |  2,586–2,868 |    3,125–3,535 | 2,335–2,347 |
 
-| 100K rows                                       | worker first | worker repeat | main repeat |
+| 100K rows                                       | Worker first | Worker repeat | Main repeat |
 | ----------------------------------------------- | -----------: | ------------: | ----------: |
 | Filter, built-in `between` (price)              |        39–62 |         27–39 |       23–43 |
 | Filter, registered `inRange` (quantity)         |       95–168 |         41–55 |       28–54 |
@@ -90,4 +90,4 @@ Playground production build (`vite build` + preview) in headless Edge 158, 2026-
 
 - **The first run is slower than a native array.** In exchange, the engine provides row identity, snapshots, per-stage caches and index maintenance. The gains come from repeated queries and data changes.
 - **The TanStack Table path** shows the largest difference. The default row model recreates every row object and processes every row whenever data changes. The engine path creates only the rows of the result (page) and reuses unchanged row objects.
-- **2D virtualization** helps more as columns grow (1.7× at 50 columns, 17× at 500 columns).
+- **2D virtualization** helps more as columns grow (1.7× at 50 columns, 21× at 500 columns).

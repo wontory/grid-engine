@@ -10,6 +10,7 @@ pnpm add @grid-engine/core @grid-engine/adapter-tanstack-virtual @tanstack/react
 
 ```tsx
 import { useEngineGrid } from '@grid-engine/adapter-tanstack-virtual/react';
+import { useRef } from 'react';
 
 function Grid() {
   const scrollRef = useRef<HTMLDivElement>(null);
