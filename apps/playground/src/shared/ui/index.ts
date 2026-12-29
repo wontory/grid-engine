@@ -10,6 +10,7 @@ export type { MenuGroup } from './menu';
 export { ButtonGrid, Hint, Section, Sections } from './section';
 export { Select } from './select';
 export { Separator } from './separator';
+export { StatTable } from './stat-table';
 export { Switch } from './switch';
 export { Tabs } from './tabs';
 export { TextInput } from './text-input';

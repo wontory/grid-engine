@@ -3,34 +3,8 @@ import { useEngineQueryState, useEngineVersion } from '@grid-engine/react';
 import { memo } from 'react';
 import type { ReactNode } from 'react';
 
-import { css } from '#styled-system/css/index.js';
-
 import type { EngineConfig, Trade } from '@/entities/trade';
-import { Badge, Hint, Section, Sections, Switch } from '@/shared/ui';
-
-const s = {
-  table: css({
-    width: 'fill',
-    borderCollapse: 'collapse',
-    textStyle: 'body.m',
-    fontVariantNumeric: 'tabular-nums',
-    '& td': {
-      paddingBlock: 'padding.compact',
-      borderBlockEndWidth: 'divider',
-      borderBlockEndStyle: 'solid',
-      borderBlockEndColor: 'border.neutral.muted',
-      color: 'fg.neutral.muted',
-    },
-    // Values never wrap; long names wrap instead.
-    '& td:last-child': {
-      textAlign: 'end',
-      textStyle: 'code',
-      color: 'fg.neutral.default',
-      whiteSpace: 'nowrap',
-      paddingInlineStart: 'gap.related',
-    },
-  }),
-};
+import { Badge, Hint, Section, Sections, StatTable, Switch } from '@/shared/ui';
 
 export interface EnginePanelProps {
   engine: GridEngine<Trade>;
@@ -99,18 +73,7 @@ function StatsView({ engine }: StatsProps) {
     ['Last commit', `${mutations.lastCommitMs.toFixed(2)} ms`],
   ];
   if (heap !== undefined) rows.push(['JS heap', `${heap} MB`]);
-  return (
-    <table className={s.table}>
-      <tbody>
-        {rows.map(([name, value]) => (
-          <tr key={name}>
-            <td>{name}</td>
-            <td>{value}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
+  return <StatTable rows={rows} />;
 }
 
 const Stats = memo(StatsView);
