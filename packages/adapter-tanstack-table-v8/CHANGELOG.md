@@ -1,5 +1,13 @@
 # @grid-engine/adapter-tanstack-table-v8
 
+## 0.3.4
+
+### Patch Changes
+
+- [`cc2b8a9`](https://github.com/wontory/grid-engine/commit/cc2b8a9ce13852da2ffe041e142f31941817c22b) Thanks [@wontory](https://github.com/wontory)! - Every error the packages throw is now a `GridEngineError`. The new code `INVALID_STATE` covers calls made in the wrong place, such as `useGridEngineContext` outside its provider.
+- Updated dependencies [[`cc2b8a9`](https://github.com/wontory/grid-engine/commit/cc2b8a9ce13852da2ffe041e142f31941817c22b)]:
+  - @grid-engine/core@0.3.4
+
 ## 0.3.3
 
 ### Patch Changes
